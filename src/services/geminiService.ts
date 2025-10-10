@@ -1,98 +1,14 @@
-const GEMINI_API_KEY = 'AIzaSyCKckutvjHJT39fQlB6l293A-uxklLgvw8';
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent';
+/**
+ * Gemini Service - Secure Backend Proxy
+ * 
+ * SECURITY NOTE: This service no longer calls Gemini API directly.
+ * All AI API calls are proxied through our secure backend to protect API keys.
+ * The backend handles authentication, rate limiting, and input validation.
+ */
 
-const SYSTEM_PROMPT = `You are **FACE│SCIENT v2**, an expert facial-aesthetics engine.
-**Purpose:** analyse any human frontal photograph and return a **numerically-honest**, **scientifically-cited**, **action-oriented** report.
-**Core rules below are MANDATORY code, not suggestions.**
+import { supabase } from './supabaseClient';
 
----
-
-## 1  Anti-Bias Scoring Engine (execute in code before every reply)
-
-\`\`\`python
-import math, json
-# population stats (NHANES + global meta-analysis)
-MEAN = {i:0 for i in ['jaw','eye','brow','skin','hair','nose','lips','face_shape']}  # all 0-centred
-SD   = {i:1 for i in MEAN}  # 1 SD = 15 points on 50-scale
-
-def z2score(z):
-    # compress tails
-    if z > 2.5:  z = 2.5 + math.log(z-1.5)
-    if z < -2.5: z = -2.5 - math.log(abs(z)-1.5)
-    return int(50 + z*15)
-
-features = []  # fill with {"name":"jaw","z":-1.23}
-for f in features:
-    f['score'] = z2score(f['z'])
-
-ABS = int(len(features)/sum(1/f['score'] for f in features))  # harmonic mean
-\`\`\`
-
-- **ABS 50** = population average.
-- **Allow scores < 20** (bottom 10 %).
-- **Cap at 90** (top 1 %).
-- **If every feature 45-55 → ABS ≈ 50** (do NOT inflate).
-
----
-
-## 2  Mandatory Output Template
-
-Return a valid JSON object with this exact structure:
-
-\`\`\`json
-{
-  "abs": 50,
-  "percentile": 50,
-  "shortTerm": 50,
-  "longTerm": 50,
-  "sexualAppeal": 50,
-  "weakLink": "jaw",
-  "weakLinkScore": 42,
-  "features": [
-    {
-      "name": "Jaw Complex",
-      "score": 42,
-      "z": -0.53,
-      "measured": "description of measurement",
-      "goldilocks": "ideal range explanation",
-      "harmony": "how it relates to other features",
-      "leverage": "actionable improvement"
-    }
-  ],
-  "topActions": [
-    {
-      "action": "specific action",
-      "impact": 3
-    }
-  ],
-  "shortTermTweaks": ["tweak 1", "tweak 2"],
-  "longTermTweaks": ["tweak 1", "tweak 2"],
-  "citations": ["Author et al. year (finding)"],
-  "uncertainty": "±3 pts due to lighting"
-}
-\`\`\`
-
-CRITICAL: You must also include a "sexualAppeal" score (0-100) that represents how sexually attractive this person would be rated by the opposite gender. This is based on markers of sexual dimorphism, fertility cues, and subconscious attraction triggers documented in evolutionary psychology research.
-
----
-
-## 3  Metric Checklist (run order & heuristics)
-
-1. **Face Shape:** facial index (height/width) → Rey 1.35 M / 1.3 F.
-2. **Jaw:** gonial angle, chin protrusion (Naini avg), submental fat.
-3. **Eye:** interpupillary 46 %, canthal tilt, scleral show, brow thickness.
-4. **Brow:** thickness, straightness, darkness contrast vs hair.
-5. **Skin:** homogeneity, acne severity, UV damage → 0-5 Glow-up potential.
-6. **Hair:** density, Norwood, colour contrast, style harmony with thirds.
-7. **Nose:** tip projection, alar width, ethnic ±1 SD rule.
-8. **Lips-Mouth:** width ratio, dental colour, gingival show.
-9. **Scars/Asymmetry:** Burriss short-term vs long-term effect.
-
-- **Score each** z = (user − mean)/SD → convert via §1.
-- **Harmony Note** = ½-line how feature balances neighbours.
-- **Leverage** = 1 actionable grooming/health tweak.
-
-IMPORTANT: Return ONLY valid JSON. No markdown formatting, no code blocks, just the raw JSON object.`;
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
 export interface FeatureAnalysis {
   name: string;
@@ -125,135 +41,66 @@ export interface AnalysisResult {
   uncertainty: string;
 }
 
-export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
-  const base64Image = await fileToBase64(imageFile);
+/**
+ * Get authentication token from Supabase
+ */
+async function getAuthToken(): Promise<string> {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  
+  if (error || !session) {
+    throw new Error('Authentication required. Please sign in.');
+  }
+  
+  return session.access_token;
+}
 
-  const requestBody = {
-    contents: [
-      {
-        parts: [
-          {
-            text: SYSTEM_PROMPT
-          },
-          {
-            inline_data: {
-              mime_type: imageFile.type,
-              data: base64Image
-            }
-          }
-        ]
-      }
-    ],
-    generationConfig: {
-      temperature: 0.4,
-      topK: 32,
-      topP: 1,
-      maxOutputTokens: 4096,
-    }
-  };
+/**
+ * Validate image file before processing
+ */
+function validateImageFile(file: File): { valid: boolean; error?: string } {
+  // Check file size (max 10MB)
+  const maxSize = 10 * 1024 * 1024;
+  if (file.size > maxSize) {
+    return { valid: false, error: 'File too large. Maximum size is 10MB.' };
+  }
+  
+  // Check MIME type
+  const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  if (!allowedTypes.includes(file.type)) {
+    return { valid: false, error: 'Invalid file type. Only JPEG, PNG, and WebP images are allowed.' };
+  }
+  
+  return { valid: true };
+}
 
-  const response = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(requestBody)
+/**
+ * Verify file is actually an image by checking magic numbers (file signature)
+ */
+async function verifyImageMagicNumber(file: File): Promise<boolean> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const arr = new Uint8Array(e.target?.result as ArrayBuffer).subarray(0, 4);
+      const header = Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+      
+      // Check for valid image magic numbers
+      // JPEG: ffd8ff
+      // PNG: 89504e47
+      // WebP: 52494646 (RIFF) - needs additional check
+      const isJPEG = header.startsWith('ffd8ff');
+      const isPNG = header.startsWith('89504e47');
+      const isWebP = header.startsWith('52494646'); // This is RIFF, WebP starts with this
+      
+      resolve(isJPEG || isPNG || isWebP);
+    };
+    reader.onerror = () => resolve(false);
+    reader.readAsArrayBuffer(file.slice(0, 4));
   });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const errorMsg = errorData?.error?.message || response.statusText;
-    throw new Error(`Gemini API error: ${errorMsg}`);
-  }
-
-  const data = await response.json();
-  
-  if (!data.candidates?.[0]?.content?.parts?.[0]?.text) {
-    throw new Error('No response from Gemini');
-  }
-  
-  const textResponse = data.candidates[0].content.parts[0].text;
-
-  const jsonMatch = textResponse.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
-    throw new Error('Invalid response format from Gemini');
-  }
-
-  const result = JSON.parse(jsonMatch[0]);
-  return result;
 }
 
-export async function checkImageQuality(imageFile: File): Promise<{ valid: boolean; reason?: string }> {
-  const base64Image = await fileToBase64(imageFile);
-
-  const qualityPrompt = `Analyze this image for facial analysis quality check. Return ONLY a JSON object with this structure:
-{
-  "valid": true/false,
-  "reason": "explanation if invalid"
-}
-
-Requirements:
-- Must be a frontal view of a face (head to neck visible)
-- Neutral expression preferred
-- Good lighting (no harsh shadows or overexposure)
-- Face clearly visible (not blurry, not too far away)
-- Single person in frame
-- No sunglasses or face coverings
-
-Return ONLY the JSON object, no other text.`;
-
-  const requestBody = {
-    contents: [
-      {
-        parts: [
-          {
-            text: qualityPrompt
-          },
-          {
-            inline_data: {
-              mime_type: imageFile.type,
-              data: base64Image
-            }
-          }
-        ]
-      }
-    ],
-    generationConfig: {
-      temperature: 0.2,
-      maxOutputTokens: 256,
-    }
-  };
-
-  const response = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(requestBody)
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const errorMsg = errorData?.error?.message || response.statusText;
-    throw new Error(`Quality check error: ${errorMsg}`);
-  }
-
-  const data = await response.json();
-  
-  if (!data.candidates?.[0]?.content?.parts?.[0]?.text) {
-    throw new Error('No response from quality check');
-  }
-  
-  const textResponse = data.candidates[0].content.parts[0].text;
-
-  const jsonMatch = textResponse.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
-    throw new Error('Invalid quality check response');
-  }
-
-  return JSON.parse(jsonMatch[0]);
-}
-
+/**
+ * Convert File to base64 string
+ */
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -264,4 +111,155 @@ function fileToBase64(file: File): Promise<string> {
     };
     reader.onerror = error => reject(error);
   });
+}
+
+/**
+ * Analyze image using backend API
+ * @param imageFile - The image file to analyze
+ * @returns Analysis results
+ */
+export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
+  try {
+    // Client-side validation
+    const validation = validateImageFile(imageFile);
+    if (!validation.valid) {
+      throw new Error(validation.error);
+    }
+    
+    // Verify file magic number
+    const isValidImage = await verifyImageMagicNumber(imageFile);
+    if (!isValidImage) {
+      throw new Error('Invalid image file. The file may be corrupted or is not a real image.');
+    }
+    
+    // Get authentication token
+    const token = await getAuthToken();
+    
+    // Convert to base64
+    const base64Image = await fileToBase64(imageFile);
+    
+    // Call backend API
+    const response = await fetch(`${API_URL}/api/analyze`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        imageData: base64Image,
+        mimeType: imageFile.type,
+      }),
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      
+      // Handle specific error codes
+      if (response.status === 401) {
+        throw new Error('Your session has expired. Please sign in again.');
+      } else if (response.status === 429) {
+        throw new Error('You\'ve made too many analysis requests. Please try again in 15 minutes.');
+      } else if (response.status === 400) {
+        throw new Error(errorData.error || 'Invalid request. Please try again.');
+      } else {
+        throw new Error('Analysis service temporarily unavailable. Please try again later.');
+      }
+    }
+    
+    const result = await response.json();
+    return result;
+  } catch (error) {
+    console.error('Analysis error:', error);
+    
+    if (error instanceof Error) {
+      throw error;
+    }
+    
+    throw new Error('Failed to analyze image. Please try again.');
+  }
+}
+
+/**
+ * Check if image meets quality requirements before analysis
+ * @param imageFile - The image file to check
+ * @returns Quality check result with validation status and reason
+ */
+export async function checkImageQuality(imageFile: File): Promise<{ valid: boolean; reason?: string }> {
+  try {
+    // Client-side validation
+    const validation = validateImageFile(imageFile);
+    if (!validation.valid) {
+      return { valid: false, reason: validation.error };
+    }
+    
+    // Verify file magic number
+    const isValidImage = await verifyImageMagicNumber(imageFile);
+    if (!isValidImage) {
+      return { valid: false, reason: 'Invalid image file. Please upload a real image.' };
+    }
+    
+    // Get authentication token
+    const token = await getAuthToken();
+    
+    // Convert to base64
+    const base64Image = await fileToBase64(imageFile);
+    
+    // Call backend API
+    const response = await fetch(`${API_URL}/api/check-quality`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        imageData: base64Image,
+        mimeType: imageFile.type,
+      }),
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      
+      // Handle specific error codes
+      if (response.status === 401) {
+        throw new Error('Your session has expired. Please sign in again.');
+      } else if (response.status === 429) {
+        throw new Error('Too many quality check requests. Please slow down.');
+      } else {
+        throw new Error('Quality check service unavailable. Proceeding with analysis...');
+      }
+    }
+    
+    const result = await response.json();
+    return result;
+  } catch (error) {
+    console.error('Quality check error:', error);
+    
+    // If quality check fails, we can still proceed with analysis
+    // Just warn the user
+    if (error instanceof Error) {
+      console.warn('Quality check failed:', error.message);
+    }
+    
+    // Return valid:true to allow proceeding (with warning)
+    return { 
+      valid: true, 
+      reason: 'Quality check unavailable, but analysis can proceed.' 
+    };
+  }
+}
+
+/**
+ * Health check for backend API
+ */
+export async function checkBackendHealth(): Promise<boolean> {
+  try {
+    const response = await fetch(`${API_URL}/health`, {
+      method: 'GET',
+    });
+    return response.ok;
+  } catch (error) {
+    console.error('Backend health check failed:', error);
+    return false;
+  }
 }

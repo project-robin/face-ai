@@ -1,13 +1,26 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://fuwcmmneoojvjdluuabm.supabase.co';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-if (!supabaseAnonKey) {
-  console.warn('Supabase anonymous key is missing. Please set VITE_SUPABASE_ANON_KEY in .env file');
+// Validate required environment variables
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error(
+    '❌ CRITICAL: Missing Supabase configuration. ' +
+    'Please ensure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set in your .env file. ' +
+    'Copy .env.example to .env and fill in your values.'
+  );
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    storageKey: 'face-ai-auth',
+    storage: window.localStorage,
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true,
+  },
+});
 
 // Authentication helper functions
 export const authService = {
@@ -138,12 +151,13 @@ export const reportsService = {
     return { data, error };
   },
 
-  // Get specific report
-  getReport: async (reportId: string) => {
+  // Get specific report (with ownership verification)
+  getReport: async (reportId: string, userId: string) => {
     const { data, error } = await supabase
       .from('analysis_reports')
       .select('*')
       .eq('id', reportId)
+      .eq('user_id', userId) // ✅ CRITICAL: Verify user owns this report
       .single();
     return { data, error };
   },

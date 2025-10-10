@@ -18,10 +18,12 @@ export function UploadPage() {
   // Surface any error passed back from analyzing
   const inboundError = location.state?.error as string | undefined;
 
-  if (inboundError && error !== inboundError) {
-    setError(inboundError);
-    navigate(location.pathname, { replace: true, state: {} });
-  }
+  useEffect(() => {
+    if (inboundError && error !== inboundError) {
+      setError(inboundError);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [inboundError, error, navigate, location.pathname]);
 
   const handleImageReady = (file: File) => {
     setSelectedFile(file);

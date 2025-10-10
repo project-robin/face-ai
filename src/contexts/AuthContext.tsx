@@ -22,8 +22,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check active session
-    authService.getSession().then(({ data }) => {
+    // Check active session with timeout
+    Promise.race([
+      authService.getSession(),
+      new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Session check timeout')), 5000)
+      )
+    ]).then(({ data }: any) => {
       setSession(data.session);
       setUser(data.session?.user ?? null);
       if (data.session?.user) {
@@ -31,6 +36,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setLoading(false);
       }
+    }).catch((error) => {
+      console.error('Session check failed:', error);
+      setLoading(false);
     });
 
     // Listen for auth changes
@@ -55,22 +63,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadProfile = async (userId: string) => {
-    const { data, error } = await profileService.getProfile(userId);
-    if (!error && data) {
-      setProfile(data);
-    } else if (error && error.code === 'PGRST116') {
-      // Profile doesn't exist, create it
-      const user = await authService.getCurrentUser();
-      if (user.user) {
-        const { data: newProfile } = await profileService.createProfile(
-          userId,
-          user.user.email || '',
-          user.user.user_metadata?.full_name
-        );
-        setProfile(newProfile);
+    try {
+      const { data, error } = await Promise.race([
+        profileService.getProfile(userId),
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Profile fetch timeout')), 5000)
+        )
+      ]) as any;
+      
+      if (!error && data) {
+        setProfile(data);
+      } else if (error && error.code === 'PGRST116') {
+        // Profile doesn't exist, create it
+        const user = await authService.getCurrentUser();
+        if (user.user) {
+          const { data: newProfile } = await profileService.createProfile(
+            userId,
+            user.user.email || '',
+            user.user.user_metadata?.full_name
+          );
+          setProfile(newProfile);
+        }
       }
+    } catch (error) {
+      console.error('Failed to load profile:', error);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const refreshProfile = async () => {
