@@ -1,125 +1,130 @@
-import { useState } from 'react';
-import { ImageUpload } from './components/ImageUpload';
-import { ResultsView } from './components/ResultsView';
-import { analyzeImage, checkImageQuality, AnalysisResult } from './services/geminiService';
-import { Brain, Loader2 } from 'lucide-react';
+import { Routes, Route, useLocation, Link } from 'react-router-dom';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { LandingPage } from './pages/LandingPage';
+import { UploadPage } from './pages/UploadPage';
+import { AnalyzingPage } from './pages/AnalyzingPage';
+import { ResultsPage } from './pages/ResultsPage';
+import { UserProfile } from './pages/UserProfile';
+import { ReportDetail } from './pages/ReportDetail';
+import { Login } from './components/Login';
+import { Signup } from './components/Signup';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { User, LogOut } from 'lucide-react';
 
-type AppState = 'upload' | 'analyzing' | 'results';
+function LiveAnnouncer() {
+  const location = useLocation();
+  const path = location.pathname;
+  let msg = '';
+  if (path === '/' || path === '/upload') msg = 'Upload screen ready.';
+  else if (path.startsWith('/analyzing')) msg = 'Analyzing image.';
+  else if (path.startsWith('/results')) msg = 'Analysis results ready.';
+  else if (path === '/profile') msg = 'Profile page loaded.';
+  else if (path === '/login') msg = 'Login page loaded.';
+  else if (path === '/signup') msg = 'Signup page loaded.';
+  return (
+    <div aria-live="polite" role="status" className="sr-only" id="route-change-announcer">
+      {msg}
+    </div>
+  );
+}
 
-function App() {
-  const [state, setState] = useState<AppState>('upload');
-  const [results, setResults] = useState<AnalysisResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+function Navigation() {
+  const { user, signOut } = useAuth();
+  const location = useLocation();
 
-  const handleImageReady = (file: File) => {
-    setSelectedFile(file);
-    setError(null);
+  const handleSignOut = async () => {
+    await signOut();
+    window.location.href = '/';
   };
 
-  const handleAnalyze = async () => {
-    if (!selectedFile) return;
-
-    setState('analyzing');
-    setError(null);
-
-    try {
-      const qualityCheck = await checkImageQuality(selectedFile);
-      if (!qualityCheck.valid) {
-        setError(qualityCheck.reason || 'Image quality check failed. Please try another photo.');
-        setState('upload');
-        return;
-      }
-
-      const analysisResults = await analyzeImage(selectedFile);
-      setResults(analysisResults);
-      setState('results');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Analysis failed. Please try again.');
-      setState('upload');
-    }
-  };
-
-  const handleReset = () => {
-    setState('upload');
-    setResults(null);
-    setError(null);
-    setSelectedFile(null);
-  };
+  // Hide navigation on auth pages
+  if (['/login', '/signup'].includes(location.pathname)) {
+    return null;
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
-      <div className="container mx-auto px-4 py-8">
-        {state === 'upload' && (
-          <div className="space-y-8">
-            <div className="text-center space-y-4">
-              <div className="flex justify-center">
-                <div className="bg-gradient-to-br from-blue-600 to-blue-700 p-5 rounded-2xl shadow-xl">
-                  <Brain className="w-14 h-14 text-white" />
-                </div>
-              </div>
-              <div>
-                <h1 className="text-5xl font-bold text-gray-900 mb-3">
-                  FACE│SCIENT v2
-                </h1>
-                <p className="text-gray-600 text-xl font-medium">
-                  Objective facial aesthetic analysis across 15 metrics
-                </p>
-                <p className="text-gray-500 text-sm mt-2 max-w-2xl mx-auto">
-                  ABS 50 = average. Real population data—no sugar-coating. Scientific precision powered by AI.
-                </p>
-              </div>
-            </div>
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-300" role="navigation">
+      <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+        <Link to="/" className="text-base font-normal text-black hover:text-sage-100 transition-colors">
+          FACE│SCIENT
+        </Link>
+        <div className="flex items-center gap-8">
+          {user ? (
+            <>
+              <Link to="/upload" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+                Analyze
+              </Link>
+              <Link to="/profile" className="text-sm font-normal text-black hover:text-sage-100 transition-colors flex items-center gap-2">
+                <User className="w-4 h-4" />
+                Profile
+              </Link>
+              <button
+                onClick={handleSignOut}
+                className="text-sm font-normal text-black hover:text-sage-100 transition-colors flex items-center gap-2"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+                Home
+              </Link>
+              <Link to="/login" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+                Sign In
+              </Link>
+              <Link to="/signup" className="px-6 py-2 bg-black text-white text-sm font-normal rounded-sm hover:bg-neutral-900 transition-colors">
+                Sign Up
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+}
 
-            <ImageUpload
-              onImageReady={handleImageReady}
-              onAnalyze={handleAnalyze}
-              analyzing={state === 'analyzing'}
-            />
+function AppContent() {
+  const location = useLocation();
+  const hideFooter = ['/login', '/signup', '/profile'].includes(location.pathname) || location.pathname.startsWith('/report/');
 
-            {error && (
-              <div className="max-w-2xl mx-auto bg-red-50 border border-red-200 rounded-xl p-4 shadow-md">
-                <p className="text-red-900 font-semibold mb-1">Analysis Error</p>
-                <p className="text-sm text-red-700">{error}</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {state === 'analyzing' && (
-          <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-6">
-            <div className="bg-white p-8 rounded-2xl shadow-2xl border border-gray-200">
-              <Loader2 className="w-20 h-20 text-blue-600 animate-spin" />
-            </div>
-            <div className="text-center space-y-2">
-              <h2 className="text-3xl font-bold text-gray-900">
-                Analyzing facial metrics...
-              </h2>
-              <p className="text-gray-600 text-lg">
-                Processing 15+ aesthetic measurements with scientific precision
-              </p>
-              <div className="flex items-center justify-center gap-2 pt-2">
-                <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse"></div>
-                <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse delay-75"></div>
-                <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse delay-150"></div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {state === 'results' && results && (
-          <ResultsView results={results} onReset={handleReset} />
-        )}
+  return (
+    <div className="min-h-screen bg-white">
+      <LiveAnnouncer />
+      <Navigation />
+      
+      <div className="pt-16">
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/upload" element={<ProtectedRoute><UploadPage /></ProtectedRoute>} />
+          <Route path="/analyzing" element={<ProtectedRoute><AnalyzingPage /></ProtectedRoute>} />
+          <Route path="/results" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />
+          <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
+          <Route path="/report/:reportId" element={<ProtectedRoute><ReportDetail /></ProtectedRoute>} />
+        </Routes>
       </div>
 
-      <footer className="mt-16 py-8 border-t border-gray-200 bg-white">
-        <div className="container mx-auto px-4 text-center text-sm text-gray-600">
-          <p className="font-medium">
-            FACE│SCIENT v2 • Powered by Gemini 2.5 Flash • Scientific aesthetic analysis
-          </p>
-        </div>
-      </footer>
+      {!hideFooter && (
+        <footer className="mt-20 py-12 border-t border-gray-300 bg-neutral-100">
+          <div className="container mx-auto px-4 text-center">
+            <p className="text-xs text-neutral-600 font-normal">
+              © 2025 FACE│SCIENT v2 • Powered by Gemini 2.5 Flash
+            </p>
+          </div>
+        </footer>
+      )}
     </div>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }
 

@@ -1,0 +1,63 @@
+═══════════════════════════════════════════════════════
+  FACE│SCIENT - SUPABASE SETUP QUICK REFERENCE
+═══════════════════════════════════════════════════════
+
+📝 SITUATION:
+   You need to create a new Supabase project for this app.
+   The authentication system is ready, it just needs your
+   project credentials!
+
+🚀 SETUP IN 3 EASY STEPS (15 minutes total):
+
+┌─────────────────────────────────────────────────────┐
+│ STEP 1: Create Project (5 min)                     │
+└─────────────────────────────────────────────────────┘
+   1. Go to: https://supabase.com/dashboard/org/exowgjovfvdharisjyxz
+   2. Click "New project"
+   3. Name: face-ai-analysis
+   4. Choose password & region
+   5. Wait for it to be created
+
+┌─────────────────────────────────────────────────────┐
+│ STEP 2: Get Keys & Configure (5 min)               │
+└─────────────────────────────────────────────────────┘
+   1. In PowerShell, run: .\setup-supabase.ps1
+   2. Enter your Project URL when prompted
+   3. Enter your anon key when prompted
+   4. Script will update all config files
+
+┌─────────────────────────────────────────────────────┐
+│ STEP 3: Create Database & Run (5 min)              │
+└─────────────────────────────────────────────────────┘
+   1. Go to SQL Editor in Supabase
+   2. Copy SQL from CREATE_PROJECT_GUIDE.md (Step 4)
+   3. Run it
+   4. Run: npm install
+   5. Run: npm run dev
+   6. Open: http://localhost:5173
+
+═══════════════════════════════════════════════════════
+
+📚 DETAILED GUIDE:
+   See CREATE_PROJECT_GUIDE.md for complete instructions
+   with screenshots and troubleshooting.
+
+🔧 SETUP SCRIPT:
+   Run: .\setup-supabase.ps1
+   (Interactive guide that updates all config files)
+
+💡 WHAT YOU'LL GET:
+   ✓ User authentication (signup/login)
+   ✓ User profiles with stats
+   ✓ Analysis history storage
+   ✓ Protected user data (RLS)
+   ✓ Auto-save analysis results
+
+═══════════════════════════════════════════════════════
+
+❓ NEED HELP?
+   1. Read CREATE_PROJECT_GUIDE.md
+   2. Check browser console (F12)
+   3. Check Supabase Logs section
+
+═══════════════════════════════════════════════════════

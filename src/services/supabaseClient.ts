@@ -1,0 +1,161 @@
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://fuwcmmneoojvjdluuabm.supabase.co';
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+
+if (!supabaseAnonKey) {
+  console.warn('Supabase anonymous key is missing. Please set VITE_SUPABASE_ANON_KEY in .env file');
+}
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+// Authentication helper functions
+export const authService = {
+  // Sign up a new user
+  signUp: async (email: string, password: string, fullName: string) => {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+        },
+      },
+    });
+    return { data, error };
+  },
+
+  // Sign in existing user
+  signIn: async (email: string, password: string) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    return { data, error };
+  },
+
+  // Sign out current user
+  signOut: async () => {
+    const { error } = await supabase.auth.signOut();
+    return { error };
+  },
+
+  // Get current session
+  getSession: async () => {
+    const { data, error } = await supabase.auth.getSession();
+    return { data, error };
+  },
+
+  // Get current user
+  getCurrentUser: async () => {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    return { user, error };
+  },
+
+  // Listen to auth state changes
+  onAuthStateChange: (callback: (event: string, session: any) => void) => {
+    return supabase.auth.onAuthStateChange(callback);
+  },
+};
+
+// User profile functions
+export const profileService = {
+  // Get user profile
+  getProfile: async (userId: string) => {
+    const { data, error } = await supabase
+      .from('user_profiles')
+      .select('*')
+      .eq('id', userId)
+      .single();
+    return { data, error };
+  },
+
+  // Update user profile
+  updateProfile: async (userId: string, updates: { full_name?: string; avatar_url?: string }) => {
+    const { data, error } = await supabase
+      .from('user_profiles')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', userId)
+      .select()
+      .single();
+    return { data, error };
+  },
+
+  // Create user profile (if doesn't exist)
+  createProfile: async (userId: string, email: string, fullName?: string) => {
+    const { data, error } = await supabase
+      .from('user_profiles')
+      .insert([{ id: userId, email, full_name: fullName }])
+      .select()
+      .single();
+    return { data, error };
+  },
+};
+
+// Analysis reports functions
+export const reportsService = {
+  // Save analysis report
+  saveReport: async (
+    userId: string,
+    reportData: {
+      image_url?: string;
+      overall_score: number;
+      percentile?: number;
+      attractiveness_score?: number;
+      facial_harmony?: number;
+      skin_quality?: number;
+      analysis_data: any;
+    }
+  ) => {
+    const { data, error } = await supabase
+      .from('analysis_reports')
+      .insert([{ user_id: userId, ...reportData }])
+      .select()
+      .single();
+    return { data, error };
+  },
+
+  // Get user's reports
+  getUserReports: async (userId: string, limit = 10) => {
+    const { data, error } = await supabase
+      .from('analysis_reports')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    return { data, error };
+  },
+
+  // Get latest report
+  getLatestReport: async (userId: string) => {
+    const { data, error } = await supabase
+      .from('analysis_reports')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
+    return { data, error };
+  },
+
+  // Get specific report
+  getReport: async (reportId: string) => {
+    const { data, error } = await supabase
+      .from('analysis_reports')
+      .select('*')
+      .eq('id', reportId)
+      .single();
+    return { data, error };
+  },
+
+  // Delete report
+  deleteReport: async (reportId: string) => {
+    const { error } = await supabase
+      .from('analysis_reports')
+      .delete()
+      .eq('id', reportId);
+    return { error };
+  },
+};
+
+export default supabase;

@@ -161,10 +161,17 @@ export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
   });
 
   if (!response.ok) {
-    throw new Error(`Gemini API error: ${response.statusText}`);
+    const errorData = await response.json().catch(() => ({}));
+    const errorMsg = errorData?.error?.message || response.statusText;
+    throw new Error(`Gemini API error: ${errorMsg}`);
   }
 
   const data = await response.json();
+  
+  if (!data.candidates?.[0]?.content?.parts?.[0]?.text) {
+    throw new Error('No response from Gemini');
+  }
+  
   const textResponse = data.candidates[0].content.parts[0].text;
 
   const jsonMatch = textResponse.match(/\{[\s\S]*\}/);
@@ -226,10 +233,17 @@ Return ONLY the JSON object, no other text.`;
   });
 
   if (!response.ok) {
-    throw new Error(`Quality check error: ${response.statusText}`);
+    const errorData = await response.json().catch(() => ({}));
+    const errorMsg = errorData?.error?.message || response.statusText;
+    throw new Error(`Quality check error: ${errorMsg}`);
   }
 
   const data = await response.json();
+  
+  if (!data.candidates?.[0]?.content?.parts?.[0]?.text) {
+    throw new Error('No response from quality check');
+  }
+  
   const textResponse = data.candidates[0].content.parts[0].text;
 
   const jsonMatch = textResponse.match(/\{[\s\S]*\}/);

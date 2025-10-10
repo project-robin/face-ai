@@ -1,0 +1,175 @@
+{
+  "meta": {
+    "source": "https://www.musesoftware.ai/",
+    "audit_date": "2025-10-10",
+    "purpose": "Enhance FACE│SCIENT with Muse visual patterns"
+  },
+  "assets": {
+    "video": {
+      "hero_background": {
+        "format": "MP4 (H.264)",
+        "resolution": "1920x1080",
+        "duration": "10-15s loop",
+        "bitrate": "2-3 Mbps",
+        "file_size": "5-10MB",
+        "fps": 30,
+        "audio": false,
+        "attributes": {
+          "autoplay": true,
+          "muted": true,
+          "loop": true,
+          "playsInline": true,
+          "preload": "none"
+        },
+        "css": {
+          "position": "absolute",
+          "inset": "0",
+          "object-fit": "cover",
+          "opacity": "0.1",
+          "z-index": "-10"
+        },
+        "poster": "/assets/video-poster.jpg"
+      }
+    },
+    "images": {
+      "form_background": {
+        "format": "WebP",
+        "dimensions": "1535x863",
+        "file_size": "<200KB",
+        "quality": "80-85%",
+        "usage": "Behind upload form",
+        "css": {
+          "position": "absolute",
+          "inset": "0",
+          "object-fit": "cover",
+          "opacity": "0.05 to 0.1",
+          "z-index": "-10"
+        }
+      },
+      "hero_icon": {
+        "format": "WebP",
+        "dimensions": "295x295",
+        "file_size": "<50KB",
+        "usage": "Decorative hero element"
+      },
+      "quote_decorative": {
+        "count": 3,
+        "format": "WebP",
+        "dimensions": [
+          "410x271",
+          "380x380",
+          "304x212"
+        ],
+        "file_size": "<100KB each",
+        "usage": "Around testimonial",
+        "css": {
+          "position": "absolute",
+          "opacity": "0.6"
+        }
+      }
+    }
+  },
+  "layout": {
+    "sections": {
+      "hero": {
+        "background": "#FFFFFF",
+        "padding": "92px 0px 40px",
+        "has_video": true
+      },
+      "quote": {
+        "background": "#E4E5DF",
+        "padding": "24px"
+      },
+      "challenge": {
+        "background": "#E4E5DF",
+        "padding": "0px"
+      },
+      "features": {
+        "background": "transparent",
+        "padding": "0px"
+      },
+      "investment": {
+        "background": "#FFFFFF",
+        "padding": "0px 0px 128px"
+      },
+      "cta": {
+        "background": "#989990",
+        "padding": "0px"
+      }
+    },
+    "cards": {
+      "feature_block": {
+        "padding": "24px",
+        "margin": "0px 0px 64px 0px",
+        "border": "none",
+        "borderRadius": "0px",
+        "boxShadow": "none"
+      }
+    },
+    "forms": {
+      "container": {
+        "background": "transparent",
+        "padding": "0px 24px",
+        "has_background_image": true
+      }
+    }
+  },
+  "animations": {
+    "marquee": {
+      "type": "horizontal-scroll",
+      "speed": "slow",
+      "gradient": false,
+      "usage": "Feature cards on mobile"
+    },
+    "video": {
+      "playback": "continuous",
+      "interaction": "none",
+      "visibility": "always"
+    },
+    "scroll_reveals": {
+      "library": "GSAP ScrollTrigger",
+      "trigger": "80% viewport",
+      "stagger": "0.15s"
+    }
+  },
+  "colors": {
+    "backgrounds": {
+      "white": "#FFFFFF",
+      "sage_50": "#E4E5DF",
+      "sage_100": "#989990"
+    },
+    "text": {
+      "primary": "#000000",
+      "secondary": "#989990"
+    }
+  },
+  "spacing": {
+    "vertical_rhythm": {
+      "small": "24px",
+      "medium": "64px",
+      "large": "128px"
+    },
+    "card_padding": "24px",
+    "section_padding_asymmetric": {
+      "top": "92px",
+      "bottom": "40px"
+    }
+  },
+  "implementation_notes": {
+    "priority_1": "Background video in hero (highest visual impact)",
+    "priority_2": "Form background texture (enhances upload UX)",
+    "priority_3": "Decorative testimonial images (adds personality)",
+    "priority_4": "Alternating section backgrounds (visual rhythm)",
+    "priority_5": "Optional marquee for mobile (nice-to-have)",
+    "performance": {
+      "video_lazy_load": "Use Intersection Observer",
+      "image_optimization": "WebP with JPG fallback",
+      "preload": "Poster frame only, video on-demand"
+    },
+    "accessibility": {
+      "video_aria": "aria-hidden=\"true\"",
+      "background_images": "Decorative only, no alt needed",
+      "contrast": "Maintain 4.5:1 minimum over backgrounds"
+    }
+  }
+}

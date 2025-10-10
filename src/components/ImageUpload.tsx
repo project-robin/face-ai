@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Upload, AlertCircle, Camera, Sparkles } from 'lucide-react';
+import { Upload, AlertCircle } from 'lucide-react';
 
 interface ImageUploadProps {
   onImageReady: (file: File) => void;
@@ -59,32 +59,20 @@ export function ImageUpload({ onImageReady, onAnalyze, analyzing }: ImageUploadP
   };
 
   const handleClick = () => {
+    // Reset the input value so selecting the same file fires onChange again
+    if (inputRef.current) {
+      inputRef.current.value = '';
+    }
     inputRef.current?.click();
   };
 
   return (
-    <div className="w-full max-w-2xl mx-auto">
-      <div className="mb-6 bg-blue-50 rounded-xl p-5 border border-blue-200">
-        <div className="flex items-start gap-3">
-          <Camera className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-          <div className="text-sm text-gray-700">
-            <p className="font-semibold text-gray-900 mb-2">Tips for best results:</p>
-            <ul className="space-y-1.5 list-disc list-inside">
-              <li>Face camera directly with neutral expression</li>
-              <li>Include full head and neck in frame</li>
-              <li>Use natural, even lighting from the front</li>
-              <li>Stand 2 meters from camera at eye level</li>
-              <li>Remove glasses and ensure face is clearly visible</li>
-            </ul>
-          </div>
-        </div>
-      </div>
+    <div className="w-full max-w-2xl mx-auto relative">
 
-      <div
-        className={`relative border-2 border-dashed rounded-2xl transition-all cursor-pointer ${
+      <div className={`relative border-2 border-dashed rounded-lg transition-all duration-300 cursor-pointer ${
           dragActive
-            ? 'border-blue-500 bg-blue-50'
-            : 'border-gray-300 bg-white hover:border-blue-400 hover:bg-gray-50'
+            ? 'border-black bg-neutral-50'
+            : 'border-neutral-300 bg-white hover:border-neutral-400 hover:bg-neutral-50'
         } ${analyzing ? 'pointer-events-none opacity-60' : ''}`}
         onDragEnter={handleDrag}
         onDragLeave={handleDrag}
@@ -92,6 +80,7 @@ export function ImageUpload({ onImageReady, onAnalyze, analyzing }: ImageUploadP
         onDrop={handleDrop}
         onClick={handleClick}
       >
+        
         <input
           ref={inputRef}
           type="file"
@@ -103,25 +92,27 @@ export function ImageUpload({ onImageReady, onAnalyze, analyzing }: ImageUploadP
 
         <div className="p-12 text-center">
           {preview ? (
-            <div className="space-y-4">
-              <div className="w-64 h-64 mx-auto rounded-xl overflow-hidden border-2 border-gray-200 shadow-lg">
+            <div className="space-y-5">
+              <div className="w-64 h-64 mx-auto rounded-lg overflow-hidden border border-neutral-200 shadow-sm bg-white">
                 <img src={preview} alt="Preview" className="w-full h-full object-cover" />
               </div>
+              <p className="text-sm font-normal text-black">Photo ready for analysis</p>
+              <p className="text-xs text-neutral-500">Tip: ensure even lighting for best results</p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-6">
               <div className="flex justify-center">
-                <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg">
-                  <Upload className="w-10 h-10 text-white" />
+                <div className="w-16 h-16 bg-neutral-100 rounded-lg flex items-center justify-center">
+                  <Upload className="w-8 h-8 text-neutral-600" />
                 </div>
               </div>
 
-              <div>
-                <p className="text-xl font-semibold text-gray-900 mb-2">
+              <div className="space-y-2">
+                <p className="text-base font-normal text-black">
                   Drop your photo here or click to browse
                 </p>
-                <p className="text-sm text-gray-500">
-                  Supports JPG, PNG, WEBP
+                <p className="text-sm text-neutral-500 font-normal">
+                  Supports JPG, PNG, WEBP • Max 10MB
                 </p>
               </div>
             </div>
@@ -130,24 +121,27 @@ export function ImageUpload({ onImageReady, onAnalyze, analyzing }: ImageUploadP
       </div>
 
       {selectedFile && !analyzing && (
-        <div className="mt-6">
+        <div className="mt-8">
           <button
             onClick={onAnalyze}
-            className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold py-4 px-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-3"
+            className="w-full bg-black hover:bg-neutral-800 text-white font-normal py-4 px-6 rounded-lg transition-all duration-300 flex items-center justify-center gap-3 text-base shadow-sm"
           >
-            <Sparkles className="w-5 h-5" />
-            Analyze Face
+            <span>Begin Analysis</span>
+            <span className="text-lg">→</span>
           </button>
         </div>
       )}
 
       {error && (
-        <div className="mt-4 bg-red-50 border border-red-200 rounded-xl p-4">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-red-900 mb-1">Upload Failed</p>
-              <p className="text-sm text-red-700">{error}</p>
+        <div className="mt-6 bg-error-50 border border-error-200 rounded-2xl p-5 shadow-soft">
+          {/* Semantic emphasis with icon tint */}
+          <div className="flex items-start gap-4">
+            <div className="bg-error-100 p-2 rounded-xl">
+              <AlertCircle className="w-5 h-5 text-error-600 flex-shrink-0" />
+            </div>
+            <div className="flex-1">
+              <p className="font-semibold text-error-900 mb-1.5 text-base">Upload Failed</p>
+              <p className="text-sm text-error-700 leading-relaxed">{error}</p>
             </div>
           </div>
         </div>
