@@ -26,10 +26,10 @@ export function ReportDetail() {
   }, [reportId, user, navigate]);
 
   const loadReport = async () => {
-    if (!reportId) return;
+    if (!reportId || !user) return;
 
     setLoading(true);
-    const { data, error } = await reportsService.getReport(reportId);
+    const { data, error } = await reportsService.getReport(reportId, user.id);
     
     if (error) {
       setError('Failed to load report');

@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { Mail, Lock, LogIn } from 'lucide-react';
+import { getAuthErrorMessage, logError } from '../utils/errorHandler';
 
 export function Login() {
   const [email, setEmail] = useState('');
@@ -20,12 +21,14 @@ export function Login() {
     try {
       const { error } = await signIn(email, password);
       if (error) {
-        setError(error.message || 'Failed to sign in');
+        logError('Login', error);
+        setError(getAuthErrorMessage(error));
       } else {
         navigate('/profile');
       }
     } catch (err) {
-      setError('An unexpected error occurred');
+      logError('Login', err);
+      setError(getAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }

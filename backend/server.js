@@ -5,6 +5,8 @@ import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import multer from 'multer';
 import { createClient } from '@supabase/supabase-js';
+import { processImageForAnalysis } from './utils/imageProcessor.js';
+import { sanitizeFilename, validateFilename } from './utils/sanitizeFilename.js';
 
 // Load environment variables
 dotenv.config();
@@ -30,17 +32,23 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_KEY
 );
 
-// Security middleware
+// Security middleware - Strict CSP (no unsafe-inline)
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'"],
       scriptSrc: ["'self'"],
       imgSrc: ["'self'", 'data:', 'https:'],
+      connectSrc: ["'self'"],
+      fontSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      mediaSrc: ["'self'"],
+      frameSrc: ["'none'"],
     },
   },
   crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 
 // CORS configuration
@@ -86,12 +94,29 @@ const upload = multer({
     fileSize: 10 * 1024 * 1024, // 10MB max
   },
   fileFilter: (req, file, cb) => {
-    // Accept only image files
-    const allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-    if (allowedMimes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Invalid file type. Only JPEG, PNG, and WebP images are allowed.'));
+    try {
+      // Validate filename for security threats
+      const filenameValidation = validateFilename(file.originalname);
+      if (!filenameValidation.valid) {
+        logSecurityEvent('filename_validation_failed', {
+          filename: file.originalname,
+          issues: filenameValidation.issues,
+        });
+        return cb(new Error(`Invalid filename: ${filenameValidation.issues.join(', ')}`));
+      }
+      
+      // Sanitize filename
+      file.originalname = sanitizeFilename(file.originalname);
+      
+      // Accept only image files
+      const allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+      if (allowedMimes.includes(file.mimetype)) {
+        cb(null, true);
+      } else {
+        cb(new Error('Invalid file type. Only JPEG, PNG, and WebP images are allowed.'));
+      }
+    } catch (error) {
+      cb(error);
     }
   },
 });
@@ -196,6 +221,12 @@ app.post('/api/check-quality', authenticateUser, qualityCheckLimiter, async (req
 
     // Validate image data
     validateImageData(imageData);
+    
+    // Strip EXIF metadata and sanitize image
+    console.log('[SECURITY] Stripping EXIF metadata from quality check image');
+    const processed = await processImageForAnalysis(imageData, mimeType);
+    const sanitizedImageData = processed.base64;
+    const sanitizedMimeType = processed.mimeType;
 
     const qualityPrompt = `Analyze this image for facial analysis quality check. Return ONLY a JSON object with this structure:
 {
@@ -220,8 +251,8 @@ Return ONLY the JSON object, no other text.`;
             { text: qualityPrompt },
             {
               inline_data: {
-                mime_type: mimeType,
-                data: imageData,
+                mime_type: sanitizedMimeType,
+                data: sanitizedImageData,
               },
             },
           ],
@@ -301,6 +332,12 @@ app.post('/api/analyze', authenticateUser, analysisLimiter, async (req, res) => 
 
     // Validate image data
     validateImageData(imageData);
+    
+    // Strip EXIF metadata and sanitize image
+    console.log('[SECURITY] Stripping EXIF metadata from analysis image');
+    const processed = await processImageForAnalysis(imageData, mimeType);
+    const sanitizedImageData = processed.base64;
+    const sanitizedMimeType = processed.mimeType;
 
     const SYSTEM_PROMPT = `You are **FACE│SCIENT v2**, an expert facial-aesthetics engine.
 **Purpose:** analyse any human frontal photograph and return a **numerically-honest**, **scientifically-cited**, **action-oriented** report.
@@ -402,8 +439,8 @@ IMPORTANT: Return ONLY valid JSON. No markdown formatting, no code blocks, just 
             { text: SYSTEM_PROMPT },
             {
               inline_data: {
-                mime_type: mimeType,
-                data: imageData,
+                mime_type: sanitizedMimeType,
+                data: sanitizedImageData,
               },
             },
           ],

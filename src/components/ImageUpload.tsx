@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { Upload, AlertCircle } from 'lucide-react';
+import { validateImageFile, formatFileSize, FILE_UPLOAD_CONFIG } from '../utils/fileValidation';
 
 interface ImageUploadProps {
   onImageReady: (file: File) => void;
@@ -10,25 +11,47 @@ interface ImageUploadProps {
 export function ImageUpload({ onImageReady, onAnalyze, analyzing }: ImageUploadProps) {
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [validating, setValidating] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleFile = (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      setError('Please upload an image file');
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      setPreview(e.target?.result as string);
-    };
-    reader.readAsDataURL(file);
-
+  const handleFile = async (file: File) => {
     setError(null);
-    setSelectedFile(file);
-    onImageReady(file);
+    setWarning(null);
+    setValidating(true);
+
+    try {
+      // Comprehensive validation
+      const validation = await validateImageFile(file);
+
+      if (!validation.valid) {
+        setError(validation.error || 'Invalid file');
+        setValidating(false);
+        return;
+      }
+
+      // Show warnings if any
+      if (validation.warnings && validation.warnings.length > 0) {
+        setWarning(validation.warnings.join(' '));
+      }
+
+      // Load preview
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setPreview(e.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+
+      setSelectedFile(file);
+      onImageReady(file);
+    } catch (err) {
+      setError('Failed to process image. Please try again.');
+      console.error('File validation error:', err);
+    } finally {
+      setValidating(false);
+    }
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -112,7 +135,10 @@ export function ImageUpload({ onImageReady, onAnalyze, analyzing }: ImageUploadP
                   Drop your photo here or click to browse
                 </p>
                 <p className="text-sm text-neutral-500 font-normal">
-                  Supports JPG, PNG, WEBP • Max 10MB
+                  Supports JPG, PNG, WEBP • Max {FILE_UPLOAD_CONFIG.MAX_FILE_SIZE_MB}MB
+                </p>
+                <p className="text-xs text-neutral-400">
+                  Min {FILE_UPLOAD_CONFIG.MIN_DIMENSIONS.width}x{FILE_UPLOAD_CONFIG.MIN_DIMENSIONS.height}px recommended
                 </p>
               </div>
             </div>
@@ -132,16 +158,34 @@ export function ImageUpload({ onImageReady, onAnalyze, analyzing }: ImageUploadP
         </div>
       )}
 
+      {validating && (
+        <div className="mt-6 text-center">
+          <div className="inline-flex items-center gap-2 text-neutral-600">
+            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-neutral-600"></div>
+            <span className="text-sm">Validating image...</span>
+          </div>
+        </div>
+      )}
+
       {error && (
-        <div className="mt-6 bg-error-50 border border-error-200 rounded-2xl p-5 shadow-soft">
-          {/* Semantic emphasis with icon tint */}
-          <div className="flex items-start gap-4">
-            <div className="bg-error-100 p-2 rounded-xl">
-              <AlertCircle className="w-5 h-5 text-error-600 flex-shrink-0" />
+        <div className="mt-6 bg-red-50 border border-red-200 rounded-lg p-4">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-red-900 text-sm mb-1">Upload Failed</p>
+              <p className="text-sm text-red-700">{error}</p>
             </div>
-            <div className="flex-1">
-              <p className="font-semibold text-error-900 mb-1.5 text-base">Upload Failed</p>
-              <p className="text-sm text-error-700 leading-relaxed">{error}</p>
+          </div>
+        </div>
+      )}
+
+      {warning && !error && (
+        <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-yellow-900 text-sm mb-1">Notice</p>
+              <p className="text-sm text-yellow-700">{warning}</p>
             </div>
           </div>
         </div>
