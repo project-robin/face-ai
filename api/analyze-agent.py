@@ -59,9 +59,10 @@ def validate_image_data(image_data):
     return True, None
 
 
-def handler(request):
+def handler(request, response=None):
     """
-    Vercel serverless handler for Python (WSGI-style)
+    Vercel serverless handler for Python
+    Request object format: VercelRequest with attributes like method, headers, body, json, etc.
     Returns dict with statusCode, headers, body
     """
     # Import agent module inside handler to avoid module-level execution
