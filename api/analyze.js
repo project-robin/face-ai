@@ -11,7 +11,7 @@ const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/
 
 // Middleware to verify Supabase JWT token
 async function authenticateUser(req) {
-  const authHeader = req.headers.authorization || req.headers.get('authorization');
+  const authHeader = req.headers.authorization || req.headers.Authorization;
   
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     throw new Error('AUTH_REQUIRED');
