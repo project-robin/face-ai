@@ -10,7 +10,8 @@ venv/
 *.egg-info/
 
 # Tests
-test*.py
+**/test_*.py
+!api/test-*.py
 agent/test_agent.py
 
 # Docs
