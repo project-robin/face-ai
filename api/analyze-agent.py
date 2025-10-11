@@ -6,32 +6,6 @@ import json
 import os
 import sys
 
-print("[DEBUG] Python handler started")
-print(f"[DEBUG] Current directory: {os.getcwd()}")
-print(f"[DEBUG] __file__: {__file__}")
-print(f"[DEBUG] dirname(__file__): {os.path.dirname(__file__)}")
-
-# Add agent directory to path
-agent_path = os.path.join(os.path.dirname(__file__), '..')
-print(f"[DEBUG] Adding to sys.path: {agent_path}")
-sys.path.insert(0, agent_path)
-print(f"[DEBUG] sys.path: {sys.path[:3]}")
-
-try:
-    print("[DEBUG] Attempting to import run_analysis...")
-    from agent.facial_analysis_agent import run_analysis
-    print("[DEBUG] Import successful!")
-except Exception as e:
-    print(f"[DEBUG] Import failed: {e}")
-    import traceback
-    traceback.print_exc()
-    # Create a fallback function
-    def run_analysis(image_data, mime_type, thread_id):
-        return {
-            'error': 'Agent import failed',
-            'details': str(e)
-        }
-
 
 def verify_supabase_token(auth_header):
     """Verify Supabase JWT token"""
@@ -90,6 +64,30 @@ def handler(request):
     Vercel serverless handler for Python (WSGI-style)
     Returns dict with statusCode, headers, body
     """
+    # Import agent module inside handler to avoid module-level execution
+    try:
+        # Add agent directory to path
+        agent_path = os.path.join(os.path.dirname(__file__), '..')
+        if agent_path not in sys.path:
+            sys.path.insert(0, agent_path)
+        
+        from agent.facial_analysis_agent import run_analysis
+    except Exception as import_error:
+        print(f"Import error: {import_error}")
+        import traceback
+        traceback.print_exc()
+        # Return error response
+        return {
+            'statusCode': 500,
+            'headers': {
+                'Content-Type': 'application/json',
+                'Access-Control-Allow-Origin': '*'
+            },
+            'body': json.dumps({
+                'error': 'Agent module import failed',
+                'details': str(import_error)
+            })
+        }
     
     # CORS headers + Agent identification
     headers = {
