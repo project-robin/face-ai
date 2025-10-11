@@ -61,7 +61,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = async (userId: string) => {
     try {
-      const { data, error } = await profileService.getProfile(userId);
+      // Add 5 second timeout for profile loading
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Profile load timeout')), 5000)
+      );
+      
+      const profilePromise = profileService.getProfile(userId);
+      
+      const { data, error } = await Promise.race([
+        profilePromise,
+        timeoutPromise
+      ]) as any;
       
       if (!error && data) {
         setProfile(data);
