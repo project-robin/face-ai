@@ -139,8 +139,8 @@ export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
     // Convert to base64
     const base64Image = await fileToBase64(imageFile);
     
-    // Call LangGraph agent API
-    const response = await fetch(`${API_URL}/api/analyze-agent`, {
+    // Call Gemini analysis API
+    const response = await fetch(`${API_URL}/api/analyze`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
