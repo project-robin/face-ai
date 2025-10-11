@@ -44,3 +44,4 @@ security-tests/results/
 
 # Debug and test scripts
 backend/test-*.js
+.vercel

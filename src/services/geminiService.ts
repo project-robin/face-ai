@@ -8,7 +8,8 @@
 
 import { supabase } from './supabaseClient';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+// In production (Vercel), use relative API path; in development use localhost backend
+const API_URL = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:3001');
 
 export interface FeatureAnalysis {
   name: string;
@@ -138,8 +139,8 @@ export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
     // Convert to base64
     const base64Image = await fileToBase64(imageFile);
     
-    // Call backend API
-    const response = await fetch(`${API_URL}/api/analyze`, {
+    // Call LangGraph agent API
+    const response = await fetch(`${API_URL}/api/analyze-agent`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

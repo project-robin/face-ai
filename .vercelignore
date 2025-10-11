@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+face/
+venv/
+*.egg-info/
+
+# Tests
+test*.py
+agent/test_agent.py
+
+# Docs
+*.md
+!README.md
+
+# Node
+node_modules/
+backend/
+
+# Build
+.vercel/
+dist/
+.bolt/
+audit/
+security-tests/

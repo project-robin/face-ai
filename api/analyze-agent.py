@@ -6,10 +6,31 @@ import json
 import os
 import sys
 
-# Add agent directory to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+print("[DEBUG] Python handler started")
+print(f"[DEBUG] Current directory: {os.getcwd()}")
+print(f"[DEBUG] __file__: {__file__}")
+print(f"[DEBUG] dirname(__file__): {os.path.dirname(__file__)}")
 
-from agent.facial_analysis_agent import run_analysis
+# Add agent directory to path
+agent_path = os.path.join(os.path.dirname(__file__), '..')
+print(f"[DEBUG] Adding to sys.path: {agent_path}")
+sys.path.insert(0, agent_path)
+print(f"[DEBUG] sys.path: {sys.path[:3]}")
+
+try:
+    print("[DEBUG] Attempting to import run_analysis...")
+    from agent.facial_analysis_agent import run_analysis
+    print("[DEBUG] Import successful!")
+except Exception as e:
+    print(f"[DEBUG] Import failed: {e}")
+    import traceback
+    traceback.print_exc()
+    # Create a fallback function
+    def run_analysis(image_data, mime_type, thread_id):
+        return {
+            'error': 'Agent import failed',
+            'details': str(e)
+        }
 
 
 def verify_supabase_token(auth_header):
