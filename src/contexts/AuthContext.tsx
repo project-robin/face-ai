@@ -22,24 +22,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check active session with timeout
-    Promise.race([
-      authService.getSession(),
-      new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Session check timeout')), 5000)
-      )
-    ]).then(({ data }: any) => {
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-      if (data.session?.user) {
-        loadProfile(data.session.user.id);
-      } else {
+    // Check active session
+    authService.getSession()
+      .then(({ data }) => {
+        setSession(data.session);
+        setUser(data.session?.user ?? null);
+        if (data.session?.user) {
+          loadProfile(data.session.user.id);
+        } else {
+          setLoading(false);
+        }
+      })
+      .catch((error) => {
+        console.error('Session check failed:', error);
         setLoading(false);
-      }
-    }).catch((error) => {
-      console.error('Session check failed:', error);
-      setLoading(false);
-    });
+      });
 
     // Listen for auth changes
     const { data: { subscription } } = authService.onAuthStateChange(
@@ -64,12 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = async (userId: string) => {
     try {
-      const { data, error } = await Promise.race([
-        profileService.getProfile(userId),
-        new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Profile fetch timeout')), 5000)
-        )
-      ]) as any;
+      const { data, error } = await profileService.getProfile(userId);
       
       if (!error && data) {
         setProfile(data);
@@ -86,7 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch (error) {
-      console.error('Failed to load profile:', error);
+      // Silent fail - profile load errors are non-critical
+      console.debug('Profile load error:', error);
     } finally {
       setLoading(false);
     }
