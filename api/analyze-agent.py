@@ -66,9 +66,10 @@ def validate_image_data(image_data):
 
 def handler(request):
     """
-    Vercel serverless handler
-    Processes POST requests with image data and returns analysis
+    Vercel serverless handler for Python (WSGI-style)
+    Returns dict with statusCode, headers, body
     """
+    
     # CORS headers + Agent identification
     headers = {
         'Access-Control-Allow-Credentials': 'true',
@@ -114,11 +115,16 @@ def handler(request):
         
         # Parse request body
         try:
-            if isinstance(request.body, str):
-                body = json.loads(request.body)
+            if hasattr(request, 'get_json'):
+                body = request.get_json(force=True)
+            elif hasattr(request, 'json'):
+                body = request.json
             else:
-                body = request.body
-        except json.JSONDecodeError:
+                import io
+                body_str = request.body.read() if hasattr(request.body, 'read') else request.body
+                body = json.loads(body_str)
+        except Exception as e:
+            print(f"JSON parse error: {e}")
             return {
                 'statusCode': 400,
                 'headers': headers,
@@ -187,8 +193,3 @@ def handler(request):
                 'details': str(e) if os.getenv('DEBUG') else None
             })
         }
-
-
-# Vercel entrypoint
-def main(request):
-    return handler(request)
