@@ -59,10 +59,11 @@ def validate_image_data(image_data):
     return True, None
 
 
-def handler(request, response=None):
+def handler(event, context):
     """
-    Vercel serverless handler for Python
-    Request object format: VercelRequest with attributes like method, headers, body, json, etc.
+    Vercel serverless handler for Python (AWS Lambda-style signature)
+    event: dict with method, headers, body, path, etc.
+    context: Lambda context object (unused in Vercel)
     Returns dict with statusCode, headers, body
     """
     # Import agent module inside handler to avoid module-level execution
@@ -101,8 +102,11 @@ def handler(request, response=None):
         'X-Agent-Version': '1.0.0'
     }
     
+    # Get HTTP method
+    http_method = event.get('httpMethod') or event.get('method', 'GET')
+    
     # Handle OPTIONS (CORS preflight)
-    if request.method == 'OPTIONS':
+    if http_method == 'OPTIONS':
         return {
             'statusCode': 200,
             'headers': headers,
@@ -110,7 +114,7 @@ def handler(request, response=None):
         }
     
     # Only allow POST
-    if request.method != 'POST':
+    if http_method != 'POST':
         return {
             'statusCode': 405,
             'headers': headers,
@@ -118,8 +122,12 @@ def handler(request, response=None):
         }
     
     try:
+        # Get headers (normalize to lowercase)
+        event_headers = event.get('headers', {})
+        event_headers_lower = {k.lower(): v for k, v in event_headers.items()}
+        
         # Authenticate user
-        auth_header = request.headers.get('Authorization') or request.headers.get('authorization')
+        auth_header = event_headers_lower.get('authorization')
         user, auth_error = verify_supabase_token(auth_header)
         
         if auth_error:
@@ -135,14 +143,11 @@ def handler(request, response=None):
         
         # Parse request body
         try:
-            if hasattr(request, 'get_json'):
-                body = request.get_json(force=True)
-            elif hasattr(request, 'json'):
-                body = request.json
-            else:
-                import io
-                body_str = request.body.read() if hasattr(request.body, 'read') else request.body
+            body_str = event.get('body', '{}')
+            if isinstance(body_str, str):
                 body = json.loads(body_str)
+            else:
+                body = body_str
         except Exception as e:
             print(f"JSON parse error: {e}")
             return {
