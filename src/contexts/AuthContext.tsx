@@ -22,27 +22,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Hard timeout to prevent infinite loading (10 seconds max)
-    const maxTimeout = setTimeout(() => {
-      console.warn('Auth initialization timeout - forcing completion');
-      setLoading(false);
-    }, 10000);
-
-    // Check active session
-    authService.getSession()
-      .then(({ data }) => {
+    let mounted = true;
+    
+    const initAuth = async () => {
+      try {
+        // Race between session check and timeout (3 seconds max)
+        const sessionPromise = authService.getSession();
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Auth timeout')), 3000)
+        );
+        
+        const { data } = await Promise.race([sessionPromise, timeoutPromise]) as any;
+        
+        if (!mounted) return;
+        
         setSession(data.session);
         setUser(data.session?.user ?? null);
+        
         if (data.session?.user) {
-          loadProfile(data.session.user.id);
+          await loadProfile(data.session.user.id);
         } else {
           setLoading(false);
         }
-      })
-      .catch((error) => {
-        console.error('Session check failed:', error);
-        setLoading(false);
-      });
+      } catch (error) {
+        console.error('Auth initialization failed:', error);
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    };
+    
+    initAuth();
 
     // Listen for auth changes
     const { data: { subscription } } = authService.onAuthStateChange(
@@ -61,7 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
 
     return () => {
-      clearTimeout(maxTimeout);
+      mounted = false;
       subscription?.unsubscribe();
     };
   }, []);
