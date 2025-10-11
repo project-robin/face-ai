@@ -2,24 +2,39 @@
 Minimal test handler to verify Vercel Python runtime
 """
 import json
+from http.server import BaseHTTPRequestHandler
 
 
-def handler(event, context):
-    """Minimal Vercel Python handler (AWS Lambda-style)"""
-    http_method = event.get('httpMethod') or event.get('method', 'GET')
-    path = event.get('path', 'unknown')
+class handler(BaseHTTPRequestHandler):
+    """Minimal Vercel Python handler using BaseHTTPRequestHandler"""
     
-    return {
-        'statusCode': 200,
-        'headers': {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*'
-        },
-        'body': json.dumps({
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.end_headers()
+        
+        response_data = {
             'success': True,
             'message': 'Python handler works!',
-            'method': http_method,
-            'path': path,
-            'event_keys': list(event.keys())
-        })
-    }
+            'method': 'GET',
+            'path': self.path
+        }
+        
+        self.wfile.write(json.dumps(response_data).encode('utf-8'))
+        return
+    
+    def do_POST(self):
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.end_headers()
+        
+        response_data = {
+            'success': True,
+            'message': 'POST works too!',
+            'method': 'POST'
+        }
+        
+        self.wfile.write(json.dumps(response_data).encode('utf-8'))
+        return

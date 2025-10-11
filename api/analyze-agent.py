@@ -5,6 +5,8 @@ Wraps the LangGraph facial analysis agent for Vercel deployment
 import json
 import os
 import sys
+from http.server import BaseHTTPRequestHandler
+from urllib.parse import parse_qs
 
 
 def verify_supabase_token(auth_header):
@@ -59,162 +61,141 @@ def validate_image_data(image_data):
     return True, None
 
 
-def handler(event, context):
+class handler(BaseHTTPRequestHandler):
     """
-    Vercel serverless handler for Python (AWS Lambda-style signature)
-    event: dict with method, headers, body, path, etc.
-    context: Lambda context object (unused in Vercel)
-    Returns dict with statusCode, headers, body
+    Vercel Python serverless handler using BaseHTTPRequestHandler
+    This is the required pattern for Vercel Python functions
     """
-    # Import agent module inside handler to avoid module-level execution
-    try:
-        # Add agent directory to path
-        agent_path = os.path.join(os.path.dirname(__file__), '..')
-        if agent_path not in sys.path:
-            sys.path.insert(0, agent_path)
-        
-        from agent.facial_analysis_agent import run_analysis
-    except Exception as import_error:
-        print(f"Import error: {import_error}")
-        import traceback
-        traceback.print_exc()
-        # Return error response
-        return {
-            'statusCode': 500,
-            'headers': {
-                'Content-Type': 'application/json',
-                'Access-Control-Allow-Origin': '*'
-            },
-            'body': json.dumps({
-                'error': 'Agent module import failed',
-                'details': str(import_error)
-            })
-        }
     
-    # CORS headers + Agent identification
-    headers = {
-        'Access-Control-Allow-Credentials': 'true',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET,OPTIONS,POST',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-        'Content-Type': 'application/json',
-        'X-Powered-By': 'LangGraph-Agent',
-        'X-Agent-Version': '1.0.0'
-    }
+    def _send_json_response(self, status_code, data):
+        """Helper to send JSON responses"""
+        self.send_response(status_code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Credentials', 'true')
+        self.send_header('Access-Control-Allow-Methods', 'GET,OPTIONS,POST')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+        self.send_header('X-Powered-By', 'LangGraph-Agent')
+        self.send_header('X-Agent-Version', '1.0.0')
+        self.end_headers()
+        self.wfile.write(json.dumps(data).encode('utf-8'))
     
-    # Get HTTP method
-    http_method = event.get('httpMethod') or event.get('method', 'GET')
+    def do_OPTIONS(self):
+        """Handle CORS preflight"""
+        self._send_json_response(200, {})
+        return
     
-    # Handle OPTIONS (CORS preflight)
-    if http_method == 'OPTIONS':
-        return {
-            'statusCode': 200,
-            'headers': headers,
-            'body': ''
-        }
+    def do_GET(self):
+        """GET not allowed - return method info"""
+        self._send_json_response(405, {
+            'error': 'Method not allowed',
+            'allowed_methods': ['POST'],
+            'endpoint': 'LangGraph Facial Analysis Agent'
+        })
+        return
     
-    # Only allow POST
-    if http_method != 'POST':
-        return {
-            'statusCode': 405,
-            'headers': headers,
-            'body': json.dumps({'error': 'Method not allowed'})
-        }
-    
-    try:
-        # Get headers (normalize to lowercase)
-        event_headers = event.get('headers', {})
-        event_headers_lower = {k.lower(): v for k, v in event_headers.items()}
-        
-        # Authenticate user
-        auth_header = event_headers_lower.get('authorization')
-        user, auth_error = verify_supabase_token(auth_header)
-        
-        if auth_error:
-            status_code = 401 if auth_error in ['AUTH_REQUIRED', 'INVALID_TOKEN'] else 500
-            return {
-                'statusCode': status_code,
-                'headers': headers,
-                'body': json.dumps({
+    def do_POST(self):
+        """Handle POST requests for facial analysis"""
+        try:
+            # Import agent module inside handler to avoid module-level execution
+            try:
+                # Add agent directory to path
+                agent_path = os.path.join(os.path.dirname(__file__), '..')
+                if agent_path not in sys.path:
+                    sys.path.insert(0, agent_path)
+                
+                from agent.facial_analysis_agent import run_analysis
+            except Exception as import_error:
+                print(f"Import error: {import_error}")
+                import traceback
+                traceback.print_exc()
+                self._send_json_response(500, {
+                    'error': 'Agent module import failed',
+                    'details': str(import_error)
+                })
+                return
+            
+            # Authenticate user
+            auth_header = self.headers.get('Authorization')
+            user, auth_error = verify_supabase_token(auth_header)
+            
+            if auth_error:
+                status_code = 401 if auth_error in ['AUTH_REQUIRED', 'INVALID_TOKEN'] else 500
+                self._send_json_response(status_code, {
                     'error': 'Authentication failed',
                     'code': auth_error
                 })
-            }
-        
-        # Parse request body
-        try:
-            body_str = event.get('body', '{}')
-            if isinstance(body_str, str):
-                body = json.loads(body_str)
-            else:
-                body = body_str
-        except Exception as e:
-            print(f"JSON parse error: {e}")
-            return {
-                'statusCode': 400,
-                'headers': headers,
-                'body': json.dumps({
+                return
+            
+            # Parse request body
+            try:
+                content_length = int(self.headers.get('Content-Length', 0))
+                if content_length == 0:
+                    self._send_json_response(400, {
+                        'error': 'Empty request body',
+                        'code': 'EMPTY_BODY'
+                    })
+                    return
+                
+                body_bytes = self.rfile.read(content_length)
+                body = json.loads(body_bytes.decode('utf-8'))
+            except json.JSONDecodeError as e:
+                print(f"JSON parse error: {e}")
+                self._send_json_response(400, {
                     'error': 'Invalid JSON body',
-                    'code': 'INVALID_JSON'
+                    'code': 'INVALID_JSON',
+                    'details': str(e)
                 })
-            }
-        
-        # Extract parameters
-        image_data = body.get('imageData')
-        mime_type = body.get('mimeType', 'image/jpeg')
-        
-        if not image_data:
-            return {
-                'statusCode': 400,
-                'headers': headers,
-                'body': json.dumps({
+                return
+            except Exception as e:
+                print(f"Body parse error: {e}")
+                self._send_json_response(400, {
+                    'error': 'Request parsing error',
+                    'code': 'PARSE_ERROR'
+                })
+                return
+            
+            # Extract parameters
+            image_data = body.get('imageData')
+            mime_type = body.get('mimeType', 'image/jpeg')
+            
+            if not image_data:
+                self._send_json_response(400, {
                     'error': 'Missing imageData field',
                     'code': 'MISSING_IMAGE'
                 })
-            }
-        
-        # Validate image
-        is_valid, validation_error = validate_image_data(image_data)
-        if not is_valid:
-            return {
-                'statusCode': 400,
-                'headers': headers,
-                'body': json.dumps({
+                return
+            
+            # Validate image
+            is_valid, validation_error = validate_image_data(image_data)
+            if not is_valid:
+                self._send_json_response(400, {
                     'error': validation_error,
                     'code': 'INVALID_IMAGE'
                 })
-            }
-        
-        # Run LangGraph agent
-        thread_id = f"user_{user.id}"
-        result = run_analysis(image_data, mime_type, thread_id)
-        
-        # Check for agent errors
-        if 'error' in result:
-            return {
-                'statusCode': 500,
-                'headers': headers,
-                'body': json.dumps(result)
-            }
-        
-        # Return successful result
-        return {
-            'statusCode': 200,
-            'headers': headers,
-            'body': json.dumps(result)
-        }
-        
-    except Exception as e:
-        print(f"Handler error: {e}")
-        import traceback
-        traceback.print_exc()
-        
-        return {
-            'statusCode': 500,
-            'headers': headers,
-            'body': json.dumps({
+                return
+            
+            # Run LangGraph agent
+            thread_id = f"user_{user.id}"
+            result = run_analysis(image_data, mime_type, thread_id)
+            
+            # Check for agent errors
+            if 'error' in result:
+                self._send_json_response(500, result)
+                return
+            
+            # Return successful result
+            self._send_json_response(200, result)
+            return
+            
+        except Exception as e:
+            print(f"Handler error: {e}")
+            import traceback
+            traceback.print_exc()
+            
+            self._send_json_response(500, {
                 'error': 'Internal server error',
                 'code': 'SERVER_ERROR',
                 'details': str(e) if os.getenv('DEBUG') else None
             })
-        }
+            return
