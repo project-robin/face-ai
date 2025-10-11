@@ -22,6 +22,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Hard timeout to prevent infinite loading (10 seconds max)
+    const maxTimeout = setTimeout(() => {
+      console.warn('Auth initialization timeout - forcing completion');
+      setLoading(false);
+    }, 10000);
+
     // Check active session
     authService.getSession()
       .then(({ data }) => {
@@ -55,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
 
     return () => {
+      clearTimeout(maxTimeout);
       subscription?.unsubscribe();
     };
   }, []);
