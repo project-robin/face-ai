@@ -9,7 +9,20 @@ export function ResultsPage() {
   const location = useLocation() as any;
   const navigate = useNavigate();
   const { user } = useAuth();
+  
+  // CRITICAL: Always prioritize real API data from navigation state
   const results: AnalysisResult | undefined = location.state?.results;
+  
+  // Debug logging to verify data flow
+  useEffect(() => {
+    console.log('[ResultsPage] Received results:', {
+      hasResults: !!results,
+      resultsType: results ? 'real-api-data' : 'no-data',
+      absScore: results?.abs,
+      source: 'location.state.results'
+    });
+  }, [results]);
+  
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 

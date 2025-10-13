@@ -10,6 +10,7 @@ import { Login } from './components/Login';
 import { Signup } from './components/Signup';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { User, LogOut } from 'lucide-react';
+import { DirectAnalysisPage } from './pages/DirectAnalysisPage';
 
 function LiveAnnouncer() {
   const location = useLocation();
@@ -51,7 +52,7 @@ function Navigation() {
         <div className="flex items-center gap-8">
           {user ? (
             <>
-              <Link to="/upload" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+              <Link to="/analysis" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
                 Analyze
               </Link>
               <Link to="/profile" className="text-sm font-normal text-black hover:text-sage-100 transition-colors flex items-center gap-2">
@@ -99,6 +100,7 @@ function AppContent() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/analysis" element={<ProtectedRoute><DirectAnalysisPage /></ProtectedRoute>} />
           <Route path="/upload" element={<ProtectedRoute><UploadPage /></ProtectedRoute>} />
           <Route path="/analyzing" element={<ProtectedRoute><AnalyzingPage /></ProtectedRoute>} />
           <Route path="/results" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />

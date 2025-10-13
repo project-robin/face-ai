@@ -1,0 +1,450 @@
+import { useState } from 'react';
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
+import { TrendingUp, Target, Zap, AlertCircle, CheckCircle, Clock, Award } from 'lucide-react';
+import { AnalysisResult } from '../../services/geminiService';
+import { MetricCard } from './MetricCard';
+import { ActionCard } from './ActionCard';
+import { ProgressBar } from './ProgressBar';
+import { motion } from 'framer-motion';
+
+interface InteractiveDashboardProps {
+  results: AnalysisResult;
+  onReset: () => void;
+}
+
+export function InteractiveDashboard({ results, onReset }: InteractiveDashboardProps) {
+  const [activeTab, setActiveTab] = useState('overview');
+
+  // Normalize scores (handle both 0-10 and 0-100 scales)
+  const normalizeScore = (score: number): number => {
+    return score <= 10 ? score : score / 10;
+  };
+
+  const displayAbs = normalizeScore(results.abs);
+  const displayShortTerm = normalizeScore(results.shortTerm);
+  const displayLongTerm = normalizeScore(results.longTerm);
+  const displaySexualAppeal = normalizeScore(results.sexualAppeal);
+  const displayWeakLinkScore = normalizeScore(results.weakLinkScore);
+
+  // Rating progression data for line chart
+  const ratingData = [
+    { stage: 'Current', rating: displayAbs, percentile: results.percentile, color: '#E11D48' }, // error-600
+    { stage: '3 Months', rating: Math.min(displayAbs + 0.5, 10), percentile: results.percentile + 10, color: '#0284C7' }, // info-600
+    { stage: '6 Months', rating: displayShortTerm, percentile: results.percentile + 20, color: '#0284C7' }, // info-600
+    { stage: 'Max Potential', rating: displayLongTerm, percentile: Math.min(results.percentile + 30, 95), color: '#059669' } // success-600
+  ];
+
+  // Feature impact data for bar chart
+  const failoHaloData = results.features.map(feature => ({
+    feature: feature.name,
+    score: normalizeScore(feature.score) * 10, // Convert to 0-100 for visualization
+    type: feature.score >= 60 ? 'halo' : feature.score >= 40 ? 'neutral' : 'failo',
+    impact: feature.z
+  }));
+
+  // Improvement potential data
+  const improvementPotential = results.features.slice(0, 5).map(feature => ({
+    category: feature.name.split(' ')[0], // Shorten names
+    current: normalizeScore(feature.score) * 10,
+    potential: Math.min(normalizeScore(feature.score) * 10 + 20, 95)
+  }));
+
+  // Timeline data
+  const timelineData = [
+    { week: 'Week 1-2', progress: 5 },
+    { week: 'Month 1', progress: 15 },
+    { week: 'Month 2', progress: 35 },
+    { week: 'Month 3', progress: 50 },
+    { week: 'Month 4', progress: 70 },
+    { week: 'Month 6', progress: 90 },
+  ];
+
+  // Symmetry radar chart data (mock - you can enhance this with real data)
+  const symmetryData = [
+    { feature: 'Eyes', left: 85, right: 82 },
+    { feature: 'Eyebrows', left: 80, right: 83 },
+    { feature: 'Cheeks', left: 78, right: 80 },
+    { feature: 'Jawline', left: 75, right: 77 },
+    { feature: 'Lips', left: 88, right: 87 },
+  ];
+
+  // Priority actions with enhanced data
+  const tier1Actions = results.topActions.map((action, idx) => ({
+    title: action.action.split(',')[0] || action.action,
+    priority: idx === 0 ? 'CRITICAL' as const : 'HIGH' as const,
+    impact: `+${action.impact} points`,
+    timeline: idx === 0 ? '3-4 months' : idx === 1 ? '2-3 weeks' : '4-6 weeks',
+    steps: action.action.split('.').filter(s => s.trim().length > 0),
+    cost: idx === 0 ? '$50-100/month' : idx === 1 ? '$30-50' : '$80-120',
+    difficulty: idx === 0 ? 'High discipline required' : idx === 1 ? 'Easy' : 'Medium'
+  }));
+
+  const tabs = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'roadmap', label: 'Roadmap' },
+    { id: 'analysis', label: 'Analysis' },
+    { id: 'features', label: 'Features' }
+  ];
+
+  return (
+    <div className="min-h-screen bg-white p-4 md:p-8">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="bg-white border border-sage-100 rounded-md p-10 mb-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-hero text-black font-normal mb-2">Your Facial Aesthetics Journey</h1>
+              <p className="text-neutral-600 text-base font-normal">Transform Your Appearance & Confidence</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Metric Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+          <MetricCard
+            title="CURRENT RATING"
+            value={`${displayAbs.toFixed(1)}/10`}
+            subtitle={`${results.percentile}th percentile`}
+            icon={AlertCircle}
+            color="#E11D48"
+            trend="Room for improvement"
+            delay={0}
+          />
+          <MetricCard
+            title="SHORT-TERM"
+            value={`${displayShortTerm.toFixed(1)}/10`}
+            subtitle="Quick wins potential"
+            icon={Target}
+            color="#0284C7"
+            delay={0.1}
+          />
+          <MetricCard
+            title="MAX POTENTIAL"
+            value={`${displayLongTerm.toFixed(1)}/10`}
+            subtitle={`+${(displayLongTerm - displayAbs).toFixed(1)} point gain`}
+            icon={Award}
+            color="#989990"
+            trend={`+${Math.round((displayLongTerm - displayAbs) * 10)}% improvement`}
+            delay={0.2}
+          />
+          <MetricCard
+            title="TIMELINE"
+            value="6-12 months"
+            subtitle="To transformation"
+            icon={Clock}
+            color="#989990"
+            delay={0.3}
+          />
+        </div>
+
+        {/* Tabs */}
+        <div className="bg-white border border-gray-300 rounded-sm mb-8 overflow-hidden">
+          <div className="flex overflow-x-auto">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex-1 py-3 px-6 font-normal text-xs uppercase tracking-wider transition-all ${
+                  activeTab === tab.id 
+                    ? 'bg-black text-white' 
+                    : 'bg-white text-neutral-600 hover:bg-sage-50 border-r border-gray-300 last:border-r-0'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Tab Content */}
+        {activeTab === 'overview' && (
+          <div className="space-y-6">
+            {/* Transformation Path */}
+            <div className="bg-white border border-gray-300 rounded-md p-8">
+              <h2 className="text-h2 font-normal mb-6 text-black">Your Transformation Path</h2>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={ratingData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="stage" />
+                  <YAxis domain={[0, 10]} />
+                  <Tooltip />
+                  <Line 
+                    type="monotone" 
+                    dataKey="rating" 
+                    stroke="#989990" 
+                    strokeWidth={2} 
+                    dot={{ r: 5, fill: '#989990' }}
+                    activeDot={{ r: 7, fill: '#000000' }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+              <div className="grid grid-cols-4 gap-3 mt-8">
+                {ratingData.map((stage, idx) => (
+                  <div key={idx} className="text-center p-4 bg-sage-50 rounded-sm border border-sage-100">
+                    <p className="text-xs text-neutral-500 mb-1 uppercase tracking-wide">{stage.stage}</p>
+                    <p className="text-h3 font-normal text-black">
+                      {stage.rating.toFixed(1)}
+                    </p>
+                    <p className="text-xs text-neutral-600">Top {100 - stage.percentile}%</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Feature Impact */}
+            <div className="bg-white border border-gray-300 rounded-md p-8">
+              <h2 className="text-h2 font-normal mb-6 text-black">Feature Impact Analysis</h2>
+              <div className="space-y-4">
+                {failoHaloData.map((item, idx) => {
+                  const color = item.type === 'halo' ? '#059669' : item.type === 'neutral' ? '#D97706' : '#E11D48';
+                  return (
+                    <div key={idx} className="flex items-center gap-4">
+                      <div className="w-48 text-sm font-medium text-gray-700 truncate">
+                        {item.feature}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 bg-gray-200 rounded-full h-4 overflow-hidden">
+                            <motion.div
+                              initial={{ width: 0 }}
+                              animate={{ width: `${item.score}%` }}
+                              transition={{ delay: idx * 0.05, duration: 0.6 }}
+                              className="h-4 rounded-full"
+                              style={{ backgroundColor: color }}
+                            />
+                          </div>
+                          <span className="text-sm font-bold w-16 text-right" style={{ color }}>
+                            {item.impact > 0 ? '+' : ''}{item.impact.toFixed(1)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Improvement Potential */}
+            <div className="bg-white border border-gray-300 rounded-md p-8">
+              <h2 className="text-h2 font-normal mb-6 text-black">Improvement Potential</h2>
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={improvementPotential}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="category" />
+                  <YAxis domain={[0, 100]} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="current" fill="#CBD5E1" name="Current" radius={[2, 2, 0, 0]} />
+                  <Bar dataKey="potential" fill="#989990" name="Potential" radius={[2, 2, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'roadmap' && (
+          <div className="space-y-6">
+            {/* Critical Actions */}
+            <div className="bg-white border border-gray-300 rounded-md p-8">
+              <div className="flex items-center gap-3 mb-6">
+                <Zap size={24} className="text-black" />
+                <h2 className="text-h2 font-normal text-black">Priority Actions</h2>
+                <span className="ml-auto bg-black text-white px-4 py-1.5 rounded-sm text-xs font-normal uppercase tracking-wider">
+                  DO THESE FIRST
+                </span>
+              </div>
+              <div className="space-y-4">
+                {tier1Actions.map((action, idx) => (
+                  <ActionCard key={idx} action={action} index={idx} />
+                ))}
+              </div>
+            </div>
+
+            {/* Timeline */}
+              <div className="bg-white border border-gray-300 rounded-md p-8">
+              <h2 className="text-h2 font-normal mb-6 text-black">Progress Timeline</h2>
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={timelineData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="week" />
+                  <YAxis domain={[0, 100]} />
+                  <Tooltip />
+                  <Bar dataKey="progress" fill="#989990" radius={[2, 2, 0, 0]}>
+                    {timelineData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.progress === 100 ? '#000000' : '#989990'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Quick Wins & Long-term */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white border border-gray-300 rounded-md p-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <CheckCircle className="text-black" size={20} />
+                  <h3 className="text-h3 font-normal text-black">Quick Wins</h3>
+                </div>
+                <ul className="space-y-3">
+                  {results.shortTermTweaks.map((tweak, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-black mt-1">•</span>
+                      <span className="text-sm text-neutral-700">{tweak}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="bg-white border border-gray-300 rounded-md p-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <Target className="text-black" size={20} />
+                  <h3 className="text-h3 font-normal text-black">Long-Term Strategy</h3>
+                </div>
+                <ul className="space-y-3">
+                  {results.longTermTweaks.map((tweak, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-black mt-1">•</span>
+                      <span className="text-sm text-neutral-700">{tweak}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'analysis' && (
+          <div className="space-y-6">
+            {/* Weak Link Analysis */}
+            <div className="bg-white border border-gray-300 rounded-md p-8">
+              <div className="text-center">
+                <p className="text-xs uppercase tracking-wider text-neutral-500 mb-2">Primary Limiting Factor</p>
+                <h3 className="text-h2 font-normal text-black mb-4">{results.weakLink}</h3>
+                <div className="inline-flex items-center gap-4 bg-sage-50 border border-sage-100 rounded-sm p-6">
+                  <span className="text-hero font-normal text-black">
+                    {displayWeakLinkScore.toFixed(1)}
+                  </span>
+                  <div className="text-left">
+                    <p className="text-sm text-neutral-600">Current Score</p>
+                    <p className="text-xs text-neutral-500">Biggest improvement opportunity</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Symmetry Analysis */}
+            <div className="bg-white border border-gray-300 rounded-md p-8">
+              <h2 className="text-h2 font-normal mb-6 text-black">Facial Symmetry Analysis</h2>
+              <ResponsiveContainer width="100%" height={400}>
+                <RadarChart data={symmetryData}>
+                  <PolarGrid />
+                  <PolarAngleAxis dataKey="feature" />
+                  <PolarRadiusAxis domain={[0, 100]} />
+                  <Radar name="Left Side" dataKey="left" stroke="#989990" fill="#989990" fillOpacity={0.3} />
+                  <Radar name="Right Side" dataKey="right" stroke="#000000" fill="#000000" fillOpacity={0.2} />
+                  <Legend />
+                  <Tooltip />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Regional Analysis */}
+            <div className="bg-white border border-gray-300 rounded-md p-8">
+              <h2 className="text-h2 font-normal mb-6 text-black">Regional Analysis</h2>
+              <div className="space-y-4">
+                {results.features.map((feature, idx) => {
+                  const score = normalizeScore(feature.score);
+                  const color = score >= 7 ? '#10b981' : score >= 5 ? '#f59e0b' : '#ef4444';
+                  return (
+                    <ProgressBar
+                      key={idx}
+                      value={score}
+                      max={10}
+                      color={color}
+                      label={feature.name}
+                      delay={idx * 0.05}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'features' && (
+          <div className="space-y-6">
+            <h2 className="text-h2 font-normal text-black mb-6">Detailed Feature Breakdown</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {results.features.map((feature, idx) => {
+                const score = normalizeScore(feature.score);
+                const color = score >= 7 ? '#059669' : score >= 5 ? '#D97706' : '#E11D48';
+                
+                return (
+                  <motion.div
+                    key={idx}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.1, duration: 0.5 }}
+                    className="bg-white border border-gray-300 rounded-md p-6 hover:border-sage-100 transition-all"
+                  >
+                    <div className="text-center mb-4">
+                      <h3 className="text-base font-normal text-black mb-3">{feature.name}</h3>
+                      <div className="inline-flex items-center justify-center w-16 h-16 rounded-full border-2" style={{ borderColor: color }}>
+                        <span className="text-xl font-normal" style={{ color }}>
+                          {score.toFixed(1)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-neutral-500 mt-2">z-score: {feature.z.toFixed(2)}</p>
+                    </div>
+
+                    <div className="space-y-3 text-sm">
+                      <div>
+                        <p className="text-xs uppercase text-neutral-500 font-normal mb-1 tracking-wide">Measured</p>
+                        <p className="text-neutral-700">{feature.measured}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs uppercase text-neutral-500 font-normal mb-1 tracking-wide">Ideal</p>
+                        <p className="text-neutral-700">{feature.goldilocks}</p>
+                      </div>
+                      <div className="pt-3 border-t border-gray-200">
+                        <p className="text-xs uppercase text-neutral-500 font-normal mb-1 tracking-wide">Action</p>
+                        <p className="text-black font-normal">{feature.leverage}</p>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Footer */}
+        <div className="mt-12 bg-white border border-gray-300 rounded-md p-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div>
+              <h3 className="text-h3 font-normal text-black mb-4">Scientific Citations</h3>
+              <div className="space-y-2">
+                {results.citations.map((citation, idx) => (
+                  <p key={idx} className="text-xs text-neutral-600">{citation}</p>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col justify-between">
+              <div className="bg-sage-50 border border-sage-100 rounded-sm p-4 mb-4">
+                <p className="text-xs text-neutral-600">
+                  <span className="font-normal text-black">Disclaimer:</span> This analysis is for informational purposes only. Consult licensed professionals for any medical or cosmetic procedures.
+                </p>
+              </div>
+              <button
+                onClick={onReset}
+                className="btn-muse w-full"
+              >
+                Start New Analysis
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

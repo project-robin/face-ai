@@ -23,7 +23,16 @@ export function AnalyzingPage() {
           return;
         }
         const result = await analyzeImage(file);
-        if (!cancelled) navigate('/results', { replace: true, state: { results: result } });
+        console.log('[AnalyzingPage] Received result from Gemini API:', {
+          hasResult: !!result,
+          absScore: result?.abs,
+          percentile: result?.percentile,
+          featuresCount: result?.features?.length
+        });
+        if (!cancelled) {
+          console.log('[AnalyzingPage] Navigating to results with data');
+          navigate('/results', { replace: true, state: { results: result } });
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Analysis failed.';
         if (!cancelled) navigate('/upload', { replace: true, state: { error: msg } });

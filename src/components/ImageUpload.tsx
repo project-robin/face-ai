@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { Upload, AlertCircle } from 'lucide-react';
-import { validateImageFile, formatFileSize, FILE_UPLOAD_CONFIG } from '../utils/fileValidation';
+import { validateImageFile, FILE_UPLOAD_CONFIG } from '../utils/fileValidation';
 
 interface ImageUploadProps {
   onImageReady: (file: File) => void;
