@@ -31,7 +31,7 @@ export function AnalyzingPage() {
         });
         if (!cancelled) {
           console.log('[AnalyzingPage] Navigating to results with data');
-          navigate('/results', { replace: true, state: { results: result } });
+          navigate('/results', { replace: true, state: { results: result, originalImage: file } });
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Analysis failed.';

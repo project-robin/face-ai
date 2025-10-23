@@ -4,6 +4,8 @@ import { ResultsView } from '../components/ResultsView';
 import { AnalysisResult } from '../services/geminiService';
 import { useAuth } from '../contexts/AuthContext';
 import { reportsService } from '../services/supabaseClient';
+import { generateTransformation, checkTransformationCredits } from '../services/transformationService';
+import { TransformationView } from '../components/TransformationView';
 
 export function ResultsPage() {
   const location = useLocation() as any;
@@ -12,6 +14,7 @@ export function ResultsPage() {
   
   // CRITICAL: Always prioritize real API data from navigation state
   const results: AnalysisResult | undefined = location.state?.results;
+  const originalImageFile: File | undefined = location.state?.originalImage;
   
   // Debug logging to verify data flow
   useEffect(() => {
@@ -25,6 +28,12 @@ export function ResultsPage() {
   
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  
+  // Transformation state
+  const [showTransformation, setShowTransformation] = useState(false);
+  const [transformationData, setTransformationData] = useState<any>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [creditsRemaining, setCreditsRemaining] = useState<number | null>(null);
 
   useEffect(() => {
     // Auto-save results to database if user is logged in
@@ -32,6 +41,15 @@ export function ResultsPage() {
       saveResults();
     }
   }, [user, results, saved, saving]);
+  
+  // Check credits on mount
+  useEffect(() => {
+    if (user) {
+      checkTransformationCredits().then(({ creditsRemaining }) => {
+        setCreditsRemaining(creditsRemaining);
+      });
+    }
+  }, [user]);
 
   const saveResults = async () => {
     if (!user || !results || saved || saving) return;
@@ -59,6 +77,35 @@ export function ResultsPage() {
       console.error('Failed to save report:', error);
     } finally {
       setSaving(false);
+    }
+  };
+  
+  const handleGenerateTransformation = async () => {
+    if (!results || !originalImageFile) {
+      alert('Missing required data. Please re-upload your image.');
+      return;
+    }
+    
+    setIsGenerating(true);
+    
+    try {
+      const result = await generateTransformation(
+        originalImageFile,
+        results
+      );
+      
+      if (result.success) {
+        setTransformationData(result);
+        setShowTransformation(true);
+        setCreditsRemaining(result.creditsRemaining);
+      } else {
+        alert(result.error || 'Failed to generate transformation');
+      }
+    } catch (error) {
+      console.error('Transformation error:', error);
+      alert('Failed to generate transformation. Please try again.');
+    } finally {
+      setIsGenerating(false);
     }
   };
 
@@ -92,7 +139,51 @@ export function ResultsPage() {
           </div>
         </div>
       )}
-      <ResultsView results={results} onReset={() => navigate('/upload')} />
+      
+      {!showTransformation && originalImageFile && (
+        <div className="max-w-7xl mx-auto px-6 py-6">
+          <div className="bg-gradient-to-r from-purple-50 to-blue-50 rounded-2xl p-6 mb-6">
+            <h3 className="text-xl font-bold mb-2">✨ See Your Transformation</h3>
+            <p className="text-gray-700 mb-4">
+              Generate a photorealistic preview showing how you'd look after implementing these improvements!
+            </p>
+            
+            <button
+              onClick={handleGenerateTransformation}
+              disabled={isGenerating || creditsRemaining === 0}
+              className="px-8 py-3 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isGenerating ? (
+                <>🔄 Generating Transformation... (10-20 seconds)</>
+              ) : creditsRemaining === 0 ? (
+                <>🔒 Daily Limit Reached - Upgrade to Premium</>
+              ) : (
+                <>✨ Visualize Your Potential ({creditsRemaining} credits left today)</>
+              )}
+            </button>
+            
+            {creditsRemaining !== null && creditsRemaining < 2 && creditsRemaining > 0 && (
+              <p className="mt-3 text-sm text-orange-600">
+                ⚠️ Limited credits remaining. Upgrade to Premium for 50/day!
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      
+      {showTransformation && transformationData && (
+        <TransformationView
+          beforeImage={transformationData.originalImage}
+          afterImage={transformationData.generatedImage}
+          appliedImprovements={transformationData.appliedImprovements}
+          onRegenerate={() => {
+            setShowTransformation(false);
+            setTransformationData(null);
+          }}
+        />
+      )}
+      
+      {!showTransformation && <ResultsView results={results} onReset={() => navigate('/upload')} />}
     </div>
   );
 }

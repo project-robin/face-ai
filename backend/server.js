@@ -7,6 +7,7 @@ import multer from 'multer';
 import { createClient } from '@supabase/supabase-js';
 import { processImageForAnalysis } from './utils/imageProcessor.js';
 import { sanitizeFilename, validateFilename } from './utils/sanitizeFilename.js';
+import { buildTransformationPrompt, validateAnalysisForTransformation } from './utils/imagePromptBuilder.js';
 
 // Load environment variables
 dotenv.config();
@@ -25,6 +26,7 @@ for (const envVar of requiredEnvVars) {
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent';
+const GEMINI_IMAGE_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent';
 
 // Initialize Supabase client with service key for admin operations
 const supabase = createClient(
@@ -85,6 +87,13 @@ const qualityCheckLimiter = rateLimit({
   windowMs: 5 * 60 * 1000, // 5 minutes
   max: 10, // Allow more quality checks since they're lighter
   message: 'Too many quality check requests, please slow down.',
+});
+
+// Transformation generation rate limiting
+const transformationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10, // 10 transformations per hour per IP
+  message: 'Too many transformation requests, please try again later.',
 });
 
 // Configure multer for file upload handling
@@ -619,6 +628,198 @@ Now analyze with precision, honesty, and helpful intent. Return ONLY the JSON ob
     res.status(500).json({ 
       error: 'Failed to analyze image. Please try again.',
       code: 'ANALYSIS_FAILED'
+    });
+  }
+});
+
+/**
+ * POST /api/generate-transformation
+ * Generate before/after transformation using Gemini 2.5 Flash Image
+ */
+app.post('/api/generate-transformation', authenticateUser, transformationLimiter, async (req, res) => {
+  const startTime = Date.now();
+  
+  try {
+    const { imageData, mimeType, analysisResults, reportId } = req.body;
+    
+    // Validate inputs
+    if (!imageData || !mimeType || !analysisResults) {
+      return res.status(400).json({ 
+        error: 'Missing required fields: imageData, mimeType, analysisResults',
+        code: 'MISSING_FIELDS'
+      });
+    }
+    
+    // Validate image data
+    validateImageData(imageData);
+    
+    // Check if user has credits remaining
+    const { data: creditCheck, error: creditError } = await supabase
+      .rpc('check_transformation_credits', { p_user_id: req.user.id });
+    
+    if (creditError) {
+      console.error('Credit check error:', creditError);
+      throw new Error('Failed to check transformation credits');
+    }
+    
+    if (!creditCheck || !creditCheck[0] || !creditCheck[0].can_generate) {
+      return res.status(429).json({
+        error: 'Daily transformation limit reached. Upgrade to Premium for more credits.',
+        code: 'CREDITS_EXHAUSTED',
+        creditsRemaining: 0
+      });
+    }
+    
+    // Validate analysis results for transformation
+    const validation = validateAnalysisForTransformation(analysisResults);
+    if (!validation.valid) {
+      return res.status(400).json({
+        error: validation.reason,
+        code: 'INVALID_ANALYSIS'
+      });
+    }
+    
+    // Strip EXIF and sanitize image
+    console.log('[TRANSFORMATION] Stripping EXIF from original image');
+    const processed = await processImageForAnalysis(imageData, mimeType);
+    const sanitizedImageData = processed.base64;
+    const sanitizedMimeType = processed.mimeType;
+    
+    // Build transformation prompt
+    const { prompt, appliedFeatures, improvementsCount } = buildTransformationPrompt(analysisResults);
+    
+    console.log('[TRANSFORMATION] Generating transformation:', {
+      userId: req.user.id,
+      appliedFeatures,
+      improvementsCount
+    });
+    
+    // Call Gemini 2.5 Flash Image API
+    const requestBody = {
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            {
+              inline_data: {
+                mime_type: sanitizedMimeType,
+                data: sanitizedImageData,
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: 2048,
+      },
+    };
+    
+    const response = await fetch(`${GEMINI_IMAGE_API_URL}?key=${GEMINI_API_KEY}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(requestBody),
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      logSecurityEvent('gemini_image_api_error', {
+        status: response.status,
+        error: errorData,
+      }, req.user.id);
+      
+      // Handle quota exceeded
+      if (response.status === 429) {
+        return res.status(503).json({
+          error: 'AI service quota exceeded. Please contact support or try again later.',
+          code: 'API_QUOTA_EXCEEDED',
+          details: errorData.error?.message || 'Rate limit reached'
+        });
+      }
+      
+      throw new Error('Transformation generation service unavailable');
+    }
+    
+    const data = await response.json();
+    
+    // Extract generated image from response
+    let generatedImageBase64 = null;
+    
+    if (data.candidates?.[0]?.content?.parts) {
+      for (const part of data.candidates[0].content.parts) {
+        if (part.inline_data?.data) {
+          generatedImageBase64 = part.inline_data.data;
+          break;
+        }
+      }
+    }
+    
+    if (!generatedImageBase64) {
+      throw new Error('No image returned from transformation service');
+    }
+    
+    const generationDuration = Date.now() - startTime;
+    
+    // Save transformation to database
+    const { data: savedTransformation, error: saveError } = await supabase
+      .from('transformation_images')
+      .insert({
+        user_id: req.user.id,
+        report_id: reportId || null,
+        original_image: sanitizedImageData,
+        generated_image: generatedImageBase64,
+        applied_improvements: appliedFeatures,
+        generation_prompt: prompt,
+        generation_duration_ms: generationDuration,
+        cost_cents: 3.90,
+        model_version: 'gemini-2.5-flash-image'
+      })
+      .select()
+      .single();
+    
+    if (saveError) {
+      console.error('Failed to save transformation:', saveError);
+    }
+    
+    // Increment user's usage counter
+    const { error: incrementError } = await supabase
+      .rpc('increment_transformation_usage', { p_user_id: req.user.id });
+    
+    if (incrementError) {
+      console.error('Failed to increment usage:', incrementError);
+    }
+    
+    // Get updated credits
+    const { data: updatedCredits } = await supabase
+      .rpc('check_transformation_credits', { p_user_id: req.user.id });
+    
+    logSecurityEvent('transformation_generated', {
+      appliedFeatures,
+      durationMs: generationDuration,
+      creditsRemaining: updatedCredits?.[0]?.credits_remaining || 0
+    }, req.user.id);
+    
+    res.json({
+      success: true,
+      originalImage: sanitizedImageData,
+      generatedImage: generatedImageBase64,
+      appliedImprovements: appliedFeatures,
+      generationDuration,
+      creditsRemaining: updatedCredits?.[0]?.credits_remaining || 0,
+      transformationId: savedTransformation?.id
+    });
+    
+  } catch (error) {
+    console.error('Transformation error:', error);
+    logSecurityEvent('transformation_failed', {
+      error: error.message,
+    }, req.user?.id);
+    
+    res.status(500).json({ 
+      error: 'Failed to generate transformation. Please try again.',
+      code: 'TRANSFORMATION_FAILED'
     });
   }
 });
