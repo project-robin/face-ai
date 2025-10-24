@@ -24,80 +24,109 @@ export function DirectAnalysisPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white">
-      <section className="px-6 py-16">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex items-center justify-between mb-10">
+    <div className="min-h-screen bg-liquid">
+      <section className="px-6 py-16 relative z-10">
+        <div className="max-w-7xl mx-auto">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-12">
             <div className="space-y-2">
-              <h1 className="text-4xl sm:text-5xl md:text-6xl font-normal text-black tracking-tight">Facial Aesthetic Analysis</h1>
-              <p className="text-base text-neutral-600">Objective analysis across 15 key metrics</p>
+              <h1 className="text-4xl sm:text-5xl md:text-6xl font-normal text-black tracking-tight leading-tight">Facial Aesthetic Analysis</h1>
+              <p className="text-base text-neutral-600 leading-relaxed">Objective analysis across 15 key metrics</p>
             </div>
-            <Link to="#" className="px-4 py-2 bg-neutral-100 text-black border border-gray-300 rounded-sm hover:bg-neutral-200 transition-colors text-sm">Test Page</Link>
+            <Link 
+              to="#" 
+              className="px-6 py-2 bg-white text-black border border-gray-300 rounded-sm hover:bg-sage-50 transition-all duration-300 text-sm font-normal self-start sm:self-center"
+            >
+              Test Page
+            </Link>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Upload Card */}
-            <div className="bg-white border border-gray-300 rounded-lg p-6">
-              <div className="mb-4">
-                <p className="text-sm font-normal text-black flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center w-5 h-5 border border-gray-300 rounded-sm text-xs">📷</span>
-                  Upload Photo
-                </p>
-                <p className="text-xs text-neutral-600">Front-facing, neutral expression, head-to-neck visible</p>
+          {/* Main Grid - Fluid responsive behavior */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+            {/* Upload Card - Glass */}
+            <div className="glass-card p-8">
+              <div className="mb-6">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="inline-flex items-center justify-center w-6 h-6 bg-sage-50 rounded-sm">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                  </span>
+                  <p className="text-base font-normal text-black">Upload Photo</p>
+                </div>
+                <p className="text-sm text-neutral-600">Front-facing, neutral expression, head-to-neck visible</p>
               </div>
+              
               <ImageUpload onImageReady={setFile} onAnalyze={handleAnalyze} analyzing={false} />
 
-              <div className="mt-8">
-                <p className="text-sm font-normal text-black mb-2">Photo Tips</p>
-                <ul className="text-sm text-neutral-600 space-y-2">
-                  <li>Front-facing, neutral expression</li>
-                  <li>Even lighting, no harsh shadows</li>
-                  <li>No glasses or heavy occlusions</li>
-                  <li>Head to neck fully visible</li>
+              {/* Photo Tips - Glass Sage */}
+              <div className="mt-8 glass-card-sage p-6">
+                <p className="text-sm font-normal text-black mb-4">Photo Tips</p>
+                <ul className="text-sm text-neutral-700 space-y-3">
+                  <li className="flex items-start gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sage-100 mt-1.5 flex-shrink-0"></span>
+                    <span>Front-facing, neutral expression</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sage-100 mt-1.5 flex-shrink-0"></span>
+                    <span>Even lighting, no harsh shadows</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sage-100 mt-1.5 flex-shrink-0"></span>
+                    <span>No glasses or heavy occlusions</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sage-100 mt-1.5 flex-shrink-0"></span>
+                    <span>Head to neck fully visible</span>
+                  </li>
                 </ul>
               </div>
             </div>
 
-            {/* Consent & Analysis */}
-            <div className="bg-white border border-gray-300 rounded-lg p-6">
-              <div className="mb-4">
-                <p className="text-sm font-normal text-black">Consent & Analysis</p>
-                <p className="text-xs text-neutral-600">Please review and confirm the requirements below</p>
+            {/* Consent Card - Glass */}
+            <div className="glass-card p-8">
+              <div className="mb-6">
+                <p className="text-base font-normal text-black mb-2">Consent & Analysis</p>
+                <p className="text-sm text-neutral-600">Please review and confirm the requirements below</p>
               </div>
 
               {error && (
-                <div className="mb-4 bg-red-50 border border-red-200 rounded-md p-3 text-sm text-red-700">{error}</div>
+                <div className="mb-6 bg-error-50 rounded-md p-4 text-sm text-error-700">{error}</div>
               )}
 
-              <div className="space-y-4">
-                <label className="flex items-start gap-3">
+              <div className="space-y-5">
+                {/* Checkboxes in glass containers */}
+                <label className="flex items-start gap-3 p-4 glass-card-sage cursor-pointer">
                   <input
                     type="checkbox"
-                    className="mt-1 accent-black"
+                    className="mt-1 accent-black w-4 h-4 flex-shrink-0"
                     checked={consentProcessing}
                     onChange={(e) => setConsentProcessing(e.target.checked)}
                   />
-                  <span className="text-sm text-black">I consent to facial analysis processing</span>
+                  <span className="text-sm text-black leading-relaxed">I consent to facial analysis processing</span>
                 </label>
 
-                <label className="flex items-start gap-3">
+                <label className="flex items-start gap-3 p-4 glass-card-sage cursor-pointer">
                   <input
                     type="checkbox"
-                    className="mt-1 accent-black"
+                    className="mt-1 accent-black w-4 h-4 flex-shrink-0"
                     checked={consentAdult}
                     onChange={(e) => setConsentAdult(e.target.checked)}
                   />
-                  <span className="text-sm text-black">I confirm this is a photo of an adult (18+)</span>
+                  <span className="text-sm text-black leading-relaxed">I confirm this is a photo of an adult (18+)</span>
                 </label>
 
-                <div className="flex items-start gap-3 bg-neutral-100 border border-gray-300 rounded-md p-4">
-                  <Info className="w-4 h-4 text-neutral-700 mt-0.5" />
-                  <p className="text-sm text-neutral-700">Images are processed securely and deleted after analysis. No personal data is stored.</p>
+                {/* Info box - Glass */}
+                <div className="flex items-start gap-3 glass-card-sage p-4">
+                  <Info className="w-5 h-5 text-neutral-700 mt-0.5 flex-shrink-0" />
+                  <p className="text-sm text-neutral-700 leading-relaxed">Images are processed securely and deleted after analysis. No personal data is stored.</p>
                 </div>
 
+                {/* CTA Button */}
                 <button
                   onClick={handleAnalyze}
-                  className="w-full mt-4 bg-black text-white rounded-sm py-3 text-sm hover:bg-neutral-900 transition-colors disabled:opacity-50"
+                  className="w-full mt-6 btn-glass py-4 text-base"
                   disabled={!file}
                 >
                   Start Analysis

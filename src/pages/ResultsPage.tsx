@@ -141,32 +141,53 @@ export function ResultsPage() {
       )}
       
       {!showTransformation && originalImageFile && (
-        <div className="max-w-7xl mx-auto px-6 py-6">
-          <div className="bg-gradient-to-r from-purple-50 to-blue-50 rounded-2xl p-6 mb-6">
-            <h3 className="text-xl font-bold mb-2">✨ See Your Transformation</h3>
-            <p className="text-gray-700 mb-4">
-              Generate a photorealistic preview showing how you'd look after implementing these improvements!
-            </p>
-            
-            <button
-              onClick={handleGenerateTransformation}
-              disabled={isGenerating || creditsRemaining === 0}
-              className="px-8 py-3 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isGenerating ? (
-                <>🔄 Generating Transformation... (10-20 seconds)</>
-              ) : creditsRemaining === 0 ? (
-                <>🔒 Daily Limit Reached - Upgrade to Premium</>
-              ) : (
-                <>✨ Visualize Your Potential ({creditsRemaining} credits left today)</>
-              )}
-            </button>
-            
-            {creditsRemaining !== null && creditsRemaining < 2 && creditsRemaining > 0 && (
-              <p className="mt-3 text-sm text-orange-600">
-                ⚠️ Limited credits remaining. Upgrade to Premium for 50/day!
-              </p>
-            )}
+        <div className="max-w-7xl mx-auto px-6 py-6 relative z-10">
+          <div className="glass-card-sage p-8 mb-6">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+              <div className="flex-1">
+                <span className="inline-block px-3 py-1 bg-sage-100 text-white text-xs uppercase tracking-wider rounded-sm mb-3">
+                  Transformation Preview
+                </span>
+                <h3 className="text-2xl sm:text-3xl font-normal text-black mb-3 tracking-tight">
+                  Visualize Your Potential
+                </h3>
+                <p className="text-base text-neutral-600 leading-relaxed">
+                  Generate a photorealistic preview showing how you'd look after implementing these improvements.
+                </p>
+              </div>
+              
+              <div className="flex flex-col items-start md:items-end gap-4">
+                <button
+                  onClick={handleGenerateTransformation}
+                  disabled={isGenerating || creditsRemaining === 0}
+                  className="px-8 py-3 bg-black hover:bg-neutral-900 text-white font-normal rounded-sm transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-black w-full md:w-auto"
+                >
+                  {isGenerating ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Generating (10-20s)
+                    </span>
+                  ) : creditsRemaining === 0 ? (
+                    'Daily Limit Reached'
+                  ) : (
+                    `Generate Preview`
+                  )}
+                </button>
+                
+                {creditsRemaining !== null && (
+                  <div className="text-sm text-neutral-600">
+                    {creditsRemaining > 0 ? (
+                      <span>{creditsRemaining} {creditsRemaining === 1 ? 'credit' : 'credits'} remaining today</span>
+                    ) : (
+                      <span className="text-neutral-700">Upgrade to Premium for 50/day</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

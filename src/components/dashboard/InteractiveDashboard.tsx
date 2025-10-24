@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
-import { TrendingUp, Target, Zap, AlertCircle, CheckCircle, Clock, Award } from 'lucide-react';
+import { Target, Zap, AlertCircle, CheckCircle, Clock, Award } from 'lucide-react';
 import { AnalysisResult } from '../../services/geminiService';
 import { MetricCard } from './MetricCard';
 import { ActionCard } from './ActionCard';
 import { ProgressBar } from './ProgressBar';
 import { motion } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface InteractiveDashboardProps {
   results: AnalysisResult;
@@ -14,6 +18,8 @@ interface InteractiveDashboardProps {
 
 export function InteractiveDashboard({ results, onReset }: InteractiveDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // Normalize scores (handle both 0-10 and 0-100 scales)
   const normalizeScore = (score: number): number => {
@@ -23,7 +29,6 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
   const displayAbs = normalizeScore(results.abs);
   const displayShortTerm = normalizeScore(results.shortTerm);
   const displayLongTerm = normalizeScore(results.longTerm);
-  const displaySexualAppeal = normalizeScore(results.sexualAppeal);
   const displayWeakLinkScore = normalizeScore(results.weakLinkScore);
 
   // Rating progression data for line chart
@@ -86,18 +91,72 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
     { id: 'features', label: 'Features' }
   ];
 
+  useEffect(() => {
+    // Scroll progress indicator
+    const handleScroll = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = (scrollTop / docHeight) * 100;
+      setScrollProgress(progress);
+    };
+    window.addEventListener('scroll', handleScroll);
+
+    // Animate cards on scroll
+    gsap.fromTo(
+      '.fade-in-card',
+      { opacity: 0, y: 40 },
+      {
+        opacity: 1,
+        y: 0,
+        duration: 0.8,
+        stagger: 0.1,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: 'top 80%',
+          toggleActions: 'play none none reverse',
+        },
+      }
+    );
+
+    return () => {
+      ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, [activeTab]);
+
   return (
-    <div className="min-h-screen bg-white p-4 md:p-8">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen bg-liquid p-4 md:p-8 relative">
+      {/* Scroll progress indicator */}
+      <div className="fixed top-0 left-0 w-full h-1 bg-neutral-200 z-50">
+        <motion.div
+          className="h-full bg-black"
+          style={{ width: `${scrollProgress}%` }}
+          transition={{ duration: 0.1 }}
+        />
+      </div>
+
+      {/* Decorative background elements */}
+      <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+        <div className="absolute top-20 right-10 w-96 h-96 bg-sage-100/5 rounded-full blur-3xl" style={{ animation: 'pulse 8s ease-in-out infinite' }} />
+        <div className="absolute bottom-20 left-10 w-80 h-80 bg-neutral-900/3 rounded-full blur-3xl" style={{ animation: 'pulse 10s ease-in-out infinite 2s' }} />
+      </div>
+
+      <div className="max-w-7xl mx-auto relative z-10" ref={containerRef}>
         {/* Header */}
-        <div className="bg-white border border-sage-100 rounded-md p-10 mb-8">
+        <motion.div 
+          className="glass-card p-10 mb-8"
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+        >
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-hero text-black font-normal mb-2">Your Facial Aesthetics Journey</h1>
               <p className="text-neutral-600 text-base font-normal">Transform Your Appearance & Confidence</p>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Metric Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
@@ -138,7 +197,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
         </div>
 
         {/* Tabs */}
-        <div className="bg-white border border-gray-300 rounded-sm mb-8 overflow-hidden">
+        <div className="glass-card mb-8 overflow-hidden">
           <div className="flex overflow-x-auto">
             {tabs.map((tab) => (
               <button
@@ -158,9 +217,18 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
         {/* Tab Content */}
         {activeTab === 'overview' && (
-          <div className="space-y-6">
+          <motion.div 
+            className="space-y-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5 }}
+          >
             {/* Transformation Path */}
-            <div className="bg-white border border-gray-300 rounded-md p-8">
+            <motion.div 
+              className="fade-in-card glass-card p-8"
+              whileHover={{ y: -2 }}
+              transition={{ duration: 0.2 }}
+            >
               <h2 className="text-h2 font-normal mb-6 text-black">Your Transformation Path</h2>
               <ResponsiveContainer width="100%" height={300}>
                 <LineChart data={ratingData}>
@@ -180,7 +248,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
               </ResponsiveContainer>
               <div className="grid grid-cols-4 gap-3 mt-8">
                 {ratingData.map((stage, idx) => (
-                  <div key={idx} className="text-center p-4 bg-sage-50 rounded-sm border border-sage-100">
+                  <div key={idx} className="text-center p-4 glass-card-sage">
                     <p className="text-xs text-neutral-500 mb-1 uppercase tracking-wide">{stage.stage}</p>
                     <p className="text-h3 font-normal text-black">
                       {stage.rating.toFixed(1)}
@@ -189,10 +257,14 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                   </div>
                 ))}
               </div>
-            </div>
+            </motion.div>
 
             {/* Feature Impact */}
-            <div className="bg-white border border-gray-300 rounded-md p-8">
+            <motion.div 
+              className="fade-in-card glass-card p-8"
+              whileHover={{ y: -2 }}
+              transition={{ duration: 0.2 }}
+            >
               <h2 className="text-h2 font-normal mb-6 text-black">Feature Impact Analysis</h2>
               <div className="space-y-4">
                 {failoHaloData.map((item, idx) => {
@@ -222,10 +294,14 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                   );
                 })}
               </div>
-            </div>
+            </motion.div>
 
             {/* Improvement Potential */}
-            <div className="bg-white border border-gray-300 rounded-md p-8">
+            <motion.div 
+              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft hover:shadow-soft-md transition-shadow"
+              whileHover={{ y: -2 }}
+              transition={{ duration: 0.2 }}
+            >
               <h2 className="text-h2 font-normal mb-6 text-black">Improvement Potential</h2>
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={improvementPotential}>
@@ -238,14 +314,23 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                   <Bar dataKey="potential" fill="#989990" name="Potential" radius={[2, 2, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         )}
 
         {activeTab === 'roadmap' && (
-          <div className="space-y-6">
+          <motion.div 
+            className="space-y-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5 }}
+          >
             {/* Critical Actions */}
-            <div className="bg-white border border-gray-300 rounded-md p-8">
+            <motion.div 
+              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              whileHover={{ y: -2 }}
+              transition={{ duration: 0.2 }}
+            >
               <div className="flex items-center gap-3 mb-6">
                 <Zap size={24} className="text-black" />
                 <h2 className="text-h2 font-normal text-black">Priority Actions</h2>
@@ -258,10 +343,14 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                   <ActionCard key={idx} action={action} index={idx} />
                 ))}
               </div>
-            </div>
+            </motion.div>
 
             {/* Timeline */}
-              <div className="bg-white border border-gray-300 rounded-md p-8">
+            <motion.div 
+              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              whileHover={{ y: -2 }}
+              transition={{ duration: 0.2 }}
+            >
               <h2 className="text-h2 font-normal mb-6 text-black">Progress Timeline</h2>
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={timelineData}>
@@ -276,11 +365,15 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </div>
+            </motion.div>
 
             {/* Quick Wins & Long-term */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-white border border-gray-300 rounded-md p-6">
+              <motion.div 
+                className="fade-in-card bg-white border border-gray-300 rounded-md p-6 shadow-soft"
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.2 }}
+              >
                 <div className="flex items-center gap-2 mb-4">
                   <CheckCircle className="text-black" size={20} />
                   <h3 className="text-h3 font-normal text-black">Quick Wins</h3>
@@ -293,9 +386,13 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                     </li>
                   ))}
                 </ul>
-              </div>
+              </motion.div>
 
-              <div className="bg-white border border-gray-300 rounded-md p-6">
+              <motion.div 
+                className="fade-in-card bg-white border border-gray-300 rounded-md p-6 shadow-soft"
+                whileHover={{ y: -2 }}
+                transition={{ duration: 0.2 }}
+              >
                 <div className="flex items-center gap-2 mb-4">
                   <Target className="text-black" size={20} />
                   <h3 className="text-h3 font-normal text-black">Long-Term Strategy</h3>
@@ -308,15 +405,24 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                     </li>
                   ))}
                 </ul>
-              </div>
+              </motion.div>
             </div>
-          </div>
+          </motion.div>
         )}
 
         {activeTab === 'analysis' && (
-          <div className="space-y-6">
+          <motion.div 
+            className="space-y-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5 }}
+          >
             {/* Weak Link Analysis */}
-            <div className="bg-white border border-gray-300 rounded-md p-8">
+            <motion.div 
+              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              whileHover={{ y: -2 }}
+              transition={{ duration: 0.2 }}
+            >
               <div className="text-center">
                 <p className="text-xs uppercase tracking-wider text-neutral-500 mb-2">Primary Limiting Factor</p>
                 <h3 className="text-h2 font-normal text-black mb-4">{results.weakLink}</h3>
@@ -330,10 +436,14 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                   </div>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Symmetry Analysis */}
-            <div className="bg-white border border-gray-300 rounded-md p-8">
+            <motion.div 
+              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              whileHover={{ y: -2 }}
+              transition={{ duration: 0.2 }}
+            >
               <h2 className="text-h2 font-normal mb-6 text-black">Facial Symmetry Analysis</h2>
               <ResponsiveContainer width="100%" height={400}>
                 <RadarChart data={symmetryData}>
@@ -346,10 +456,14 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                   <Tooltip />
                 </RadarChart>
               </ResponsiveContainer>
-            </div>
+            </motion.div>
 
             {/* Regional Analysis */}
-            <div className="bg-white border border-gray-300 rounded-md p-8">
+            <motion.div 
+              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              whileHover={{ y: -2 }}
+              transition={{ duration: 0.2 }}
+            >
               <h2 className="text-h2 font-normal mb-6 text-black">Regional Analysis</h2>
               <div className="space-y-4">
                 {results.features.map((feature, idx) => {
@@ -367,12 +481,17 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                   );
                 })}
               </div>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         )}
 
         {activeTab === 'features' && (
-          <div className="space-y-6">
+          <motion.div 
+            className="space-y-6"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5 }}
+          >
             <h2 className="text-h2 font-normal text-black mb-6">Detailed Feature Breakdown</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {results.features.map((feature, idx) => {
@@ -415,11 +534,17 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                 );
               })}
             </div>
-          </div>
+          </motion.div>
         )}
 
         {/* Footer */}
-        <div className="mt-12 bg-white border border-gray-300 rounded-md p-8">
+        <motion.div 
+          className="mt-12 bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6 }}
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div>
               <h3 className="text-h3 font-normal text-black mb-4">Scientific Citations</h3>
@@ -443,7 +568,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
               </button>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

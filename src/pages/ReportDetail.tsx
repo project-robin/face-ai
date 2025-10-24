@@ -86,38 +86,39 @@ export function ReportDetail() {
   const analysisResults = report.analysis_data;
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="max-w-7xl mx-auto px-6 py-8">
-        {/* Header */}
+    <div className="min-h-screen bg-liquid">
+      <div className="max-w-7xl mx-auto px-6 py-12 relative z-10">
+        {/* Header - Glass */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
+          className="glass-card p-8 md:p-10 mb-8"
         >
           <button
             onClick={() => navigate('/profile')}
-            className="flex items-center gap-2 text-neutral-600 hover:text-black transition-colors mb-4"
+            className="flex items-center gap-2 px-4 py-2 bg-sage-50 text-black rounded-sm hover:bg-sage-100/20 transition-all duration-300 mb-6 font-normal text-sm"
           >
             <ArrowLeft className="w-5 h-5" />
             Back to Profile
           </button>
 
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl sm:text-4xl font-normal text-black mb-2">
+          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
+            <div className="flex-1">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-normal text-black mb-4 tracking-tight leading-tight">
                 Analysis Report
               </h1>
               <div className="flex items-center gap-2 text-neutral-600">
-                <Calendar className="w-4 h-4" />
-                <span className="text-sm">{formatDate(report.created_at)}</span>
+                <Calendar className="w-5 h-5" />
+                <span className="text-base">{formatDate(report.created_at)}</span>
               </div>
             </div>
             
-            <div className="text-right">
-              <div className="text-4xl font-normal text-black mb-1">
+            {/* Score display - Glass Sage */}
+            <div className="glass-card-sage p-8 text-center min-w-[160px]">
+              <div className="text-5xl font-normal text-black mb-2">
                 {report.overall_score.toFixed(1)}
               </div>
-              <div className="text-sm text-neutral-500">Overall Score</div>
+              <div className="text-sm text-neutral-600 uppercase tracking-wider">Overall Score</div>
             </div>
           </div>
         </motion.div>

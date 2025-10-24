@@ -25,7 +25,7 @@ export function MetricCard({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay, duration: 0.5 }}
-      className="bg-white border border-gray-300 rounded-md p-6 hover:border-sage-100 transition-all"
+      className="glass-card p-6"
     >
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1">
