@@ -1,8 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
-import { Shield, TrendingUp, Award, Target, Ruler, Eye, Smile, Activity, ArrowDown, Lock } from 'lucide-react';
+import { Shield, TrendingUp, Award, Target, Ruler, Eye, Smile, Activity, ArrowDown, Lock, Sparkles, User } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { useEffect } from 'react';
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -10,13 +9,6 @@ export function LandingPage() {
   const { scrollYProgress } = useScroll();
   const opacity = useTransform(scrollYProgress, [0, 0.2], [1, 0]);
   const scale = useTransform(scrollYProgress, [0, 0.2], [1, 0.95]);
-
-  // If user is already logged in, redirect to upload
-  useEffect(() => {
-    if (user) {
-      navigate('/upload');
-    }
-  }, [user, navigate]);
 
   const features = [
     { icon: Shield, title: 'Scientific Accuracy', description: 'Based on Farkas (1994), Powell (1984), and Wen et al. (2015) cephalometric standards' },
@@ -59,7 +51,7 @@ export function LandingPage() {
             className="inline-block"
           >
             <span className="text-xs uppercase tracking-wider text-neutral-600 font-normal">
-              Powered by Gemini 2.5 Flash
+              AI-Powered Analysis
             </span>
           </motion.div>
 
@@ -87,40 +79,63 @@ export function LandingPage() {
             Scientific Aesthetic Analysis Platform — Precision Metrics, Proportion Studies & Evidence-Based Insights
           </motion.p>
 
-          {/* CTA Buttons */}
+          {/* CTA Buttons - Conditional based on auth state */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 1 }}
             className="flex flex-col sm:flex-row gap-4 justify-center items-center"
           >
-            <button
-              onClick={() => navigate('/signup')}
-              className="px-8 py-4 bg-black text-white text-base font-normal rounded-lg hover:bg-neutral-800 transition-colors flex items-center gap-2 shadow-lg"
-            >
-              Get Started Free
-              <ArrowDown className="w-5 h-5 rotate-[-90deg]" />
-            </button>
-            <button
-              onClick={() => navigate('/login')}
-              className="px-8 py-4 bg-white border-2 border-black text-black text-base font-normal rounded-lg hover:bg-neutral-50 transition-colors"
-            >
-              Sign In
-            </button>
+            {user ? (
+              <>
+                <button
+                  onClick={() => navigate('/analysis')}
+                  className="px-8 py-4 bg-black text-white text-base font-normal rounded-lg hover:bg-neutral-800 transition-colors flex items-center gap-2 shadow-lg"
+                >
+                  <Sparkles className="w-5 h-5" />
+                  Start New Analysis
+                </button>
+                <button
+                  onClick={() => navigate('/profile')}
+                  className="px-8 py-4 bg-white border-2 border-black text-black text-base font-normal rounded-lg hover:bg-neutral-50 transition-colors flex items-center gap-2"
+                >
+                  <User className="w-5 h-5" />
+                  View Profile
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => navigate('/signup')}
+                  className="px-8 py-4 bg-black text-white text-base font-normal rounded-lg hover:bg-neutral-800 transition-colors flex items-center gap-2 shadow-lg"
+                >
+                  Get Started Free
+                  <ArrowDown className="w-5 h-5 rotate-[-90deg]" />
+                </button>
+                <button
+                  onClick={() => navigate('/login')}
+                  className="px-8 py-4 bg-white border-2 border-black text-black text-base font-normal rounded-lg hover:bg-neutral-50 transition-colors"
+                >
+                  Sign In
+                </button>
+              </>
+            )}
           </motion.div>
 
-          {/* Auth Required Notice */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 1.2 }}
-            className="inline-flex items-center gap-2 bg-neutral-50 border border-neutral-200 rounded-full px-6 py-3"
-          >
-            <Lock className="w-4 h-4 text-neutral-600" />
-            <span className="text-sm text-neutral-600">
-              Account required to analyze photos
-            </span>
-          </motion.div>
+          {/* Auth Notice - Conditional based on auth state */}
+          {!user && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.8, delay: 1.2 }}
+              className="inline-flex items-center gap-2 bg-neutral-50 border border-neutral-200 rounded-full px-6 py-3"
+            >
+              <Lock className="w-4 h-4 text-neutral-600" />
+              <span className="text-sm text-neutral-600">
+                Account required to analyze photos
+              </span>
+            </motion.div>
+          )}
         </div>
 
         {/* Scroll indicator */}
@@ -128,7 +143,7 @@ export function LandingPage() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 1, delay: 1.4 }}
-          className="absolute bottom-12 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
+          className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none"
         >
           <span className="text-xs text-neutral-600 font-normal">Learn More</span>
           <motion.div
@@ -189,32 +204,6 @@ export function LandingPage() {
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-26 px-6 bg-black text-white">
-        <div className="max-w-4xl mx-auto text-center space-y-8">
-          <h2 className="text-4xl sm:text-5xl font-normal tracking-tight">
-            Ready to Get Started?
-          </h2>
-          <p className="text-lg text-neutral-300 max-w-2xl mx-auto">
-            Create your free account and start analyzing your facial aesthetics with scientific precision
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <button
-              onClick={() => navigate('/signup')}
-              className="px-8 py-4 bg-white text-black text-base font-normal rounded-lg hover:bg-neutral-100 transition-colors"
-            >
-              Create Free Account
-            </button>
-            <button
-              onClick={() => navigate('/login')}
-              className="px-8 py-4 bg-transparent border-2 border-white text-white text-base font-normal rounded-lg hover:bg-white/10 transition-colors"
-            >
-              Sign In
-            </button>
           </div>
         </div>
       </section>

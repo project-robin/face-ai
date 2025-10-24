@@ -13,13 +13,13 @@ export function AnalyzingPage() {
     let cancelled = false;
     async function run() {
       if (!file) {
-        navigate('/upload', { replace: true });
+        navigate('/analysis', { replace: true });
         return;
       }
       try {
         const quality = await checkImageQuality(file);
         if (!quality.valid) {
-          if (!cancelled) navigate('/upload', { replace: true, state: { error: quality.reason || 'Image failed quality checks.' } });
+          if (!cancelled) navigate('/analysis', { replace: true, state: { error: quality.reason || 'Image failed quality checks.' } });
           return;
         }
         const result = await analyzeImage(file);
@@ -35,7 +35,7 @@ export function AnalyzingPage() {
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Analysis failed.';
-        if (!cancelled) navigate('/upload', { replace: true, state: { error: msg } });
+        if (!cancelled) navigate('/analysis', { replace: true, state: { error: msg } });
       }
     }
     run();

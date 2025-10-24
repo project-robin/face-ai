@@ -87,6 +87,26 @@
     transform: none;
   }
   
+  /* Feature Card - Apple Liquid Glass Design */
+  .feature-card-glass {
+    @apply rounded-2xl border border-white/20 p-5 md:p-6 lg:p-8;
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 
+      0 8px 32px 0 rgba(0, 0, 0, 0.08),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.5);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  
+  .feature-card-glass:hover {
+    background: rgba(255, 255, 255, 0.8);
+    box-shadow: 
+      0 12px 48px 0 rgba(0, 0, 0, 0.12),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.6);
+    transform: translateY(-4px);
+  }
+  
   /* Legacy support */
   .card-muse {
     @apply glass-card;
@@ -184,5 +204,15 @@
   @keyframes pulse {
     0%, 100% { opacity: 0.3; transform: scale(1); }
     50% { opacity: 0.5; transform: scale(1.05); }
+  }
+
+  /* Utility to hide scrollbars (for horizontal tab scrollers) */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
   }
 }

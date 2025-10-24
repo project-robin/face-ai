@@ -153,7 +153,7 @@ export function UploadPage() {
             className="inline-block"
           >
             <span className="text-xs uppercase tracking-wider text-neutral-600 font-normal">
-              Powered by Gemini 2.5 Flash
+              AI-Powered Analysis
             </span>
           </motion.div>
 

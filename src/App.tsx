@@ -1,7 +1,6 @@
 import { Routes, Route, useLocation, Link } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LandingPage } from './pages/LandingPage';
-import { UploadPage } from './pages/UploadPage';
 import { AnalyzingPage } from './pages/AnalyzingPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { UserProfile } from './pages/UserProfile';
@@ -16,7 +15,7 @@ function LiveAnnouncer() {
   const location = useLocation();
   const path = location.pathname;
   let msg = '';
-  if (path === '/' || path === '/upload') msg = 'Upload screen ready.';
+  if (path === '/analysis') msg = 'Analysis screen ready.';
   else if (path.startsWith('/analyzing')) msg = 'Analyzing image.';
   else if (path.startsWith('/results')) msg = 'Analysis results ready.';
   else if (path === '/profile') msg = 'Profile page loaded.';
@@ -101,7 +100,6 @@ function AppContent() {
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/analysis" element={<ProtectedRoute><DirectAnalysisPage /></ProtectedRoute>} />
-          <Route path="/upload" element={<ProtectedRoute><UploadPage /></ProtectedRoute>} />
           <Route path="/analyzing" element={<ProtectedRoute><AnalyzingPage /></ProtectedRoute>} />
           <Route path="/results" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
@@ -113,7 +111,7 @@ function AppContent() {
         <footer className="mt-20 py-12 border-t border-gray-300 bg-neutral-100">
           <div className="container mx-auto px-4 text-center">
             <p className="text-xs text-neutral-600 font-normal">
-              © 2025 FACE│SCIENT v2 • Powered by Gemini 2.5 Flash
+              © 2025 FACE│SCIENT v2
             </p>
           </div>
         </footer>

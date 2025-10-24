@@ -130,7 +130,7 @@ export function UserProfile() {
               <h3 className="text-sm font-normal text-neutral-600 uppercase tracking-wider">Latest Score</h3>
             </div>
             <p className="text-4xl font-normal text-black">
-              {reports[0]?.overall_score?.toFixed(1) || 'N/A'}
+              {reports[0]?.overall_score != null ? (reports[0].overall_score / 10).toFixed(1) : 'N/A'}
             </p>
           </div>
           
@@ -156,7 +156,7 @@ export function UserProfile() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
             <h2 className="text-2xl sm:text-3xl font-normal text-black tracking-tight">Analysis History</h2>
             <button
-              onClick={() => navigate('/upload')}
+              onClick={() => navigate('/analysis')}
               className="px-8 py-3 btn-glass text-base self-start sm:self-center"
             >
               New Analysis
@@ -173,7 +173,7 @@ export function UserProfile() {
                 Start by uploading a photo to get your first facial analysis
               </p>
               <button
-                onClick={() => navigate('/upload')}
+                onClick={() => navigate('/analysis')}
                 className="px-8 py-3 btn-glass text-base"
               >
                 Get Started
@@ -195,7 +195,7 @@ export function UserProfile() {
                       {/* Score display - Glass Sage */}
                       <div className="glass-card-sage p-6 text-center min-w-[120px]">
                         <div className="text-4xl font-normal text-black mb-2">
-                          {report.overall_score.toFixed(1)}
+                          {(report.overall_score / 10).toFixed(1)}
                         </div>
                         <div className="text-xs text-neutral-600 uppercase tracking-wider">Overall</div>
                       </div>
@@ -208,15 +208,15 @@ export function UserProfile() {
                           </span>
                         </div>
                         
-                        <div className="flex flex-wrap gap-4 text-sm">
-                          {report.attractiveness_score && (
+                      <div className="flex flex-wrap gap-4 text-sm">
+                          {report.attractiveness_score != null && (
                             <span className="text-neutral-600">
-                              Attractiveness: <strong className="font-normal text-black">{report.attractiveness_score.toFixed(1)}</strong>
+                              Attractiveness: <strong className="font-normal text-black">{(report.attractiveness_score / 10).toFixed(1)}</strong>
                             </span>
                           )}
-                          {report.facial_harmony && (
+                          {report.facial_harmony != null && (
                             <span className="text-neutral-600">
-                              Harmony: <strong className="font-normal text-black">{report.facial_harmony.toFixed(1)}</strong>
+                              Harmony: <strong className="font-normal text-black">{(report.facial_harmony / 10).toFixed(1)}</strong>
                             </span>
                           )}
                         </div>

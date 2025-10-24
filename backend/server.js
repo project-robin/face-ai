@@ -214,6 +214,41 @@ app.get('/health', (req, res) => {
 app.use('/api', apiLimiter);
 
 /**
+ * GET /api/quota-status
+ * Check current analysis quota usage for authenticated user
+ */
+app.get('/api/quota-status', authenticateUser, async (req, res) => {
+  try {
+    const ANALYSIS_QUOTA = 5;
+    const { count, error: countError } = await supabase
+      .from('analysis_reports')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', req.user.id);
+    
+    if (countError) {
+      console.error('Quota check error:', countError);
+      return res.status(500).json({ 
+        error: 'Failed to check quota',
+        code: 'QUOTA_CHECK_FAILED'
+      });
+    }
+
+    res.json({
+      current: count,
+      limit: ANALYSIS_QUOTA,
+      remaining: Math.max(0, ANALYSIS_QUOTA - count),
+      quotaExceeded: count >= ANALYSIS_QUOTA
+    });
+  } catch (error) {
+    console.error('Quota status error:', error);
+    res.status(500).json({ 
+      error: 'Failed to retrieve quota status',
+      code: 'QUOTA_STATUS_FAILED'
+    });
+  }
+});
+
+/**
  * POST /api/check-quality
  * Check if uploaded image meets quality requirements for analysis
  */
@@ -336,6 +371,36 @@ app.post('/api/analyze', authenticateUser, analysisLimiter, async (req, res) => 
       return res.status(400).json({ 
         error: 'Missing required fields: imageData and mimeType',
         code: 'MISSING_FIELDS'
+      });
+    }
+
+    // Check analysis quota (max 5 analyses per account)
+    const ANALYSIS_QUOTA = 5;
+    const { count, error: countError } = await supabase
+      .from('analysis_reports')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', req.user.id);
+    
+    if (countError) {
+      console.error('Quota check error:', countError);
+      return res.status(500).json({ 
+        error: 'Failed to check analysis quota',
+        code: 'QUOTA_CHECK_FAILED'
+      });
+    }
+
+    if (count >= ANALYSIS_QUOTA) {
+      logSecurityEvent('analysis_quota_exceeded', {
+        userId: req.user.id,
+        currentCount: count,
+        limit: ANALYSIS_QUOTA
+      }, req.user.id);
+      
+      return res.status(429).json({ 
+        error: `Analysis limit reached (${ANALYSIS_QUOTA} per account). Please delete old analyses to create new ones.`,
+        code: 'QUOTA_EXCEEDED',
+        currentCount: count,
+        limit: ANALYSIS_QUOTA
       });
     }
 

@@ -116,7 +116,7 @@ export function ReportDetail() {
             {/* Score display - Glass Sage */}
             <div className="glass-card-sage p-8 text-center min-w-[160px]">
               <div className="text-5xl font-normal text-black mb-2">
-                {report.overall_score.toFixed(1)}
+                {report.overall_score != null ? (report.overall_score / 10).toFixed(1) : 'N/A'}
               </div>
               <div className="text-sm text-neutral-600 uppercase tracking-wider">Overall Score</div>
             </div>
@@ -127,7 +127,7 @@ export function ReportDetail() {
         {analysisResults && (
           <ResultsView 
             results={analysisResults} 
-            onReset={() => navigate('/upload')}
+            onReset={() => navigate('/analysis')}
           />
         )}
       </div>

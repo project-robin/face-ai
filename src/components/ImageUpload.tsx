@@ -146,17 +146,6 @@ export function ImageUpload({ onImageReady, onAnalyze, analyzing }: ImageUploadP
         </div>
       </div>
 
-      {selectedFile && !analyzing && (
-        <div className="mt-8">
-          <button
-            onClick={onAnalyze}
-            className="w-full bg-black hover:bg-neutral-800 text-white font-normal py-4 px-6 rounded-lg transition-all duration-300 flex items-center justify-center gap-3 text-base shadow-sm"
-          >
-            <span>Begin Analysis</span>
-            <span className="text-lg">→</span>
-          </button>
-        </div>
-      )}
 
       {validating && (
         <div className="mt-6 text-center">

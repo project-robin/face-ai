@@ -1,14 +1,41 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ImageUpload } from '../components/ImageUpload';
-import { Info } from 'lucide-react';
+import { Info, AlertCircle } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 
 export function DirectAnalysisPage() {
   const [file, setFile] = useState<File | null>(null);
   const [consentProcessing, setConsentProcessing] = useState(false);
   const [consentAdult, setConsentAdult] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quotaStatus, setQuotaStatus] = useState<any>(null);
+  const [quotaLoading, setQuotaLoading] = useState(true);
   const navigate = useNavigate();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    const checkQuota = async () => {
+      if (!user) return;
+      try {
+        const token = await user.getIdToken?.();
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/quota-status`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setQuotaStatus(data);
+        }
+      } catch (err) {
+        console.error('Failed to check quota:', err);
+      } finally {
+        setQuotaLoading(false);
+      }
+    };
+    checkQuota();
+  }, [user]);
 
   const handleAnalyze = () => {
     if (!file) {
@@ -33,12 +60,6 @@ export function DirectAnalysisPage() {
               <h1 className="text-4xl sm:text-5xl md:text-6xl font-normal text-black tracking-tight leading-tight">Facial Aesthetic Analysis</h1>
               <p className="text-base text-neutral-600 leading-relaxed">Objective analysis across 15 key metrics</p>
             </div>
-            <Link 
-              to="#" 
-              className="px-6 py-2 bg-white text-black border border-gray-300 rounded-sm hover:bg-sage-50 transition-all duration-300 text-sm font-normal self-start sm:self-center"
-            >
-              Test Page
-            </Link>
           </div>
 
           {/* Main Grid - Fluid responsive behavior */}
@@ -91,6 +112,26 @@ export function DirectAnalysisPage() {
                 <p className="text-sm text-neutral-600">Please review and confirm the requirements below</p>
               </div>
 
+              {quotaStatus?.quotaExceeded && (
+                <div className="mb-6 bg-red-50 rounded-md p-4 flex items-start gap-3 border border-red-200">
+                  <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-red-900">Analysis Limit Reached</p>
+                    <p className="text-sm text-red-700 mt-1">You have reached your limit of {quotaStatus.limit} analyses. Please delete old analyses to create new ones.</p>
+                  </div>
+                </div>
+              )}
+
+              {quotaStatus && !quotaStatus.quotaExceeded && quotaStatus.remaining <= 2 && (
+                <div className="mb-6 bg-yellow-50 rounded-md p-4 flex items-start gap-3 border border-yellow-200">
+                  <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-yellow-900">Limited Analyses Remaining</p>
+                    <p className="text-sm text-yellow-700 mt-1">You have {quotaStatus.remaining} of {quotaStatus.limit} analyses remaining.</p>
+                  </div>
+                </div>
+              )}
+
               {error && (
                 <div className="mb-6 bg-error-50 rounded-md p-4 text-sm text-error-700">{error}</div>
               )}
@@ -126,10 +167,11 @@ export function DirectAnalysisPage() {
                 {/* CTA Button */}
                 <button
                   onClick={handleAnalyze}
-                  className="w-full mt-6 btn-glass py-4 text-base"
-                  disabled={!file}
+                  className="w-full mt-6 btn-glass py-4 text-base disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={!file || quotaStatus?.quotaExceeded || quotaLoading}
+                  title={quotaStatus?.quotaExceeded ? 'Analysis limit reached' : ''}
                 >
-                  Start Analysis
+                  {quotaLoading ? 'Checking quota...' : 'Start Analysis'}
                 </button>
               </div>
             </div>

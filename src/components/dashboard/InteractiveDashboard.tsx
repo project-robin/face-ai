@@ -145,7 +145,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
       <div className="max-w-7xl mx-auto relative z-10" ref={containerRef}>
         {/* Header */}
         <motion.div 
-          className="glass-card p-10 mb-8"
+          className="glass-card p-6 md:p-10 mb-8"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
@@ -198,16 +198,16 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
         {/* Tabs */}
         <div className="glass-card mb-8 overflow-hidden">
-          <div className="flex overflow-x-auto">
-            {tabs.map((tab) => (
+          <div className="flex overflow-x-auto scrollbar-hide snap-x snap-mandatory">
+            {tabs.map((tab, index) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 py-3 px-6 font-normal text-xs uppercase tracking-wider transition-all ${
+                className={`flex-shrink-0 min-w-[120px] sm:min-w-0 sm:flex-1 py-3 px-4 sm:px-6 font-normal text-xs uppercase tracking-wider transition-all snap-start ${
                   activeTab === tab.id 
                     ? 'bg-black text-white' 
-                    : 'bg-white text-neutral-600 hover:bg-sage-50 border-r border-gray-300 last:border-r-0'
-                }`}
+                    : 'bg-white text-neutral-600 hover:bg-sage-50 border-r border-gray-300'
+                } ${index === tabs.length - 1 ? 'border-r-0' : ''}`}
               >
                 {tab.label}
               </button>
@@ -225,35 +225,46 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
           >
             {/* Transformation Path */}
             <motion.div 
-              className="fade-in-card glass-card p-8"
+              className="fade-in-card glass-card p-4 md:p-8"
               whileHover={{ y: -2 }}
               transition={{ duration: 0.2 }}
             >
-              <h2 className="text-h2 font-normal mb-6 text-black">Your Transformation Path</h2>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={ratingData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="stage" />
-                  <YAxis domain={[0, 10]} />
-                  <Tooltip />
-                  <Line 
-                    type="monotone" 
-                    dataKey="rating" 
-                    stroke="#989990" 
-                    strokeWidth={2} 
-                    dot={{ r: 5, fill: '#989990' }}
-                    activeDot={{ r: 7, fill: '#000000' }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-              <div className="grid grid-cols-4 gap-3 mt-8">
+              <h2 className="text-h2 font-normal mb-4 md:mb-6 text-black">Your Transformation Path</h2>
+              <div className="h-[240px] md:h-[320px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart 
+                    data={ratingData}
+                    margin={{ top: 10, right: 16, left: -12, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <XAxis dataKey="stage" tick={{ fontSize: 12 }} interval={0} />
+                    <YAxis domain={[0, 10]} tick={{ fontSize: 12 }} />
+                    <Tooltip 
+                      contentStyle={{
+                        backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                        border: '1px solid #E5E7EB',
+                        borderRadius: '8px'
+                      }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="rating" 
+                      stroke="#989990" 
+                      strokeWidth={2} 
+                      dot={{ r: 5, fill: '#989990' }}
+                      activeDot={{ r: 7, fill: '#000000' }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mt-4 md:mt-8">
                 {ratingData.map((stage, idx) => (
-                  <div key={idx} className="text-center p-4 glass-card-sage">
-                    <p className="text-xs text-neutral-500 mb-1 uppercase tracking-wide">{stage.stage}</p>
-                    <p className="text-h3 font-normal text-black">
+                  <div key={idx} className="text-center p-3 sm:p-4 glass-card-sage">
+                    <p className="text-[11px] sm:text-xs text-neutral-500 mb-1 uppercase tracking-wide truncate">{stage.stage}</p>
+                    <p className="text-xl sm:text-h3 font-normal text-black">
                       {stage.rating.toFixed(1)}
                     </p>
-                    <p className="text-xs text-neutral-600">Top {100 - stage.percentile}%</p>
+                    <p className="text-[11px] sm:text-xs text-neutral-600">Top {100 - stage.percentile}%</p>
                   </div>
                 ))}
               </div>
@@ -261,7 +272,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
             {/* Feature Impact */}
             <motion.div 
-              className="fade-in-card glass-card p-8"
+              className="fade-in-card glass-card p-4 md:p-8"
               whileHover={{ y: -2 }}
               transition={{ duration: 0.2 }}
             >
@@ -270,11 +281,11 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                 {failoHaloData.map((item, idx) => {
                   const color = item.type === 'halo' ? '#059669' : item.type === 'neutral' ? '#D97706' : '#E11D48';
                   return (
-                    <div key={idx} className="flex items-center gap-4">
-                      <div className="w-48 text-sm font-medium text-gray-700 truncate">
+                    <div key={idx} className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                      <div className="w-full sm:w-48 text-sm font-medium text-gray-700 truncate text-center sm:text-left">
                         {item.feature}
                       </div>
-                      <div className="flex-1">
+                      <div className="flex-1 w-full">
                         <div className="flex items-center gap-2">
                           <div className="flex-1 bg-gray-200 rounded-full h-4 overflow-hidden">
                             <motion.div
@@ -285,7 +296,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                               style={{ backgroundColor: color }}
                             />
                           </div>
-                          <span className="text-sm font-bold w-16 text-right" style={{ color }}>
+                          <span className="text-sm font-bold w-14 text-right" style={{ color }}>
                             {item.impact > 0 ? '+' : ''}{item.impact.toFixed(1)}
                           </span>
                         </div>
@@ -298,22 +309,41 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
             {/* Improvement Potential */}
             <motion.div 
-              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft hover:shadow-soft-md transition-shadow"
+              className="fade-in-card feature-card-glass"
               whileHover={{ y: -2 }}
               transition={{ duration: 0.2 }}
             >
               <h2 className="text-h2 font-normal mb-6 text-black">Improvement Potential</h2>
-              <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={improvementPotential}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="category" />
-                  <YAxis domain={[0, 100]} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="current" fill="#CBD5E1" name="Current" radius={[2, 2, 0, 0]} />
-                  <Bar dataKey="potential" fill="#989990" name="Potential" radius={[2, 2, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="h-[340px] md:h-[360px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart 
+                    data={improvementPotential}
+                    margin={{ top: 20, right: 12, left: -12, bottom: 70 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                    <XAxis 
+                      dataKey="category" 
+                      angle={-40}
+                      textAnchor="end"
+                      height={70}
+                      tick={{ fontSize: 11 }}
+                      interval={0}
+                    />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
+                    <Tooltip 
+                      contentStyle={{
+                        backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                        border: '1px solid #E5E7EB',
+                        borderRadius: '8px',
+                        fontSize: '12px'
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '12px' }} iconType="square" />
+                    <Bar dataKey="current" fill="#CBD5E1" name="Current" radius={[2, 2, 0, 0]} />
+                    <Bar dataKey="potential" fill="#989990" name="Potential" radius={[2, 2, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </motion.div>
           </motion.div>
         )}
@@ -327,7 +357,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
           >
             {/* Critical Actions */}
             <motion.div 
-              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              className="fade-in-card feature-card-glass"
               whileHover={{ y: -2 }}
               transition={{ duration: 0.2 }}
             >
@@ -347,7 +377,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
             {/* Timeline */}
             <motion.div 
-              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              className="fade-in-card feature-card-glass"
               whileHover={{ y: -2 }}
               transition={{ duration: 0.2 }}
             >
@@ -368,9 +398,9 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
             </motion.div>
 
             {/* Quick Wins & Long-term */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <motion.div 
-                className="fade-in-card bg-white border border-gray-300 rounded-md p-6 shadow-soft"
+                className="fade-in-card feature-card-glass"
                 whileHover={{ y: -2 }}
                 transition={{ duration: 0.2 }}
               >
@@ -389,7 +419,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
               </motion.div>
 
               <motion.div 
-                className="fade-in-card bg-white border border-gray-300 rounded-md p-6 shadow-soft"
+                className="fade-in-card feature-card-glass"
                 whileHover={{ y: -2 }}
                 transition={{ duration: 0.2 }}
               >
@@ -419,7 +449,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
           >
             {/* Weak Link Analysis */}
             <motion.div 
-              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              className="fade-in-card feature-card-glass"
               whileHover={{ y: -2 }}
               transition={{ duration: 0.2 }}
             >
@@ -440,7 +470,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
             {/* Symmetry Analysis */}
             <motion.div 
-              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              className="fade-in-card feature-card-glass"
               whileHover={{ y: -2 }}
               transition={{ duration: 0.2 }}
             >
@@ -460,7 +490,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
             {/* Regional Analysis */}
             <motion.div 
-              className="fade-in-card bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+              className="fade-in-card feature-card-glass"
               whileHover={{ y: -2 }}
               transition={{ duration: 0.2 }}
             >
@@ -493,7 +523,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
             transition={{ duration: 0.5 }}
           >
             <h2 className="text-h2 font-normal text-black mb-6">Detailed Feature Breakdown</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
               {results.features.map((feature, idx) => {
                 const score = normalizeScore(feature.score);
                 const color = score >= 7 ? '#059669' : score >= 5 ? '#D97706' : '#E11D48';
@@ -504,7 +534,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: idx * 0.1, duration: 0.5 }}
-                    className="bg-white border border-gray-300 rounded-md p-6 hover:border-sage-100 transition-all"
+                    className="feature-card-glass"
                   >
                     <div className="text-center mb-4">
                       <h3 className="text-base font-normal text-black mb-3">{feature.name}</h3>
@@ -539,7 +569,7 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
         {/* Footer */}
         <motion.div 
-          className="mt-12 bg-white border border-gray-300 rounded-md p-8 shadow-soft"
+          className="mt-12 feature-card-glass"
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
