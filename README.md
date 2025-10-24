@@ -43,8 +43,8 @@ FACE│SCIENT is a cutting-edge facial analysis application that uses AI to prov
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/yourusername/face-ai-analysis.git
-cd face-ai-analysis
+git clone https://github.com/project-robin/face-ai.git
+cd face-ai
 
 # 2. Install dependencies
 npm install
@@ -88,7 +88,7 @@ Open [http://localhost:5173](http://localhost:5173) 🎉
 ## 🏗️ Project Structure
 
 ```
-face-ai-analysis/
+face-ai/
 ├── src/
 │   ├── components/                  # React components
 │   │   ├── dashboard/               # Interactive dashboard components
@@ -142,7 +142,7 @@ face-ai-analysis/
 
 ## 🖼️ Image Transformation (Photorealistic)
 
-- Trigger from the Results page via “✨ Visualize Your Potential”.
+- Trigger from the Results page via "✨ Visualize Your Potential".
 - Identity-preserving edits with Gemini 2.5 Flash Image; typical generation: 10–20s.
 - Daily credits: Free tier gets 2/day; credits shown in UI and enforced with Supabase RLS.
 - Backend: `POST /api/generate-transformation` (JWT required), EXIF stripping, input validation, and rate limiting.
@@ -257,9 +257,9 @@ MIT License - see [LICENSE](LICENSE)
 
 ## 📞 Support
 
-- 🐛 [Issues](https://github.com/yourusername/face-ai-analysis/issues)
+- 🐛 [Issues](https://github.com/project-robin/face-ai/issues)
 - 📖 [Documentation](SETUP.md)
-- 💬 [Discussions](https://github.com/yourusername/face-ai-analysis/discussions)
+- 💬 [Discussions](https://github.com/project-robin/face-ai/discussions)
 
 ---
 

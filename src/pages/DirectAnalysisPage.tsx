@@ -12,13 +12,13 @@ export function DirectAnalysisPage() {
   const [quotaStatus, setQuotaStatus] = useState<any>(null);
   const [quotaLoading, setQuotaLoading] = useState(true);
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, session } = useAuth();
 
   useEffect(() => {
     const checkQuota = async () => {
-      if (!user) return;
+      if (!user || !session) return;
       try {
-        const token = await user.getIdToken?.();
+        const token = session.access_token;
         const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/quota-status`, {
           headers: {
             'Authorization': `Bearer ${token}`
@@ -35,7 +35,7 @@ export function DirectAnalysisPage() {
       }
     };
     checkQuota();
-  }, [user]);
+  }, [user, session]);
 
   const handleAnalyze = () => {
     if (!file) {

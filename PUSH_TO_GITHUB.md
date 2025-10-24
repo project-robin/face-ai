@@ -32,7 +32,7 @@ git push -u origin main
 If you need to create a new GitHub repository:
 
 1. **Go to GitHub** and create a new repository
-   - Repository name: `face-ai-analysis`
+   - Repository name: `face-ai`
    - Description: "AI-Powered Scientific Facial Analysis Platform"
    - Public or Private (your choice)
    - DO NOT initialize with README (we already have one)
@@ -40,7 +40,7 @@ If you need to create a new GitHub repository:
 2. **Connect your local repo** to GitHub:
 ```bash
 # Add GitHub remote (replace with your URL)
-git remote add origin https://github.com/YOUR_USERNAME/face-ai-analysis.git
+git remote add origin https://github.com/project-robin/face-ai.git
 
 # Push to GitHub
 git push -u origin main
@@ -176,7 +176,7 @@ Your repository is now professionally organized and ready to share with the worl
 git push origin main
 
 # If no remote exists
-git remote add origin https://github.com/YOUR_USERNAME/face-ai-analysis.git
+git remote add origin https://github.com/project-robin/face-ai.git
 git push -u origin main
 
 # Verify

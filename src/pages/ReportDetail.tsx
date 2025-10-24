@@ -5,6 +5,13 @@ import { reportsService } from '../services/supabaseClient';
 import { useAuth } from '../contexts/AuthContext';
 import { ArrowLeft, Calendar } from 'lucide-react';
 import { ResultsView } from '../components/ResultsView';
+import { TimelineSimulator } from '../components/features/TimelineSimulator';
+import { ProductMarketplace } from '../components/features/ProductMarketplace';
+import { CommunityHub } from '../components/features/CommunityHub';
+import { AgingForecaster } from '../components/features/AgingForecaster';
+import { ComingSoonModal } from '../components/ComingSoonModal';
+
+type TabType = 'analysis' | 'timeline' | 'products' | 'community' | 'forecast';
 
 export function ReportDetail() {
   const { reportId } = useParams<{ reportId: string }>();
@@ -13,6 +20,9 @@ export function ReportDetail() {
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TabType>('analysis');
+  const [showComingSoon, setShowComingSoon] = useState(false);
+  const [comingSoonFeature, setComingSoonFeature] = useState('');
 
   useEffect(() => {
     if (!user) {
@@ -123,14 +133,69 @@ export function ReportDetail() {
           </div>
         </motion.div>
 
-        {/* Results */}
-        {analysisResults && (
+        {/* Tab Navigation */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="glass-card p-2 flex flex-wrap gap-2 mb-8"
+        >
+          <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
+            Analysis
+          </TabButton>
+          <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
+            Timeline Simulator
+          </TabButton>
+          <TabButton active={false} onClick={() => { setComingSoonFeature('Product Marketplace'); setShowComingSoon(true); }} locked>
+            Products
+          </TabButton>
+          <TabButton active={false} onClick={() => { setComingSoonFeature('Community Hub'); setShowComingSoon(true); }} locked>
+            Community
+          </TabButton>
+          <TabButton active={false} onClick={() => { setComingSoonFeature('Aging Forecaster'); setShowComingSoon(true); }} locked>
+            Aging Forecast
+          </TabButton>
+        </motion.div>
+
+        {/* Tab Content */}
+        {activeTab === 'analysis' && analysisResults && (
           <ResultsView 
             results={analysisResults} 
             onReset={() => navigate('/analysis')}
           />
         )}
       </div>
+
+      <ComingSoonModal 
+        isOpen={showComingSoon} 
+        onClose={() => setShowComingSoon(false)} 
+        featureName={comingSoonFeature}
+      />
     </div>
+  );
+}
+
+interface TabButtonProps {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  locked?: boolean;
+}
+
+function TabButton({ active, onClick, children, locked }: TabButtonProps) {
+  return (
+    <button
+      onClick={onClick}
+      className={`px-4 py-2 rounded-sm text-sm font-normal transition-all flex items-center gap-2 ${
+        active 
+          ? 'bg-black text-white' 
+          : locked
+          ? 'bg-transparent text-neutral-400 hover:bg-sage-50 cursor-pointer'
+          : 'bg-transparent text-neutral-600 hover:bg-sage-50'
+      }`}
+    >
+      {children}
+      {locked && <span className="text-xs opacity-60">🔒</span>}
+    </button>
   );
 }

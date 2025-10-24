@@ -6,6 +6,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { reportsService } from '../services/supabaseClient';
 import { generateTransformation, checkTransformationCredits } from '../services/transformationService';
 import { TransformationView } from '../components/TransformationView';
+import { TimelineSimulator } from '../components/features/TimelineSimulator';
+import { ProductMarketplace } from '../components/features/ProductMarketplace';
+import { CommunityHub } from '../components/features/CommunityHub';
+import { AgingForecaster } from '../components/features/AgingForecaster';
+import { motion } from 'framer-motion';
+import { ComingSoonModal } from '../components/ComingSoonModal';
+
+type TabType = 'analysis' | 'timeline' | 'products' | 'community' | 'forecast';
 
 export function ResultsPage() {
   const location = useLocation() as any;
@@ -28,6 +36,10 @@ export function ResultsPage() {
   
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedReportId, setSavedReportId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TabType>('analysis');
+  const [showComingSoon, setShowComingSoon] = useState(false);
+  const [comingSoonFeature, setComingSoonFeature] = useState('');
   
   // Transformation state
   const [showTransformation, setShowTransformation] = useState(false);
@@ -63,7 +75,7 @@ export function ResultsPage() {
       const skinQuality = results.longTerm || 0;
       const percentile = results.percentile;
 
-      await reportsService.saveReport(user.id, {
+      const { data } = await reportsService.saveReport(user.id, {
         overall_score: overallScore,
         percentile,
         attractiveness_score: attractivenessScore,
@@ -73,6 +85,10 @@ export function ResultsPage() {
       });
       
       setSaved(true);
+      if (data?.id) {
+        setSavedReportId(data.id);
+        console.log('[ResultsPage] Report saved with ID:', data.id);
+      }
     } catch (error) {
       console.error('Failed to save report:', error);
     } finally {
@@ -204,7 +220,70 @@ export function ResultsPage() {
         />
       )}
       
-      {!showTransformation && <ResultsView results={results} onReset={() => navigate('/analysis')} />}
+      {!showTransformation && (
+        <>
+          {/* Feature Tabs - only show if report is saved */}
+          {saved && savedReportId && (
+            <div className="max-w-7xl mx-auto px-6 mb-8 relative z-10">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="glass-card p-2 flex flex-wrap gap-2"
+              >
+                <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
+                  Analysis
+                </TabButton>
+                <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
+                  Timeline Simulator
+                </TabButton>
+                <TabButton active={false} onClick={() => { setComingSoonFeature('Product Marketplace'); setShowComingSoon(true); }} locked>
+                  Products
+                </TabButton>
+                <TabButton active={false} onClick={() => { setComingSoonFeature('Community Hub'); setShowComingSoon(true); }} locked>
+                  Community
+                </TabButton>
+                <TabButton active={false} onClick={() => { setComingSoonFeature('Aging Forecaster'); setShowComingSoon(true); }} locked>
+                  Aging Forecast
+                </TabButton>
+              </motion.div>
+            </div>
+          )}
+
+          {/* Tab Content */}
+          {activeTab === 'analysis' && <ResultsView results={results} onReset={() => navigate('/analysis')} />}
+        </>
+      )}
+
+      <ComingSoonModal 
+        isOpen={showComingSoon} 
+        onClose={() => setShowComingSoon(false)} 
+        featureName={comingSoonFeature}
+      />
     </div>
+  );
+}
+
+interface TabButtonProps {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  locked?: boolean;
+}
+
+function TabButton({ active, onClick, children, locked }: TabButtonProps) {
+  return (
+    <button
+      onClick={onClick}
+      className={`px-4 py-2 rounded-sm text-sm font-normal transition-all flex items-center gap-2 ${
+        active 
+          ? 'bg-black text-white' 
+          : locked
+          ? 'bg-transparent text-neutral-400 hover:bg-sage-50 cursor-pointer'
+          : 'bg-transparent text-neutral-600 hover:bg-sage-50'
+      }`}
+    >
+      {children}
+      {locked && <span className="text-xs opacity-60">🔒</span>}
+    </button>
   );
 }

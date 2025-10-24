@@ -4,6 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "description": "AI-powered facial analysis app with Supabase authentication",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/project-robin/face-ai.git"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

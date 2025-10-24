@@ -63,38 +63,43 @@ app.use(cors({
 
 app.use(express.json({ limit: '10mb' }));
 
-// Rate limiting for API endpoints
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per window
-  message: 'Too many requests from this IP, please try again later.',
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+// Rate limiting DISABLED FOR TESTING
+// Uncomment these when moving to production
 
-// Strict rate limiting for AI analysis (expensive operation)
-const analysisLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // Limit to 5 analysis requests per 15 minutes
-  message: 'Too many analysis requests, please try again in 15 minutes.',
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: false,
-});
+// const apiLimiter = rateLimit({
+//   windowMs: 15 * 60 * 1000, // 15 minutes
+//   max: 100, // Limit each IP to 100 requests per window
+//   message: 'Too many requests from this IP, please try again later.',
+//   standardHeaders: true,
+//   legacyHeaders: false,
+// });
 
-// Quality check rate limiting
-const qualityCheckLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000, // 5 minutes
-  max: 10, // Allow more quality checks since they're lighter
-  message: 'Too many quality check requests, please slow down.',
-});
+// const analysisLimiter = rateLimit({
+//   windowMs: 15 * 60 * 1000, // 15 minutes
+//   max: 5, // Limit to 5 analysis requests per 15 minutes
+//   message: 'Too many analysis requests, please try again in 15 minutes.',
+//   standardHeaders: true,
+//   legacyHeaders: false,
+//   skipSuccessfulRequests: false,
+// });
 
-// Transformation generation rate limiting
-const transformationLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 10, // 10 transformations per hour per IP
-  message: 'Too many transformation requests, please try again later.',
-});
+// const qualityCheckLimiter = rateLimit({
+//   windowMs: 5 * 60 * 1000, // 5 minutes
+//   max: 10, // Allow more quality checks since they're lighter
+//   message: 'Too many quality check requests, please slow down.',
+// });
+
+// const transformationLimiter = rateLimit({
+//   windowMs: 60 * 60 * 1000, // 1 hour
+//   max: 10, // 10 transformations per hour per IP
+//   message: 'Too many transformation requests, please try again later.',
+// });
+
+// No-op middleware replacements for testing
+const apiLimiter = (req, res, next) => next();
+const analysisLimiter = (req, res, next) => next();
+const qualityCheckLimiter = (req, res, next) => next();
+const transformationLimiter = (req, res, next) => next();
 
 // Configure multer for file upload handling
 const upload = multer({
@@ -219,7 +224,7 @@ app.use('/api', apiLimiter);
  */
 app.get('/api/quota-status', authenticateUser, async (req, res) => {
   try {
-    const ANALYSIS_QUOTA = 5;
+    const ANALYSIS_QUOTA = 999999; // DISABLED FOR TESTING - was 5
     const { count, error: countError } = await supabase
       .from('analysis_reports')
       .select('id', { count: 'exact', head: true })
@@ -374,8 +379,8 @@ app.post('/api/analyze', authenticateUser, analysisLimiter, async (req, res) => 
       });
     }
 
-    // Check analysis quota (max 5 analyses per account)
-    const ANALYSIS_QUOTA = 5;
+    // Check analysis quota DISABLED FOR TESTING
+    const ANALYSIS_QUOTA = 999999; // was 5
     const { count, error: countError } = await supabase
       .from('analysis_reports')
       .select('id', { count: 'exact', head: true })
@@ -886,6 +891,645 @@ app.post('/api/generate-transformation', authenticateUser, transformationLimiter
       error: 'Failed to generate transformation. Please try again.',
       code: 'TRANSFORMATION_FAILED'
     });
+  }
+});
+
+// ============================================
+// FEATURE 1: TRANSFORMATION TIMELINE ENDPOINTS
+// ============================================
+
+/**
+ * POST /api/timeline/generate
+ * Generate multi-stage transformation timeline
+ */
+app.post('/api/timeline/generate', authenticateUser, async (req, res) => {
+  try {
+    const { reportId } = req.body;
+    
+    if (!reportId) {
+      return res.status(400).json({ error: 'reportId required', code: 'MISSING_REPORT_ID' });
+    }
+
+    // Get the report
+    const { data: report, error: reportError } = await supabase
+      .from('analysis_reports')
+      .select('*')
+      .eq('id', reportId)
+      .eq('user_id', req.user.id)
+      .single();
+
+    if (reportError || !report) {
+      return res.status(404).json({ error: 'Report not found', code: 'REPORT_NOT_FOUND' });
+    }
+
+    // Generate timeline stages using Gemini
+    const stages = ['week1', 'month1', 'month3', 'month6'];
+    const timelineData = [];
+
+    for (const stage of stages) {
+      const stagePrompt = `Based on this facial analysis report: ${JSON.stringify(report.analysis_data)}, 
+      generate a realistic projection of facial improvements after ${stage === 'week1' ? '1 week' : stage === 'month1' ? '1 month' : stage === 'month3' ? '3 months' : '6 months'} 
+      of consistent improvement habits. Return JSON with: projected_score (0-10), improvements_applied (array), habit_correlation (object).`;
+
+      try {
+        const response = await fetch(GEMINI_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: stagePrompt }] }],
+            generationConfig: { temperature: 0.7, maxOutputTokens: 500 }
+          })
+        });
+
+        const data = await response.json();
+        const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const parsed = JSON.parse(responseText);
+
+        // Save timeline entry
+        const { data: timelineEntry } = await supabase
+          .from('transformation_timeline')
+          .insert({
+            user_id: req.user.id,
+            report_id: reportId,
+            stage,
+            preview_image: '', // Would be generated image in production
+            projected_score: parsed.projected_score || 0,
+            improvements_applied: parsed.improvements_applied || [],
+            habit_correlation: parsed.habit_correlation || {}
+          })
+          .select()
+          .single();
+
+        timelineData.push(timelineEntry);
+      } catch (err) {
+        console.error(`Error generating stage ${stage}:`, err);
+      }
+    }
+
+    res.json({ success: true, timeline: timelineData });
+  } catch (error) {
+    console.error('Timeline generation error:', error);
+    res.status(500).json({ error: 'Failed to generate timeline', code: 'TIMELINE_FAILED' });
+  }
+});
+
+/**
+ * GET /api/timeline/:reportId
+ * Fetch timeline for a report
+ */
+app.get('/api/timeline/:reportId', authenticateUser, async (req, res) => {
+  try {
+    const { reportId } = req.params;
+
+    const { data: timeline, error } = await supabase
+      .from('transformation_timeline')
+      .select('*')
+      .eq('report_id', reportId)
+      .eq('user_id', req.user.id)
+      .order('stage', { ascending: true });
+
+    if (error) throw error;
+
+    res.json({ success: true, timeline: timeline || [] });
+  } catch (error) {
+    console.error('Timeline fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch timeline', code: 'TIMELINE_FETCH_FAILED' });
+  }
+});
+
+/**
+ * POST /api/timeline/simulate-habit
+ * Calculate what-if scenario for habit changes
+ */
+app.post('/api/timeline/simulate-habit', authenticateUser, async (req, res) => {
+  try {
+    const { reportId, habitChanges } = req.body;
+
+    if (!reportId || !habitChanges) {
+      return res.status(400).json({ error: 'reportId and habitChanges required' });
+    }
+
+    const { data: report } = await supabase
+      .from('analysis_reports')
+      .select('*')
+      .eq('id', reportId)
+      .eq('user_id', req.user.id)
+      .single();
+
+    if (!report) {
+      return res.status(404).json({ error: 'Report not found' });
+    }
+
+    // Use Gemini to calculate impact
+    const prompt = `Given this facial analysis: ${JSON.stringify(report.analysis_data)}, 
+    and these habit changes: ${JSON.stringify(habitChanges)}, 
+    calculate the projected impact on facial metrics. Return JSON with: score_delta, affected_metrics, timeline_acceleration.`;
+
+    const response = await fetch(GEMINI_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 300 }
+      })
+    });
+
+    const data = await response.json();
+    const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const simulation = JSON.parse(responseText);
+
+    res.json({ success: true, simulation });
+  } catch (error) {
+    console.error('Habit simulation error:', error);
+    res.status(500).json({ error: 'Failed to simulate habit changes' });
+  }
+});
+
+// ============================================
+// FEATURE 2: PRODUCT MARKETPLACE ENDPOINTS
+// ============================================
+
+/**
+ * GET /api/products/recommendations/:reportId
+ * Get AI-curated product recommendations
+ */
+app.get('/api/products/recommendations/:reportId', authenticateUser, async (req, res) => {
+  try {
+    const { reportId } = req.params;
+
+    const { data: report } = await supabase
+      .from('analysis_reports')
+      .select('*')
+      .eq('id', reportId)
+      .eq('user_id', req.user.id)
+      .single();
+
+    if (!report) {
+      return res.status(404).json({ error: 'Report not found' });
+    }
+
+    // Get all products
+    const { data: products, error: productsError } = await supabase
+      .from('recommended_products')
+      .select('*')
+      .order('priority', { ascending: false });
+
+    // Handle case where table doesn't exist or is empty
+    if (productsError || !products || products.length === 0) {
+      console.log('[PRODUCTS] No products available:', productsError?.message || 'empty table');
+      return res.json({ 
+        recommendations: [], 
+        message: 'Product recommendations coming soon! We\'re curating the best products for your analysis.' 
+      });
+    }
+
+    // Use Gemini to match products to analysis
+    const matchPrompt = `Given this facial analysis: ${JSON.stringify(report.analysis_data)}, 
+    rank these products by relevance: ${JSON.stringify(products)}. 
+    Return array of {product_id, harmony_match_score (0-100), reason}.`;
+
+    const response = await fetch(GEMINI_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: matchPrompt }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 1000 }
+      })
+    });
+
+    const data = await response.json();
+    const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+    const recommendations = JSON.parse(responseText);
+
+    // Save preferences
+    for (const rec of recommendations) {
+      await supabase
+        .from('user_product_preferences')
+        .insert({
+          user_id: req.user.id,
+          report_id: reportId,
+          product_id: rec.product_id,
+          harmony_match_score: rec.harmony_match_score
+        })
+        .onConflict('user_id,report_id,product_id')
+        .update({ harmony_match_score: rec.harmony_match_score });
+    }
+
+    res.json({ success: true, recommendations });
+  } catch (error) {
+    console.error('Product recommendation error:', error);
+    res.status(500).json({ error: 'Failed to get recommendations' });
+  }
+});
+
+/**
+ * POST /api/products/:productId/click
+ * Track affiliate link clicks
+ */
+app.post('/api/products/:productId/click', authenticateUser, async (req, res) => {
+  try {
+    const { productId } = req.params;
+    const { reportId } = req.body;
+
+    await supabase
+      .from('user_product_preferences')
+      .update({ clicked: true })
+      .eq('user_id', req.user.id)
+      .eq('product_id', productId);
+
+    res.json({ success: true, message: 'Click tracked' });
+  } catch (error) {
+    console.error('Click tracking error:', error);
+    res.status(500).json({ error: 'Failed to track click' });
+  }
+});
+
+/**
+ * GET /api/products/:productId/reviews
+ * Get verified product reviews
+ */
+app.get('/api/products/:productId/reviews', async (req, res) => {
+  try {
+    const { productId } = req.params;
+
+    const { data: reviews, error } = await supabase
+      .from('product_reviews')
+      .select('*')
+      .eq('product_id', productId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    res.json({ success: true, reviews: reviews || [] });
+  } catch (error) {
+    console.error('Review fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch reviews' });
+  }
+});
+
+/**
+ * POST /api/products/:productId/review
+ * Submit product review
+ */
+app.post('/api/products/:productId/review', authenticateUser, async (req, res) => {
+  try {
+    const { productId } = req.params;
+    const { rating, reviewText, verifiedProgress } = req.body;
+
+    if (!rating || rating < 1 || rating > 5) {
+      return res.status(400).json({ error: 'Rating must be 1-5' });
+    }
+
+    const { data: review, error } = await supabase
+      .from('product_reviews')
+      .insert({
+        product_id: productId,
+        user_id: req.user.id,
+        rating,
+        review_text: reviewText,
+        verified_progress: verifiedProgress || false
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    res.json({ success: true, review });
+  } catch (error) {
+    console.error('Review submission error:', error);
+    res.status(500).json({ error: 'Failed to submit review' });
+  }
+});
+
+// ============================================
+// FEATURE 3: COMMUNITY ENDPOINTS
+// ============================================
+
+/**
+ * GET /api/groups
+ * List all community groups
+ */
+app.get('/api/groups', authenticateUser, async (req, res) => {
+  try {
+    const { data: groups, error } = await supabase
+      .from('user_groups')
+      .select('*, group_members(count)')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    res.json({ success: true, groups: groups || [] });
+  } catch (error) {
+    console.error('Groups fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch groups' });
+  }
+});
+
+/**
+ * POST /api/groups
+ * Create new community group
+ */
+app.post('/api/groups', authenticateUser, async (req, res) => {
+  try {
+    const { name, description, focusArea, isPrivate } = req.body;
+
+    if (!name) {
+      return res.status(400).json({ error: 'Group name required' });
+    }
+
+    const { data: group, error } = await supabase
+      .from('user_groups')
+      .insert({
+        name,
+        description,
+        focus_area: focusArea,
+        is_private: isPrivate || false,
+        created_by: req.user.id,
+        member_count: 1
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    // Add creator as member
+    await supabase
+      .from('group_members')
+      .insert({
+        group_id: group.id,
+        user_id: req.user.id,
+        streak_days: 0
+      });
+
+    res.json({ success: true, group });
+  } catch (error) {
+    console.error('Group creation error:', error);
+    res.status(500).json({ error: 'Failed to create group' });
+  }
+});
+
+/**
+ * POST /api/groups/:groupId/join
+ * Join a community group
+ */
+app.post('/api/groups/:groupId/join', authenticateUser, async (req, res) => {
+  try {
+    const { groupId } = req.params;
+
+    const { data: member, error } = await supabase
+      .from('group_members')
+      .insert({
+        group_id: groupId,
+        user_id: req.user.id,
+        streak_days: 0
+      })
+      .select()
+      .single();
+
+    if (error && error.code !== 'PGRST116') throw error; // Ignore duplicate key error
+
+    res.json({ success: true, message: 'Joined group' });
+  } catch (error) {
+    console.error('Group join error:', error);
+    res.status(500).json({ error: 'Failed to join group' });
+  }
+});
+
+/**
+ * POST /api/groups/:groupId/posts
+ * Create group post
+ */
+app.post('/api/groups/:groupId/posts', authenticateUser, async (req, res) => {
+  try {
+    const { groupId } = req.params;
+    const { postType, content, beforeImage, afterImage, metricDelta } = req.body;
+
+    if (!content || !postType) {
+      return res.status(400).json({ error: 'Content and postType required' });
+    }
+
+    // AI moderation check
+    const moderationPrompt = `Rate this community post for appropriateness (0-1): "${content}". Return JSON with {score, flagged, reason}.`;
+    const modResponse = await fetch(GEMINI_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: moderationPrompt }] }],
+        generationConfig: { temperature: 0.3, maxOutputTokens: 100 }
+      })
+    });
+
+    const modData = await modResponse.json();
+    const modText = modData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const modResult = JSON.parse(modText);
+
+    const { data: post, error } = await supabase
+      .from('group_posts')
+      .insert({
+        group_id: groupId,
+        user_id: req.user.id,
+        post_type: postType,
+        content,
+        before_image: beforeImage,
+        after_image: afterImage,
+        metric_delta: metricDelta
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    // Create moderation record
+    await supabase
+      .from('group_moderation')
+      .insert({
+        group_id: groupId,
+        post_id: post.id,
+        moderation_status: modResult.flagged ? 'flagged' : 'approved',
+        ai_moderation_score: modResult.score
+      });
+
+    res.json({ success: true, post, moderation: modResult });
+  } catch (error) {
+    console.error('Post creation error:', error);
+    res.status(500).json({ error: 'Failed to create post' });
+  }
+});
+
+/**
+ * GET /api/groups/:groupId/posts
+ * Get group posts
+ */
+app.get('/api/groups/:groupId/posts', async (req, res) => {
+  try {
+    const { groupId } = req.params;
+
+    const { data: posts, error } = await supabase
+      .from('group_posts')
+      .select('*')
+      .eq('group_id', groupId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    res.json({ success: true, posts: posts || [] });
+  } catch (error) {
+    console.error('Posts fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch posts' });
+  }
+});
+
+// ============================================
+// FEATURE 4: AGING FORECASTER ENDPOINTS
+// ============================================
+
+/**
+ * POST /api/forecast/generate
+ * Generate aging forecast
+ */
+app.post('/api/forecast/generate', authenticateUser, async (req, res) => {
+  try {
+    const { reportId, forecastYears } = req.body;
+
+    if (!reportId || !forecastYears) {
+      return res.status(400).json({ error: 'reportId and forecastYears required' });
+    }
+
+    const { data: report } = await supabase
+      .from('analysis_reports')
+      .select('*')
+      .eq('id', reportId)
+      .eq('user_id', req.user.id)
+      .single();
+
+    if (!report) {
+      return res.status(404).json({ error: 'Report not found' });
+    }
+
+    // Generate forecast using Gemini
+    const forecastPrompt = `Based on this facial analysis: ${JSON.stringify(report.analysis_data)}, 
+    project facial changes after ${forecastYears} years. Return JSON with: 
+    baseline_metrics, projected_metrics, risk_factors (array), prevention_plan (array).`;
+
+    const response = await fetch(GEMINI_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: forecastPrompt }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 800 }
+      })
+    });
+
+    const data = await response.json();
+    const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const forecast = JSON.parse(responseText);
+
+    // Save forecast
+    const { data: savedForecast, error } = await supabase
+      .from('aging_forecasts')
+      .insert({
+        user_id: req.user.id,
+        report_id: reportId,
+        forecast_years: forecastYears,
+        baseline_metrics: forecast.baseline_metrics,
+        projected_metrics: forecast.projected_metrics,
+        risk_factors: forecast.risk_factors,
+        prevention_plan: forecast.prevention_plan
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    res.json({ success: true, forecast: savedForecast });
+  } catch (error) {
+    console.error('Forecast generation error:', error);
+    res.status(500).json({ error: 'Failed to generate forecast' });
+  }
+});
+
+/**
+ * GET /api/forecast/:reportId
+ * Get aging forecast
+ */
+app.get('/api/forecast/:reportId', authenticateUser, async (req, res) => {
+  try {
+    const { reportId } = req.params;
+
+    const { data: forecast, error } = await supabase
+      .from('aging_forecasts')
+      .select('*')
+      .eq('report_id', reportId)
+      .eq('user_id', req.user.id)
+      .single();
+
+    if (error && error.code !== 'PGRST116') throw error;
+
+    res.json({ success: true, forecast: forecast || null });
+  } catch (error) {
+    console.error('Forecast fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch forecast' });
+  }
+});
+
+/**
+ * POST /api/habits/track
+ * Log habit tracking
+ */
+app.post('/api/habits/track', authenticateUser, async (req, res) => {
+  try {
+    const { habitType, frequency } = req.body;
+
+    if (!habitType || !frequency) {
+      return res.status(400).json({ error: 'habitType and frequency required' });
+    }
+
+    const { data: habit, error } = await supabase
+      .from('habit_tracking')
+      .insert({
+        user_id: req.user.id,
+        habit_type: habitType,
+        frequency,
+        last_logged: new Date().toISOString(),
+        streak_days: 1
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    res.json({ success: true, habit });
+  } catch (error) {
+    console.error('Habit tracking error:', error);
+    res.status(500).json({ error: 'Failed to track habit' });
+  }
+});
+
+/**
+ * GET /api/habits/:userId
+ * Get user habits
+ */
+app.get('/api/habits/:userId', authenticateUser, async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    // Only allow users to view their own habits
+    if (userId !== req.user.id) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    const { data: habits, error } = await supabase
+      .from('habit_tracking')
+      .select('*')
+      .eq('user_id', userId)
+      .order('tracked_since', { ascending: false });
+
+    if (error) throw error;
+
+    res.json({ success: true, habits: habits || [] });
+  } catch (error) {
+    console.error('Habits fetch error:', error);
+    res.status(500).json({ error: 'Failed to fetch habits' });
   }
 });
 

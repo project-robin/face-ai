@@ -207,6 +207,18 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* Sticky CTA Button */}
+      <motion.button
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 1 }}
+        onClick={() => navigate('/analysis')}
+        className="fixed bottom-8 right-8 z-50 px-8 py-4 glass-card-sage shadow-lg hover:shadow-xl transition-all duration-300 flex items-center gap-3 group"
+      >
+        <Sparkles className="w-5 h-5 text-neutral-700 group-hover:text-black transition-colors" />
+        <span className="text-base font-normal text-black">Start Analysis</span>
+      </motion.button>
     </div>
   );
 }
