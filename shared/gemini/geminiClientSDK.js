@@ -33,7 +33,7 @@ function getGeminiApiKey() {
  */
 export async function callGeminiAnalysisSDK({ prompt, imageData, mimeType }) {
   try {
-    const model = google('gemini-2.0-flash-exp', {
+    const model = google('gemini-2.5-flash', {
       apiKey: getGeminiApiKey(),
     });
 
@@ -91,7 +91,7 @@ export async function callGeminiAnalysisSDK({ prompt, imageData, mimeType }) {
  */
 export async function callGeminiQualityCheckSDK({ prompt, imageData, mimeType }) {
   try {
-    const model = google('gemini-2.0-flash-exp', {
+    const model = google('gemini-2.5-flash', {
       apiKey: getGeminiApiKey(),
     });
 
