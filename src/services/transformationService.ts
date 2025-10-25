@@ -1,7 +1,6 @@
 import { supabase } from './supabaseClient';
 import { AnalysisResult } from './geminiService';
-
-const API_URL = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:3001');
+import { API_URL, getApiUrl } from '../config/api';
 
 export interface TransformationResult {
   success: boolean;

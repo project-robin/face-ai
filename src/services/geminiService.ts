@@ -1,6 +1,6 @@
 /**
  * Gemini Service - Secure Backend Proxy
- * 
+ *
  * SECURITY NOTE: This service no longer calls Gemini API directly.
  * All AI API calls are proxied through our secure backend to protect API keys.
  * The backend handles authentication, rate limiting, and input validation.
@@ -8,9 +8,7 @@
 
 import { supabase } from './supabaseClient';
 import { validateImageFile as validateImageFileUtil } from '../utils/fileValidation';
-
-// In production (Vercel), use relative API path; in development use localhost backend
-const API_URL = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:3001');
+import { API_URL, getApiUrl } from '../config/api';
 
 export interface FeatureAnalysis {
   name: string;

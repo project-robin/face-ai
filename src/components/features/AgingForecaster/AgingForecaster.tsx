@@ -6,6 +6,7 @@ import { ForecastPreview } from './ForecastPreview';
 import { RiskFactorsList } from './RiskFactorsList';
 import { HabitTracker } from './HabitTracker';
 import { useAuth } from '../../../contexts/AuthContext';
+import { getApiUrl } from '../../../config/api';
 
 interface Forecast {
   id: string;
@@ -41,7 +42,7 @@ export function AgingForecaster({ reportId }: AgingForecasterProps) {
       const token = session?.access_token;
 
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/forecast/${reportId}`,
+        getApiUrl(`/api/forecast/${reportId}`),
         { headers: { 'Authorization': `Bearer ${token}` } }
       );
 
@@ -63,7 +64,7 @@ export function AgingForecaster({ reportId }: AgingForecasterProps) {
       const token = session?.access_token;
 
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/forecast/generate`,
+        getApiUrl('/api/forecast/generate'),
         {
           method: 'POST',
           headers: {

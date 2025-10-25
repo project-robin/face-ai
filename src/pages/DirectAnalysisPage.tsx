@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ImageUpload } from '../components/ImageUpload';
 import { Info, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { getApiUrl } from '../config/api';
 
 export function DirectAnalysisPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -19,7 +20,7 @@ export function DirectAnalysisPage() {
       if (!user || !session) return;
       try {
         const token = session.access_token;
-        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/quota-status`, {
+        const response = await fetch(getApiUrl('/api/quota-status'), {
           headers: {
             'Authorization': `Bearer ${token}`
           }
