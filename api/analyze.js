@@ -1,8 +1,9 @@
 // Shared modules
-import { authenticateUser } from '../shared/auth/supabaseAuth.js';
+import { authenticateUser, supabase } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { FACIAL_ANALYSIS_PROMPT } from '../shared/prompts/facialAnalysisPrompt.js';
 import { callGeminiAnalysisSDK } from '../shared/gemini/geminiClientSDK.js';
+import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
 
 export default async function handler(req, res) {
   // Enable CORS
@@ -36,9 +37,28 @@ export default async function handler(req, res) {
     // Validate image data
     validateImageData(imageData);
 
+    // Fetch user profile for demographic-specific analysis
+    let userProfile = null;
+    try {
+      const { data: profile, error: profileError } = await supabase
+        .from('user_profiles')
+        .select('age, gender, ethnicity, skin_type, lifestyle_factors, health_goals')
+        .eq('id', user.id)
+        .single();
+      
+      if (!profileError && profile) {
+        userProfile = profile;
+      }
+    } catch (profileErr) {
+      console.log('[API] Profile fetch failed, continuing without demographics:', profileErr);
+    }
+
+    // Inject user profile into prompt for personalized analysis
+    const personalizedPrompt = injectProfileIntoPrompt(FACIAL_ANALYSIS_PROMPT, userProfile);
+
     // Call Gemini API using Vercel AI SDK (type-safe with Zod validation)
     const result = await callGeminiAnalysisSDK({
-      prompt: FACIAL_ANALYSIS_PROMPT,
+      prompt: personalizedPrompt,
       imageData,
       mimeType
     });

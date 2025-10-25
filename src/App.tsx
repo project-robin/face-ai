@@ -5,6 +5,7 @@ import { AnalyzingPage } from './pages/AnalyzingPage';
 import { ResultsPage } from './pages/ResultsPage';
 import { UserProfile } from './pages/UserProfile';
 import { ReportDetail } from './pages/ReportDetail';
+import { OnboardingPage } from './pages/OnboardingPage';
 import { Login } from './components/Login';
 import { Signup } from './components/Signup';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -37,8 +38,8 @@ function Navigation() {
     window.location.href = '/';
   };
 
-  // Hide navigation on auth pages
-  if (['/login', '/signup'].includes(location.pathname)) {
+  // Hide navigation on auth and onboarding pages
+  if (['/login', '/signup', '/onboarding'].includes(location.pathname)) {
     return null;
   }
 
@@ -87,7 +88,7 @@ function Navigation() {
 
 function AppContent() {
   const location = useLocation();
-  const hideFooter = ['/login', '/signup', '/profile'].includes(location.pathname) || location.pathname.startsWith('/report/');
+  const hideFooter = ['/login', '/signup', '/profile', '/onboarding'].includes(location.pathname) || location.pathname.startsWith('/report/');
 
   return (
     <div className="min-h-screen bg-white">
@@ -99,6 +100,7 @@ function AppContent() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
           <Route path="/analysis" element={<ProtectedRoute><DirectAnalysisPage /></ProtectedRoute>} />
           <Route path="/analyzing" element={<ProtectedRoute><AnalyzingPage /></ProtectedRoute>} />
           <Route path="/results" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />

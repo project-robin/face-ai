@@ -40,7 +40,7 @@ export function Signup() {
       } else {
         setSuccess(true);
         setTimeout(() => {
-          navigate('/login');
+          navigate('/onboarding');
         }, 2000);
       }
     } catch (err) {
@@ -66,7 +66,7 @@ export function Signup() {
             </div>
             <h2 className="text-2xl font-normal text-black mb-2">Account Created!</h2>
             <p className="text-sm text-neutral-600">
-              Please check your email to verify your account. Redirecting to login...
+              Taking you to complete your profile setup...
             </p>
           </div>
         </motion.div>

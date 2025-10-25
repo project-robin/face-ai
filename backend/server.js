@@ -16,6 +16,7 @@ import { supabase, authenticateUserMiddleware } from '../shared/auth/supabaseAut
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { FACIAL_ANALYSIS_PROMPT } from '../shared/prompts/facialAnalysisPrompt.js';
 import { QUALITY_CHECK_PROMPT } from '../shared/prompts/qualityCheckPrompt.js';
+import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
 import {
   callGeminiAnalysisSDK,
   callGeminiQualityCheckSDK,
@@ -309,9 +310,29 @@ app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req
     const sanitizedImageData = processed.base64;
     const sanitizedMimeType = processed.mimeType;
 
+    // Fetch user profile for demographic-specific analysis
+    let userProfile = null;
+    try {
+      const { data: profile, error: profileError } = await supabase
+        .from('user_profiles')
+        .select('age, gender, ethnicity, skin_type, lifestyle_factors, health_goals')
+        .eq('id', req.user.id)
+        .single();
+      
+      if (!profileError && profile) {
+        userProfile = profile;
+        console.log('[BACKEND] User profile loaded for personalized analysis');
+      }
+    } catch (profileErr) {
+      console.log('[BACKEND] Profile fetch failed, continuing without demographics:', profileErr);
+    }
+
+    // Inject user profile into prompt for personalized analysis
+    const personalizedPrompt = injectProfileIntoPrompt(FACIAL_ANALYSIS_PROMPT, userProfile);
+
     // Call Gemini API using Vercel AI SDK (type-safe with Zod validation)
     const result = await callGeminiAnalysisSDK({
-      prompt: FACIAL_ANALYSIS_PROMPT,
+      prompt: personalizedPrompt,
       imageData: sanitizedImageData,
       mimeType: sanitizedMimeType
     });

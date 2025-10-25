@@ -94,6 +94,39 @@ export const profileService = {
     return { data, error };
   },
 
+  // Update user demographics (for onboarding)
+  updateDemographics: async (
+    userId: string,
+    demographics: {
+      age?: number;
+      date_of_birth?: string;
+      gender?: string;
+      ethnicity?: string;
+      skin_type?: string;
+      lifestyle_factors?: string;
+      health_goals?: string;
+      onboarding_completed?: boolean;
+    }
+  ) => {
+    const { data, error } = await supabase
+      .from('user_profiles')
+      .update({ ...demographics, updated_at: new Date().toISOString() })
+      .eq('id', userId)
+      .select()
+      .single();
+    return { data, error };
+  },
+
+  // Check if user completed onboarding
+  hasCompletedOnboarding: async (userId: string): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('user_profiles')
+      .select('onboarding_completed')
+      .eq('id', userId)
+      .single();
+    return !error && data?.onboarding_completed === true;
+  },
+
   // Create user profile (if doesn't exist)
   createProfile: async (userId: string, email: string, fullName?: string) => {
     const { data, error } = await supabase
