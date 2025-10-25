@@ -77,28 +77,49 @@ export function getAuthErrorMessage(error: any): string {
  */
 export function getApiErrorMessage(error: any, status?: number): string {
   if (!error) return 'Service temporarily unavailable';
-  
+
   const errorMessage = error.message || error.error || '';
-  
+  const errorCode = error.code || '';
+
+  // Handle specific error codes first
+  if (errorCode) {
+    switch (errorCode) {
+      case 'ANALYSIS_FAILED':
+        return 'Analysis failed. This could be due to image quality or service issues. Please try uploading a different photo or try again in a few moments.';
+      case 'QUALITY_CHECK_FAILED':
+        return 'Image quality check failed. Please ensure your photo is clear, well-lit, and shows your face directly facing the camera.';
+      case 'MISSING_FIELDS':
+        return 'Invalid image data. Please try uploading your photo again.';
+      case 'INVALID_IMAGE':
+        return 'Invalid image format. Please upload a JPG, PNG, or WEBP file.';
+      case 'API_QUOTA_EXCEEDED':
+        return 'Our AI service is temporarily at capacity. Please try again in a few minutes or contact support if this persists.';
+      case 'AUTH_REQUIRED':
+      case 'INVALID_TOKEN':
+        return 'Your session has expired. Please sign in again to continue.';
+    }
+  }
+
   // Handle HTTP status codes
   if (status) {
     switch (status) {
       case 400:
-        return 'Invalid request. Please check your input';
+        return 'Invalid request. Please check your image and try again';
       case 401:
-        return 'Authentication required. Please sign in';
+        return 'Your session has expired. Please sign in again';
       case 403:
-        return 'Access denied. You don\'t have permission';
+        return 'Access denied. Please sign in to continue';
       case 404:
-        return 'Resource not found';
+        return 'Service endpoint not found. Please refresh the page';
       case 429:
-        return 'Too many requests. Please slow down and try again later';
+        return 'You\'ve made too many requests. Please wait a few minutes before trying again';
       case 500:
+        return 'Our analysis service encountered an error. Please try again in a moment';
       case 502:
       case 503:
-        return 'Service temporarily unavailable. Please try again later';
+        return 'Our service is temporarily unavailable. Please try again in a few minutes';
       case 504:
-        return 'Request timed out. Please try again';
+        return 'Analysis is taking longer than expected. Please try again with a smaller image';
     }
   }
   
@@ -146,6 +167,45 @@ export function getUploadErrorMessage(error: any): string {
 }
 
 /**
+ * Get user-friendly error message for analysis errors
+ * Provides specific guidance based on the type of analysis failure
+ */
+export function getAnalysisErrorMessage(error: any): string {
+  if (!error) return 'Analysis failed. Please try again.';
+
+  const errorMessage = error.message || error.error || '';
+  const errorCode = error.code || '';
+
+  // Check for specific error patterns
+  if (errorCode === 'ANALYSIS_FAILED' || errorMessage.includes('analyze')) {
+    return 'We couldn\'t complete the facial analysis. This might be due to:\n• Poor image quality or lighting\n• Face not clearly visible\n• Service temporarily busy\n\nPlease try uploading a clear, well-lit photo with your face directly facing the camera.';
+  }
+
+  if (errorCode === 'QUALITY_CHECK_FAILED' || errorMessage.includes('quality')) {
+    return 'Your photo didn\'t pass our quality checks. Please ensure:\n• Your face is clearly visible\n• Good lighting (avoid harsh shadows)\n• Front-facing pose\n• No glasses or heavy occlusions\n• Image is at least 512x512 pixels';
+  }
+
+  if (errorMessage.includes('session') || errorMessage.includes('expired') || errorMessage.includes('sign in')) {
+    return 'Your session has expired. Please sign in again to continue your analysis.';
+  }
+
+  if (errorMessage.includes('quota') || errorMessage.includes('limit') || errorMessage.includes('too many')) {
+    return 'You\'ve reached your analysis limit. Please wait 15 minutes before trying again, or upgrade your account for unlimited analyses.';
+  }
+
+  if (errorMessage.includes('network') || errorMessage.includes('connection')) {
+    return 'Network connection issue. Please check your internet connection and try again.';
+  }
+
+  if (errorMessage.includes('timeout')) {
+    return 'Analysis timed out. This usually happens with very large images. Try uploading a smaller image (under 5MB).';
+  }
+
+  // Generic fallback with helpful suggestions
+  return 'Analysis failed. Please try:\n• Uploading a different photo\n• Checking your internet connection\n• Refreshing the page\n• Trying again in a few moments\n\nIf the problem persists, please contact support.';
+}
+
+/**
  * Log error for debugging (only in development)
  */
 export function logError(context: string, error: any): void {
@@ -157,7 +217,7 @@ export function logError(context: string, error: any): void {
       timestamp: new Date().toISOString(),
     });
   }
-  
+
   // In production, send to monitoring service (e.g., Sentry)
   // if (import.meta.env.PROD) {
   //   Sentry.captureException(error, { tags: { context } });

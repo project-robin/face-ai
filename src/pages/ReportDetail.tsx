@@ -9,6 +9,7 @@ import { TimelineSimulator } from '../components/features/TimelineSimulator';
 import { ProductMarketplace } from '../components/features/ProductMarketplace';
 import { CommunityHub } from '../components/features/CommunityHub';
 import { AgingForecaster } from '../components/features/AgingForecaster';
+import { ImageDisplay } from '../components/ImageDisplay';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 
 type TabType = 'analysis' | 'timeline' | 'products' | 'community' | 'forecast';
@@ -132,6 +133,52 @@ export function ReportDetail() {
             </div>
           </div>
         </motion.div>
+
+        {/* Original Image Display */}
+        {report.image_url && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="mb-8"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Image Display */}
+              <div className="lg:col-span-1">
+                <h3 className="text-lg font-normal text-black mb-4">Original Photo</h3>
+                <ImageDisplay
+                  imageUrl={report.image_url}
+                  alt="Analysis photo"
+                  showControls={true}
+                />
+              </div>
+
+              {/* Quick Stats */}
+              <div className="lg:col-span-2 grid grid-cols-2 gap-4">
+                <div className="glass-card p-5">
+                  <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Overall Score</p>
+                  <p className="text-3xl font-normal text-black">{(report.overall_score / 10).toFixed(1)}/10</p>
+                  <p className="text-sm text-neutral-600 mt-1">{report.percentile}th percentile</p>
+                </div>
+                <div className="glass-card p-5">
+                  <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Attractiveness</p>
+                  <p className="text-3xl font-normal text-black">{(report.attractiveness_score / 10).toFixed(1)}/10</p>
+                  <p className="text-sm text-neutral-600 mt-1">Sexual appeal</p>
+                </div>
+                <div className="glass-card p-5">
+                  <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Facial Harmony</p>
+                  <p className="text-3xl font-normal text-black">{(report.facial_harmony / 10).toFixed(1)}/10</p>
+                  <p className="text-sm text-neutral-600 mt-1">Symmetry & balance</p>
+                </div>
+                <div className="glass-card p-5">
+                  <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Skin Quality</p>
+                  <p className="text-3xl font-normal text-black">{(report.skin_quality / 10).toFixed(1)}/10</p>
+                  <p className="text-sm text-neutral-600 mt-1">Texture & clarity</p>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
 
         {/* Tab Navigation */}
         <motion.div

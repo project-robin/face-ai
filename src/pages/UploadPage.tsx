@@ -491,13 +491,21 @@ export function UploadPage() {
       </section>
 
       {error && (
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="max-w-2xl mx-auto bg-error-50 border border-error-200 rounded-2xl p-5 shadow-luxury"
+          className="max-w-2xl mx-auto bg-error-50 border border-error-200 rounded-2xl p-6 shadow-luxury"
         >
-          <p className="text-error-900 font-semibold mb-2 text-lg">Analysis Error</p>
-          <p className="text-sm text-error-700 leading-relaxed">{error}</p>
+          <p className="text-error-900 font-semibold mb-3 text-lg">Analysis Error</p>
+          <div className="text-sm text-error-700 leading-relaxed whitespace-pre-line">
+            {error}
+          </div>
+          <button
+            onClick={() => setError(null)}
+            className="mt-4 text-sm text-error-600 hover:text-error-800 font-normal underline"
+          >
+            Dismiss
+          </button>
         </motion.div>
       )}
     </div>

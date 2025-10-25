@@ -10,6 +10,8 @@ import { TimelineSimulator } from '../components/features/TimelineSimulator';
 import { ProductMarketplace } from '../components/features/ProductMarketplace';
 import { CommunityHub } from '../components/features/CommunityHub';
 import { AgingForecaster } from '../components/features/AgingForecaster';
+import { ImageDisplay } from '../components/ImageDisplay';
+import { uploadAnalysisImage } from '../services/imageStorageService';
 import { motion } from 'framer-motion';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 
@@ -65,7 +67,7 @@ export function ResultsPage() {
 
   const saveResults = async () => {
     if (!user || !results || saved || saving) return;
-    
+
     setSaving(true);
     try {
       // Extract scores from results
@@ -75,6 +77,41 @@ export function ResultsPage() {
       const skinQuality = results.longTerm || 0;
       const percentile = results.percentile;
 
+      // Upload image to Supabase Storage (compressed)
+      let imageUrl: string | undefined;
+      if (originalImageFile) {
+        try {
+          console.log('[ResultsPage] Uploading image to Supabase Storage...');
+          const uploadResult = await uploadAnalysisImage(originalImageFile, user.id);
+
+          if (uploadResult.success && uploadResult.publicUrl) {
+            imageUrl = uploadResult.publicUrl;
+            console.log('[ResultsPage] Image uploaded successfully:', {
+              url: imageUrl,
+              path: uploadResult.path,
+            });
+          } else {
+            console.error('[ResultsPage] Image upload failed:', uploadResult.error);
+            // Fallback to base64 if upload fails
+            try {
+              imageUrl = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result as string);
+                reader.onerror = reject;
+                reader.readAsDataURL(originalImageFile);
+              });
+              console.log('[ResultsPage] Fallback: Using base64 storage');
+            } catch (base64Error) {
+              console.error('[ResultsPage] Base64 fallback also failed:', base64Error);
+              // Continue without image - don't fail the save
+            }
+          }
+        } catch (err) {
+          console.error('[ResultsPage] Failed to upload image:', err);
+          // Continue without image - don't fail the save
+        }
+      }
+
       const { data } = await reportsService.saveReport(user.id, {
         overall_score: overallScore,
         percentile,
@@ -82,12 +119,13 @@ export function ResultsPage() {
         facial_harmony: facialHarmony,
         skin_quality: skinQuality,
         analysis_data: results,
+        image_url: imageUrl, // Save Supabase Storage URL or base64 fallback
       });
-      
+
       setSaved(true);
       if (data?.id) {
         setSavedReportId(data.id);
-        console.log('[ResultsPage] Report saved with ID:', data.id);
+        console.log('[ResultsPage] Report saved with ID:', data.id, 'with image:', !!imageUrl);
       }
     } catch (error) {
       console.error('Failed to save report:', error);
@@ -155,7 +193,48 @@ export function ResultsPage() {
           </div>
         </div>
       )}
-      
+
+      {/* Original Image Display */}
+      {originalImageFile && (
+        <div className="max-w-7xl mx-auto px-6 py-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Image Display */}
+            <div className="lg:col-span-1">
+              <h3 className="text-lg font-normal text-black mb-4">Your Photo</h3>
+              <ImageDisplay
+                imageUrl={URL.createObjectURL(originalImageFile)}
+                alt="Your uploaded photo"
+                showControls={true}
+              />
+            </div>
+
+            {/* Quick Stats */}
+            <div className="lg:col-span-2 grid grid-cols-2 gap-4">
+              <div className="glass-card p-5">
+                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Current Score</p>
+                <p className="text-3xl font-normal text-black">{(results.abs / 10).toFixed(1)}/10</p>
+                <p className="text-sm text-neutral-600 mt-1">{results.percentile}th percentile</p>
+              </div>
+              <div className="glass-card p-5">
+                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Short-Term Potential</p>
+                <p className="text-3xl font-normal text-black">{(results.shortTerm / 10).toFixed(1)}/10</p>
+                <p className="text-sm text-neutral-600 mt-1">3-6 months</p>
+              </div>
+              <div className="glass-card p-5">
+                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Max Potential</p>
+                <p className="text-3xl font-normal text-black">{(results.longTerm / 10).toFixed(1)}/10</p>
+                <p className="text-sm text-neutral-600 mt-1">6-12+ months</p>
+              </div>
+              <div className="glass-card p-5">
+                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Weak Link</p>
+                <p className="text-lg font-normal text-black">{results.weakLink}</p>
+                <p className="text-sm text-neutral-600 mt-1">Focus area</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {!showTransformation && originalImageFile && (
         <div className="max-w-7xl mx-auto px-6 py-6 relative z-10">
           <div className="glass-card-sage p-8 mb-6">

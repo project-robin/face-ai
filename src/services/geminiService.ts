@@ -104,18 +104,31 @@ export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
     });
     
     if (!response.ok) {
-      // Attempt to parse error but ignore if unavailable
-      await response.json().catch(() => ({}));
-      
-      // Handle specific error codes
+      // Attempt to parse error response for more details
+      const errorData = await response.json().catch(() => ({}));
+      const errorCode = errorData.code || '';
+      const errorMessage = errorData.error || '';
+
+      // Handle specific error codes with detailed messages
       if (response.status === 401) {
-        throw new Error('Your session has expired. Please sign in again.');
+        throw new Error('Your session has expired. Please sign in again to continue.');
       } else if (response.status === 429) {
-        throw new Error('You\'ve made too many analysis requests. Please try again in 15 minutes.');
+        throw new Error('You\'ve reached your analysis limit. Please wait 15 minutes before trying again.');
       } else if (response.status === 400) {
-        throw new Error('Invalid request. Please try again.');
+        if (errorCode === 'MISSING_FIELDS') {
+          throw new Error('Invalid image data. Please try uploading your photo again.');
+        }
+        throw new Error('Invalid request. Please check your image and try again.');
+      } else if (response.status === 503 && errorCode === 'API_QUOTA_EXCEEDED') {
+        throw new Error('Our AI service is temporarily at capacity. Please try again in a few minutes.');
+      } else if (response.status === 500) {
+        if (errorCode === 'ANALYSIS_FAILED') {
+          throw new Error('Analysis failed. Please try uploading a clear, well-lit photo with your face directly facing the camera.');
+        }
+        throw new Error('Our analysis service encountered an error. Please try again in a moment.');
       } else {
-        throw new Error('Analysis service temporarily unavailable. Please try again later.');
+        // Generic error with helpful context
+        throw new Error(errorMessage || 'Analysis service temporarily unavailable. Please try again later.');
       }
     }
     
@@ -165,15 +178,20 @@ export async function checkImageQuality(imageFile: File): Promise<{ valid: boole
     });
     
     if (!response.ok) {
-      // Parse error for logging if present (ignored)
-      await response.json().catch(() => ({}));
-      
+      // Parse error for more details
+      const errorData = await response.json().catch(() => ({}));
+      const errorCode = errorData.code || '';
+
       // Handle specific error codes
       if (response.status === 401) {
         throw new Error('Your session has expired. Please sign in again.');
       } else if (response.status === 429) {
-        throw new Error('Too many quality check requests. Please slow down.');
+        throw new Error('Too many quality check requests. Please wait a moment and try again.');
+      } else if (response.status === 400 && errorCode === 'MISSING_FIELDS') {
+        throw new Error('Invalid image data. Please try uploading your photo again.');
       } else {
+        // Log but don't fail - quality check is optional
+        console.warn('Quality check service unavailable, proceeding with analysis');
         throw new Error('Quality check service unavailable. Proceeding with analysis...');
       }
     }

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Loader2, Sparkles, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { analyzeImage, checkImageQuality } from '../services/geminiService';
+import { getAnalysisErrorMessage, logError } from '../utils/errorHandler';
 
 export function AnalyzingPage() {
   const location = useLocation() as any;
@@ -17,25 +18,41 @@ export function AnalyzingPage() {
         return;
       }
       try {
+        // Step 1: Quality check
         const quality = await checkImageQuality(file);
         if (!quality.valid) {
-          if (!cancelled) navigate('/analysis', { replace: true, state: { error: quality.reason || 'Image failed quality checks.' } });
+          const errorMsg = quality.reason || 'Image failed quality checks.';
+          logError('AnalyzingPage:QualityCheck', { reason: quality.reason });
+          if (!cancelled) {
+            navigate('/analysis', {
+              replace: true,
+              state: { error: getAnalysisErrorMessage({ code: 'QUALITY_CHECK_FAILED', message: errorMsg }) }
+            });
+          }
           return;
         }
+
+        // Step 2: Perform analysis
         const result = await analyzeImage(file);
-        console.log('[AnalyzingPage] Received result from Gemini API:', {
+        console.log('[AnalyzingPage] Analysis successful:', {
           hasResult: !!result,
           absScore: result?.abs,
           percentile: result?.percentile,
           featuresCount: result?.features?.length
         });
+
+        // Step 3: Navigate to results with both data and original image
         if (!cancelled) {
-          console.log('[AnalyzingPage] Navigating to results with data');
+          console.log('[AnalyzingPage] Navigating to results with data and original image');
           navigate('/results', { replace: true, state: { results: result, originalImage: file } });
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Analysis failed.';
-        if (!cancelled) navigate('/analysis', { replace: true, state: { error: msg } });
+        // Enhanced error handling with user-friendly messages
+        logError('AnalyzingPage:Analysis', err);
+        const userFriendlyMessage = getAnalysisErrorMessage(err);
+        if (!cancelled) {
+          navigate('/analysis', { replace: true, state: { error: userFriendlyMessage } });
+        }
       }
     }
     run();

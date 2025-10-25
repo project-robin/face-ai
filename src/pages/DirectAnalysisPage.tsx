@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ImageUpload } from '../components/ImageUpload';
 import { Info, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -13,7 +14,18 @@ export function DirectAnalysisPage() {
   const [quotaStatus, setQuotaStatus] = useState<any>(null);
   const [quotaLoading, setQuotaLoading] = useState(true);
   const navigate = useNavigate();
+  const location = useLocation() as any;
   const { user, session } = useAuth();
+
+  // Surface any error passed back from analyzing
+  const inboundError = location.state?.error as string | undefined;
+
+  useEffect(() => {
+    if (inboundError && error !== inboundError) {
+      setError(inboundError);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [inboundError, error, navigate, location.pathname]);
 
   useEffect(() => {
     const checkQuota = async () => {
@@ -134,7 +146,22 @@ export function DirectAnalysisPage() {
               )}
 
               {error && (
-                <div className="mb-6 bg-error-50 rounded-md p-4 text-sm text-error-700">{error}</div>
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="mb-6 bg-error-50 border border-error-200 rounded-2xl p-6 shadow-luxury"
+                >
+                  <p className="text-error-900 font-semibold mb-3 text-lg">Analysis Error</p>
+                  <div className="text-sm text-error-700 leading-relaxed whitespace-pre-line">
+                    {error}
+                  </div>
+                  <button
+                    onClick={() => setError(null)}
+                    className="mt-4 text-sm text-error-600 hover:text-error-800 font-normal underline"
+                  >
+                    Dismiss
+                  </button>
+                </motion.div>
               )}
 
               <div className="space-y-5">
