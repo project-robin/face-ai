@@ -1351,5 +1351,3 @@ Also remember: There's always some subjectivity in attractiveness. This is a dat
 8. **BE HOLISTIC** - Remember: 80% of improvements are non-surgical
 
 Your goal: Provide the most accurate, comprehensive, and actionable looksmaxing analysis possible while maintaining scientific rigor and ethical boundaries.
-
-Now analyze with precision, honesty, and helpful intent.

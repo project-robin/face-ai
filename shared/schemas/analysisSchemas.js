@@ -57,3 +57,64 @@ export const QualityCheckResultSchema = z.object({
   reason: z.string().optional().describe('Explanation if image is invalid')
 });
 
+/**
+ * Image Transformation Result Schema
+ * AI-generated image transformation output
+ */
+export const TransformationResultSchema = z.object({
+  transformedImageUrl: z.string().describe('URL or base64 of the transformed image'),
+  description: z.string().describe('Description of the transformation applied'),
+  confidence: z.number().min(0).max(100).describe('Confidence score of the transformation')
+});
+
+/**
+ * Aging Forecast Schema
+ * Projected facial changes over time
+ */
+export const AgingForecastSchema = z.object({
+  projected_score: z.number().min(0).max(10).describe('Projected aesthetic score after time period'),
+  improvements_applied: z.array(z.string()).describe('List of improvements applied in projection'),
+  habit_correlation: z.record(z.number()).describe('Correlation between habits and improvements')
+});
+
+/**
+ * Habit Impact Schema
+ * Impact of habit changes on facial metrics
+ */
+export const HabitImpactSchema = z.object({
+  score_delta: z.number().describe('Change in score from habit modifications'),
+  affected_metrics: z.array(z.string()).describe('Facial metrics affected by habit changes'),
+  timeline_acceleration: z.number().describe('Acceleration factor for improvement timeline')
+});
+
+/**
+ * Product Recommendation Schema
+ * Product matching for facial analysis
+ */
+export const ProductRecommendationSchema = z.object({
+  product_id: z.string().describe('Unique identifier of the recommended product'),
+  harmony_match_score: z.number().min(0).max(100).describe('How well product matches analysis needs'),
+  reason: z.string().describe('Explanation for why this product is recommended')
+});
+
+/**
+ * Content Moderation Schema
+ * AI moderation check for community posts
+ */
+export const ModerationResultSchema = z.object({
+  score: z.number().min(0).max(1).describe('Appropriateness score (0=inappropriate, 1=appropriate)'),
+  flagged: z.boolean().describe('Whether content should be flagged'),
+  reason: z.string().describe('Reason for flagging or approval')
+});
+
+/**
+ * Aging Forecast Full Schema
+ * Complete aging projection with risk factors
+ */
+export const AgingForecastFullSchema = z.object({
+  baseline_metrics: z.record(z.number()).describe('Current facial metrics as baseline'),
+  projected_metrics: z.record(z.number()).describe('Projected metrics after aging period'),
+  risk_factors: z.array(z.string()).describe('Factors that may accelerate aging'),
+  prevention_plan: z.array(z.string()).describe('Recommended prevention strategies')
+});
+

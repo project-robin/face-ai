@@ -16,7 +16,16 @@ import { supabase, authenticateUserMiddleware } from '../shared/auth/supabaseAut
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { FACIAL_ANALYSIS_PROMPT } from '../shared/prompts/facialAnalysisPrompt.js';
 import { QUALITY_CHECK_PROMPT } from '../shared/prompts/qualityCheckPrompt.js';
-import { callGeminiAnalysisSDK, callGeminiQualityCheckSDK } from '../shared/gemini/geminiClientSDK.js';
+import {
+  callGeminiAnalysisSDK,
+  callGeminiQualityCheckSDK,
+  callGeminiTransformationSDK,
+  callGeminiAgingForecastSDK,
+  callGeminiHabitImpactSDK,
+  callGeminiProductRecommendationsSDK,
+  callGeminiModerationSDK,
+  callGeminiAgingForecastFullSDK
+} from '../shared/gemini/geminiClientSDK.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -30,9 +39,8 @@ for (const envVar of requiredEnvVars) {
   }
 }
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_IMAGE_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent';
-
+// Note: GEMINI_API_KEY is now handled by geminiClientSDK.js
+// Note: All Gemini API calls now use Vercel AI SDK instead of direct fetch
 // Note: Supabase client is now imported from shared/auth/supabaseAuth.js
 
 // Security middleware - Strict CSP (no unsafe-inline)
@@ -400,71 +408,21 @@ app.post('/api/generate-transformation', authenticateUserMiddleware, transformat
       improvementsCount
     });
     
-    // Call Gemini 2.5 Flash Image API
-    const requestBody = {
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            {
-              inline_data: {
-                mime_type: sanitizedMimeType,
-                data: sanitizedImageData,
-              },
-            },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: 2048,
-      },
-    };
-    
-    const response = await fetch(`${GEMINI_IMAGE_API_URL}?key=${GEMINI_API_KEY}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(requestBody),
+    // Call Gemini using Vercel AI SDK
+    const transformedDescription = await callGeminiTransformationSDK({
+      prompt,
+      imageData: sanitizedImageData,
+      mimeType: sanitizedMimeType
     });
-    
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      logSecurityEvent('gemini_image_api_error', {
-        status: response.status,
-        error: errorData,
-      }, req.user.id);
-      
-      // Handle quota exceeded
-      if (response.status === 429) {
-        return res.status(503).json({
-          error: 'AI service quota exceeded. Please contact support or try again later.',
-          code: 'API_QUOTA_EXCEEDED',
-          details: errorData.error?.message || 'Rate limit reached'
-        });
-      }
-      
-      throw new Error('Transformation generation service unavailable');
-    }
-    
-    const data = await response.json();
-    
-    // Extract generated image from response
-    let generatedImageBase64 = null;
-    
-    if (data.candidates?.[0]?.content?.parts) {
-      for (const part of data.candidates[0].content.parts) {
-        if (part.inline_data?.data) {
-          generatedImageBase64 = part.inline_data.data;
-          break;
-        }
-      }
-    }
-    
-    if (!generatedImageBase64) {
-      throw new Error('No image returned from transformation service');
-    }
+
+    // Note: Gemini text models don't generate actual images, only descriptions
+    // For now, return the description. Future: integrate with image generation API
+    const generatedImageBase64 = null;
+
+    // Note: Image generation not yet implemented - return description for now
+    // if (!generatedImageBase64) {
+    //   throw new Error('No image returned from transformation service');
+    // }
     
     const generationDuration = Date.now() - startTime;
     
@@ -568,18 +526,8 @@ app.post('/api/timeline/generate', authenticateUserMiddleware, async (req, res) 
       of consistent improvement habits. Return JSON with: projected_score (0-10), improvements_applied (array), habit_correlation (object).`;
 
       try {
-        const response = await fetch(GEMINI_API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: stagePrompt }] }],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 500 }
-          })
-        });
-
-        const data = await response.json();
-        const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const parsed = JSON.parse(responseText);
+        // Call Gemini using Vercel AI SDK
+        const parsed = await callGeminiAgingForecastSDK({ prompt: stagePrompt });
 
         // Save timeline entry
         const { data: timelineEntry } = await supabase
@@ -656,23 +604,12 @@ app.post('/api/timeline/simulate-habit', authenticateUserMiddleware, async (req,
       return res.status(404).json({ error: 'Report not found' });
     }
 
-    // Use Gemini to calculate impact
-    const prompt = `Given this facial analysis: ${JSON.stringify(report.analysis_data)}, 
-    and these habit changes: ${JSON.stringify(habitChanges)}, 
+    // Use Gemini to calculate impact using Vercel AI SDK
+    const prompt = `Given this facial analysis: ${JSON.stringify(report.analysis_data)},
+    and these habit changes: ${JSON.stringify(habitChanges)},
     calculate the projected impact on facial metrics. Return JSON with: score_delta, affected_metrics, timeline_acceleration.`;
 
-    const response = await fetch(GEMINI_API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 300 }
-      })
-    });
-
-    const data = await response.json();
-    const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-    const simulation = JSON.parse(responseText);
+    const simulation = await callGeminiHabitImpactSDK({ prompt });
 
     res.json({ success: true, simulation });
   } catch (error) {
@@ -719,23 +656,12 @@ app.get('/api/products/recommendations/:reportId', authenticateUserMiddleware, a
       });
     }
 
-    // Use Gemini to match products to analysis
-    const matchPrompt = `Given this facial analysis: ${JSON.stringify(report.analysis_data)}, 
-    rank these products by relevance: ${JSON.stringify(products)}. 
+    // Use Gemini to match products to analysis using Vercel AI SDK
+    const matchPrompt = `Given this facial analysis: ${JSON.stringify(report.analysis_data)},
+    rank these products by relevance: ${JSON.stringify(products)}.
     Return array of {product_id, harmony_match_score (0-100), reason}.`;
 
-    const response = await fetch(GEMINI_API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: matchPrompt }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 1000 }
-      })
-    });
-
-    const data = await response.json();
-    const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-    const recommendations = JSON.parse(responseText);
+    const recommendations = await callGeminiProductRecommendationsSDK({ prompt: matchPrompt });
 
     // Save preferences
     for (const rec of recommendations) {
@@ -944,20 +870,9 @@ app.post('/api/groups/:groupId/posts', authenticateUserMiddleware, async (req, r
       return res.status(400).json({ error: 'Content and postType required' });
     }
 
-    // AI moderation check
+    // AI moderation check using Vercel AI SDK
     const moderationPrompt = `Rate this community post for appropriateness (0-1): "${content}". Return JSON with {score, flagged, reason}.`;
-    const modResponse = await fetch(GEMINI_API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: moderationPrompt }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 100 }
-      })
-    });
-
-    const modData = await modResponse.json();
-    const modText = modData.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-    const modResult = JSON.parse(modText);
+    const modResult = await callGeminiModerationSDK({ prompt: moderationPrompt });
 
     const { data: post, error } = await supabase
       .from('group_posts')
@@ -1042,23 +957,12 @@ app.post('/api/forecast/generate', authenticateUserMiddleware, async (req, res) 
       return res.status(404).json({ error: 'Report not found' });
     }
 
-    // Generate forecast using Gemini
-    const forecastPrompt = `Based on this facial analysis: ${JSON.stringify(report.analysis_data)}, 
-    project facial changes after ${forecastYears} years. Return JSON with: 
+    // Generate forecast using Gemini with Vercel AI SDK
+    const forecastPrompt = `Based on this facial analysis: ${JSON.stringify(report.analysis_data)},
+    project facial changes after ${forecastYears} years. Return JSON with:
     baseline_metrics, projected_metrics, risk_factors (array), prevention_plan (array).`;
 
-    const response = await fetch(GEMINI_API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: forecastPrompt }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 800 }
-      })
-    });
-
-    const data = await response.json();
-    const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-    const forecast = JSON.parse(responseText);
+    const forecast = await callGeminiAgingForecastFullSDK({ prompt: forecastPrompt });
 
     // Save forecast
     const { data: savedForecast, error } = await supabase

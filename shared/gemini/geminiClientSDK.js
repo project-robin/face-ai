@@ -3,9 +3,19 @@
  * Uses @ai-sdk/google for type-safe, structured data generation
  */
 
-import { generateObject } from 'ai';
+import { generateObject, generateText } from 'ai';
 import { google } from '@ai-sdk/google';
-import { AnalysisResultSchema, QualityCheckResultSchema } from '../schemas/analysisSchemas.js';
+import { z } from 'zod';
+import {
+  AnalysisResultSchema,
+  QualityCheckResultSchema,
+  TransformationResultSchema,
+  AgingForecastSchema,
+  HabitImpactSchema,
+  ProductRecommendationSchema,
+  ModerationResultSchema,
+  AgingForecastFullSchema
+} from '../schemas/analysisSchemas.js';
 
 /**
  * Get Gemini API key from environment
@@ -125,6 +135,178 @@ export async function callGeminiQualityCheckSDK({ prompt, imageData, mimeType })
     }
     
     throw new Error(`Quality check service failed: ${error.message}`);
+  }
+}
+
+/**
+ * Call Gemini API for image transformation using Vercel AI SDK
+ * @param {Object} params - Parameters
+ * @param {string} params.prompt - Transformation prompt
+ * @param {string} params.imageData - Base64 encoded image data
+ * @param {string} params.mimeType - MIME type of the image
+ * @returns {Promise<string>} Generated image description or URL
+ */
+export async function callGeminiTransformationSDK({ prompt, imageData, mimeType }) {
+  try {
+    const model = google('gemini-2.5-flash-image', {
+      apiKey: getGeminiApiKey(),
+    });
+
+    // Use generateText for image generation (returns text description)
+    const result = await generateText({
+      model: model,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'file', data: imageData, mediaType: mimeType },
+          ],
+        },
+      ],
+      temperature: 0.3,
+      maxTokens: 2048,
+    });
+
+    return result.text;
+  } catch (error) {
+    console.error('Vercel AI SDK Transformation error:', error);
+    throw new Error(`Image transformation failed: ${error.message}`);
+  }
+}
+
+/**
+ * Call Gemini API for aging forecast using Vercel AI SDK
+ * @param {Object} params - Parameters
+ * @param {string} params.prompt - Forecast prompt
+ * @returns {Promise<Object>} Validated aging forecast
+ */
+export async function callGeminiAgingForecastSDK({ prompt }) {
+  try {
+    const model = google('gemini-2.5-flash', {
+      apiKey: getGeminiApiKey(),
+    });
+
+    const result = await generateObject({
+      model: model,
+      schema: AgingForecastSchema,
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.7,
+      maxTokens: 500,
+    });
+
+    return result.object;
+  } catch (error) {
+    console.error('Vercel AI SDK Aging Forecast error:', error);
+    throw new Error(`Aging forecast failed: ${error.message}`);
+  }
+}
+
+/**
+ * Call Gemini API for habit impact calculation using Vercel AI SDK
+ * @param {Object} params - Parameters
+ * @param {string} params.prompt - Impact calculation prompt
+ * @returns {Promise<Object>} Validated habit impact
+ */
+export async function callGeminiHabitImpactSDK({ prompt }) {
+  try {
+    const model = google('gemini-2.5-flash', {
+      apiKey: getGeminiApiKey(),
+    });
+
+    const result = await generateObject({
+      model: model,
+      schema: HabitImpactSchema,
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.7,
+      maxTokens: 300,
+    });
+
+    return result.object;
+  } catch (error) {
+    console.error('Vercel AI SDK Habit Impact error:', error);
+    throw new Error(`Habit impact calculation failed: ${error.message}`);
+  }
+}
+
+/**
+ * Call Gemini API for product recommendations using Vercel AI SDK
+ * @param {Object} params - Parameters
+ * @param {string} params.prompt - Product matching prompt
+ * @returns {Promise<Array>} Array of product recommendations
+ */
+export async function callGeminiProductRecommendationsSDK({ prompt }) {
+  try {
+    const model = google('gemini-2.5-flash', {
+      apiKey: getGeminiApiKey(),
+    });
+
+    const result = await generateObject({
+      model: model,
+      schema: z.array(ProductRecommendationSchema),
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.7,
+      maxTokens: 1000,
+    });
+
+    return result.object;
+  } catch (error) {
+    console.error('Vercel AI SDK Product Recommendations error:', error);
+    throw new Error(`Product recommendations failed: ${error.message}`);
+  }
+}
+
+/**
+ * Call Gemini API for content moderation using Vercel AI SDK
+ * @param {Object} params - Parameters
+ * @param {string} params.prompt - Moderation prompt
+ * @returns {Promise<Object>} Validated moderation result
+ */
+export async function callGeminiModerationSDK({ prompt }) {
+  try {
+    const model = google('gemini-2.5-flash', {
+      apiKey: getGeminiApiKey(),
+    });
+
+    const result = await generateObject({
+      model: model,
+      schema: ModerationResultSchema,
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.3,
+      maxTokens: 100,
+    });
+
+    return result.object;
+  } catch (error) {
+    console.error('Vercel AI SDK Moderation error:', error);
+    throw new Error(`Content moderation failed: ${error.message}`);
+  }
+}
+
+/**
+ * Call Gemini API for full aging forecast using Vercel AI SDK
+ * @param {Object} params - Parameters
+ * @param {string} params.prompt - Full forecast prompt
+ * @returns {Promise<Object>} Validated full aging forecast
+ */
+export async function callGeminiAgingForecastFullSDK({ prompt }) {
+  try {
+    const model = google('gemini-2.5-flash', {
+      apiKey: getGeminiApiKey(),
+    });
+
+    const result = await generateObject({
+      model: model,
+      schema: AgingForecastFullSchema,
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.7,
+      maxTokens: 800,
+    });
+
+    return result.object;
+  } catch (error) {
+    console.error('Vercel AI SDK Full Aging Forecast error:', error);
+    throw new Error(`Full aging forecast failed: ${error.message}`);
   }
 }
 
