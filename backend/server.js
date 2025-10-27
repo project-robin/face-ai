@@ -27,9 +27,16 @@ import {
   callGeminiModerationSDK,
   callGeminiAgingForecastFullSDK
 } from '../shared/gemini/geminiClientSDK.js';
+import { generateKieImageTransformation, isKieIntegrationEnabled } from '../shared/kie/kieImageClient.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+
+const useKieImage = isKieIntegrationEnabled();
+
+if (useKieImage && !process.env.KIE_API_KEY) {
+  console.warn('[CONFIG] USE_KIE_IMAGE is enabled but KIE_API_KEY is not set. KIE integration will fall back to Gemini.');
+}
 
 // Validate required environment variables
 const requiredEnvVars = ['GEMINI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'];
@@ -429,22 +436,54 @@ app.post('/api/generate-transformation', authenticateUserMiddleware, transformat
       improvementsCount
     });
     
-    // Call Gemini using Vercel AI SDK
-    const transformedDescription = await callGeminiTransformationSDK({
-      prompt,
-      imageData: sanitizedImageData,
-      mimeType: sanitizedMimeType
+    let transformationResult = null;
+    let modelVersion = 'gemini-2.5-flash-image';
+
+    if (useKieImage) {
+      try {
+        console.log('[TRANSFORMATION] Attempting generation via KIE google/nano-banana-edit');
+        const kieResult = await generateKieImageTransformation({
+          prompt,
+          imageData: sanitizedImageData,
+          mimeType: sanitizedMimeType,
+          userId: req.user.id,
+        });
+
+        if (kieResult?.success && kieResult?.imageData) {
+          transformationResult = kieResult;
+          modelVersion = 'kie.ai-google/nano-banana-edit';
+          console.log('[TRANSFORMATION] KIE generation succeeded', {
+            taskId: kieResult?.meta?.taskId,
+            resultUrl: kieResult?.meta?.resultUrls?.[0],
+          });
+        }
+      } catch (kieError) {
+        console.error('[TRANSFORMATION] KIE generation failed, falling back to Gemini:', kieError);
+      }
+    }
+
+    if (!transformationResult) {
+      console.log('[TRANSFORMATION] Calling Gemini 2.5 Flash Image API...');
+      transformationResult = await callGeminiTransformationSDK({
+        prompt,
+        imageData: sanitizedImageData,
+        mimeType: sanitizedMimeType
+      });
+      modelVersion = 'gemini-2.5-flash-image';
+    }
+
+    // Validate that we received image data
+    if (!transformationResult.success || !transformationResult.imageData) {
+      throw new Error('No image returned from transformation service');
+    }
+
+    const generatedImageBase64 = transformationResult.imageData;
+    console.log('[TRANSFORMATION] Image generated successfully:', {
+      mimeType: transformationResult.mimeType,
+      dataLength: generatedImageBase64.length,
+      hasTextResponse: !!transformationResult.textResponse
     });
 
-    // Note: Gemini text models don't generate actual images, only descriptions
-    // For now, return the description. Future: integrate with image generation API
-    const generatedImageBase64 = null;
-
-    // Note: Image generation not yet implemented - return description for now
-    // if (!generatedImageBase64) {
-    //   throw new Error('No image returned from transformation service');
-    // }
-    
     const generationDuration = Date.now() - startTime;
     
     // Save transformation to database
@@ -459,7 +498,7 @@ app.post('/api/generate-transformation', authenticateUserMiddleware, transformat
         generation_prompt: prompt,
         generation_duration_ms: generationDuration,
         cost_cents: 3.90,
-        model_version: 'gemini-2.5-flash-image'
+        model_version: modelVersion
       })
       .select()
       .single();
@@ -636,6 +675,29 @@ app.post('/api/timeline/simulate-habit', authenticateUserMiddleware, async (req,
   } catch (error) {
     console.error('Habit simulation error:', error);
     res.status(500).json({ error: 'Failed to simulate habit changes' });
+  }
+});
+
+/**
+ * POST /api/kie/callback
+ * Optional webhook endpoint for KIE task notifications
+ */
+app.post('/api/kie/callback', async (req, res) => {
+  try {
+    const payload = req.body;
+
+    console.log('[KIE CALLBACK] Received payload', {
+      code: payload?.code,
+      taskId: payload?.data?.taskId,
+      state: payload?.data?.state,
+    });
+
+    // TODO: Persist callback data if asynchronous processing is required
+
+    res.status(200).json({ status: 'received' });
+  } catch (error) {
+    console.error('[KIE CALLBACK] Error handling callback:', error);
+    res.status(500).json({ error: 'Callback handling failed' });
   }
 });
 

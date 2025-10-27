@@ -16,6 +16,11 @@ import {
   ModerationResultSchema,
   AgingForecastFullSchema
 } from '../schemas/analysisSchemas.js';
+// CRITICAL FIX: Using REST API implementation instead of SDK
+// The @google/genai SDK (v1.27.0) has a bug where it converts 'gemini-2.5-flash-image'
+// to 'gemini-2.5-flash-image-preview', causing quota exceeded errors.
+// The REST API implementation bypasses this bug and calls the stable model directly.
+import { generateImageTransformation } from './geminiImageClientREST.js';
 
 /**
  * Get Gemini API key from environment
@@ -139,38 +144,51 @@ export async function callGeminiQualityCheckSDK({ prompt, imageData, mimeType })
 }
 
 /**
- * Call Gemini API for image transformation using Vercel AI SDK
+ * Call Gemini API for image transformation using REST API
+ * This function now uses the REST API implementation to bypass SDK bugs
  * @param {Object} params - Parameters
  * @param {string} params.prompt - Transformation prompt
  * @param {string} params.imageData - Base64 encoded image data
  * @param {string} params.mimeType - MIME type of the image
- * @returns {Promise<string>} Generated image description or URL
+ * @returns {Promise<Object>} Object containing generated image data and metadata
  */
 export async function callGeminiTransformationSDK({ prompt, imageData, mimeType }) {
   try {
-    const model = google('gemini-2.5-flash-image', {
-      apiKey: getGeminiApiKey(),
+    console.log('[TRANSFORMATION SDK] Calling image generation with REST API');
+
+    // Use the REST API client for actual image generation
+    // This bypasses the @google/genai SDK bug that converts model names
+    const result = await generateImageTransformation({
+      prompt,
+      imageData,
+      mimeType,
     });
 
-    // Use generateText for image generation (returns text description)
-    const result = await generateText({
-      model: model,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            { type: 'file', data: imageData, mediaType: mimeType },
-          ],
-        },
-      ],
-      temperature: 0.3,
-      maxTokens: 2048,
-    });
+    if (!result.imageData) {
+      throw new Error('Image generation did not return valid image data');
+    }
 
-    return result.text;
+    console.log('[TRANSFORMATION SDK] Image generation successful');
+
+    // Determine file extension from MIME type
+    let fileExtension = 'jpg';
+    if (result.mimeType) {
+      if (result.mimeType.includes('png')) fileExtension = 'png';
+      else if (result.mimeType.includes('webp')) fileExtension = 'webp';
+      else if (result.mimeType.includes('jpeg') || result.mimeType.includes('jpg')) fileExtension = 'jpg';
+    }
+
+    // Return the generated image data
+    return {
+      success: true,
+      imageData: result.imageData,  // Base64 encoded generated image
+      mimeType: result.mimeType,
+      textResponse: null,  // REST API doesn't return text response separately
+      fileExtension: fileExtension,
+    };
+
   } catch (error) {
-    console.error('Vercel AI SDK Transformation error:', error);
+    console.error('[TRANSFORMATION SDK] Image transformation error:', error);
     throw new Error(`Image transformation failed: ${error.message}`);
   }
 }
