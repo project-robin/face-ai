@@ -38,6 +38,12 @@ if (useKieImage && !process.env.KIE_API_KEY) {
   console.warn('[CONFIG] USE_KIE_IMAGE is enabled but KIE_API_KEY is not set. KIE integration will fall back to Gemini.');
 }
 
+if (useKieImage && process.env.KIE_API_KEY) {
+  console.log('[CONFIG] KIE image generation enabled via google/nano-banana-edit');
+} else if (!useKieImage && process.env.KIE_API_KEY) {
+  console.warn('[CONFIG] KIE_API_KEY detected but KIE integration disabled (set USE_KIE_IMAGE=true to force enable).');
+}
+
 // Validate required environment variables
 const requiredEnvVars = ['GEMINI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'];
 for (const envVar of requiredEnvVars) {

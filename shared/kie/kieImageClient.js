@@ -165,6 +165,14 @@ async function getTaskStatus(taskId) {
     },
   });
 
+  if (response.status === 404) {
+    // Task not yet available – treat as pending rather than error
+    return {
+      state: 'PENDING',
+      statusCode: 404,
+    };
+  }
+
   let responseBody;
   try {
     responseBody = await response.json();
@@ -197,6 +205,11 @@ async function pollUntilComplete(taskId, options = {}) {
 
       if (state === 'success') {
         return status;
+      }
+
+      if (state === 'pending' || state === 'generating' || state === undefined) {
+        await new Promise(resolve => setTimeout(resolve, intervalMs));
+        continue;
       }
 
       if (state === 'fail' || state === 'failed' || state === 'callback_failed' || state === 'create_task_failed') {
@@ -317,5 +330,15 @@ export async function generateKieImageTransformation({
 }
 
 export function isKieIntegrationEnabled() {
-  return process.env.USE_KIE_IMAGE === 'true';
+  const explicit = process.env.USE_KIE_IMAGE;
+
+  if (explicit === 'true') {
+    return true;
+  }
+
+  if (explicit === 'false') {
+    return false;
+  }
+
+  return Boolean(process.env.KIE_API_KEY);
 }
