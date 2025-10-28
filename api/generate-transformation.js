@@ -3,8 +3,8 @@ import { authenticateUser, supabase } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { callGeminiTransformationSDK } from '../shared/gemini/geminiClientSDK.js';
 import { generateKieImageTransformation, isKieIntegrationEnabled } from '../shared/kie/kieImageClient.js';
-import { buildTransformationPrompt, validateAnalysisForTransformation } from '../backend/utils/imagePromptBuilder.js';
-import { processImageForAnalysis } from '../backend/utils/imageProcessor.js';
+import { buildTransformationPrompt, validateAnalysisForTransformation } from '../shared/utils/imagePromptBuilder.js';
+import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
 
 // Simple security event logger for serverless
 function logSecurityEvent(eventType, details, userId) {
