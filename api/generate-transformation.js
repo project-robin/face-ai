@@ -32,8 +32,31 @@ export default async function handler(req, res) {
   }
 
   const startTime = Date.now();
-  
+
   try {
+    // Validate environment variables first
+    const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
+
+    if (!geminiKey) {
+      console.error('[TRANSFORMATION] Missing GEMINI_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY');
+      return res.status(500).json({
+        error: 'Server configuration error: Missing API key',
+        code: 'MISSING_API_KEY'
+      });
+    }
+
+    if (!supabaseUrl || !supabaseKey) {
+      console.error('[TRANSFORMATION] Missing Supabase credentials');
+      return res.status(500).json({
+        error: 'Server configuration error: Missing database credentials',
+        code: 'MISSING_DB_CREDENTIALS'
+      });
+    }
+
+    console.log('[TRANSFORMATION] Environment validated successfully');
+
     // Authenticate user
     const user = await authenticateUser(req);
 
