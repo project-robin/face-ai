@@ -213,7 +213,8 @@ async function pollUntilComplete(taskId, options = {}) {
         return status;
       }
 
-      if (state === 'pending' || state === 'generating' || state === undefined) {
+      // KIE docs: valid processing states are waiting, queuing, generating
+      if (state === 'waiting' || state === 'queuing' || state === 'generating' || state === 'pending' || state === undefined) {
         await new Promise(resolve => setTimeout(resolve, intervalMs));
         continue;
       }
