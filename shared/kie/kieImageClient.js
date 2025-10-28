@@ -60,21 +60,22 @@ async function uploadInputImage({ imageData, mimeType, userId }) {
     throw new Error(`Failed to upload image to storage: ${error.message}`);
   }
 
-  const { data: publicUrlData, error: urlError } = supabase.storage
+  // Use signed URL instead of public URL (more secure, works without public bucket)
+  const { data: signedUrlData, error: urlError } = await supabase.storage
     .from(DEFAULT_BUCKET)
-    .getPublicUrl(path);
+    .createSignedUrl(path, 3600); // 1 hour expiry - enough for KIE to download
 
   if (urlError) {
-    throw new Error(`Failed to obtain public URL for uploaded image: ${urlError.message}`);
+    throw new Error(`Failed to create signed URL for uploaded image: ${urlError.message}`);
   }
 
-  if (!publicUrlData?.publicUrl) {
-    throw new Error('Supabase did not return a public URL for the uploaded image.');
+  if (!signedUrlData?.signedUrl) {
+    throw new Error('Supabase did not return a signed URL for the uploaded image.');
   }
 
   return {
     path: data.path,
-    publicUrl: publicUrlData.publicUrl,
+    publicUrl: signedUrlData.signedUrl, // KIE.AI can access this
   };
 }
 
