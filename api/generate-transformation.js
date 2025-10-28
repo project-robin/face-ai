@@ -34,19 +34,14 @@ export default async function handler(req, res) {
   const startTime = Date.now();
 
   try {
-    // Validate environment variables first
+    // Validate environment variables
+    const kieApiKey = process.env.KIE_API_KEY;
+    const kieEnabled = process.env.USE_KIE_IMAGE === 'true' || Boolean(kieApiKey);
     const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
 
-    if (!geminiKey) {
-      console.error('[TRANSFORMATION] Missing GEMINI_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY');
-      return res.status(500).json({
-        error: 'Server configuration error: Missing API key',
-        code: 'MISSING_API_KEY'
-      });
-    }
-
+    // Check Supabase credentials (always required)
     if (!supabaseUrl || !supabaseKey) {
       console.error('[TRANSFORMATION] Missing Supabase credentials');
       return res.status(500).json({
@@ -55,7 +50,21 @@ export default async function handler(req, res) {
       });
     }
 
-    console.log('[TRANSFORMATION] Environment validated successfully');
+    // Check API keys - either KIE or Gemini must be configured
+    if (!kieApiKey && !geminiKey) {
+      console.error('[TRANSFORMATION] Missing both KIE_API_KEY and GEMINI_API_KEY');
+      return res.status(500).json({
+        error: 'Server configuration error: No image generation API configured',
+        code: 'MISSING_IMAGE_API'
+      });
+    }
+
+    console.log('[TRANSFORMATION] Environment validated:', {
+      hasKieKey: Boolean(kieApiKey),
+      kieEnabled,
+      hasGeminiKey: Boolean(geminiKey),
+      hasSupabase: Boolean(supabaseUrl && supabaseKey)
+    });
 
     // Authenticate user
     const user = await authenticateUser(req);
@@ -119,6 +128,7 @@ export default async function handler(req, res) {
 
     // Check if KIE integration is enabled
     const useKieImage = isKieIntegrationEnabled();
+    const hasGeminiKey = Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY);
 
     if (useKieImage) {
       try {
@@ -139,11 +149,22 @@ export default async function handler(req, res) {
           });
         }
       } catch (kieError) {
-        console.error('[TRANSFORMATION] KIE generation failed, falling back to Gemini:', kieError);
+        console.error('[TRANSFORMATION] KIE generation failed:', kieError);
+
+        // If KIE is explicitly enabled but Gemini is not available, throw error
+        if (process.env.USE_KIE_IMAGE === 'true' && !hasGeminiKey) {
+          throw new Error(`KIE image generation failed and no fallback available: ${kieError.message}`);
+        }
+
+        console.log('[TRANSFORMATION] Falling back to Gemini...');
       }
     }
 
     if (!transformationResult) {
+      if (!hasGeminiKey) {
+        throw new Error('No image generation service available. Configure KIE_API_KEY or GEMINI_API_KEY.');
+      }
+
       console.log('[TRANSFORMATION] Calling Gemini 2.5 Flash Image API...');
       transformationResult = await callGeminiTransformationSDK({
         prompt,

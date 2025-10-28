@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { reportsService } from '../services/supabaseClient';
@@ -25,18 +25,7 @@ export function ReportDetail() {
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
 
-  useEffect(() => {
-    if (!user) {
-      navigate('/login');
-      return;
-    }
-
-    if (reportId) {
-      loadReport();
-    }
-  }, [reportId, user, navigate]);
-
-  const loadReport = async () => {
+  const loadReport = useCallback(async () => {
     if (!reportId || !user) return;
 
     try {
@@ -59,7 +48,18 @@ export function ReportDetail() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [reportId, user]);
+
+  useEffect(() => {
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+
+    if (reportId) {
+      loadReport();
+    }
+  }, [reportId, user, loadReport]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
