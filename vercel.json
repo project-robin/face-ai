@@ -29,6 +29,11 @@
       ]
     }
   ],
+  "functions": {
+    "api/generate-transformation.js": {
+      "maxDuration": 300
+    }
+  },
   "env": {
     "NODE_ENV": "production"
   }
