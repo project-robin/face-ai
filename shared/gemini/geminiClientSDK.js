@@ -1,6 +1,18 @@
 /**
  * Vercel AI SDK Gemini Client
- * Uses @ai-sdk/google for type-safe, structured data generation
+ * 
+ * ARCHITECTURE:
+ * - Text/Structured Output: Uses Vercel AI SDK (@ai-sdk/google) with Zod validation
+ * - Image Generation: Uses REST API (geminiImageClientREST.js) to bypass SDK bug
+ * 
+ * WHY REST FOR IMAGES:
+ * The @google/genai SDK has a bug converting 'gemini-2.5-flash-image' to 
+ * 'gemini-2.5-flash-image-preview', causing quota errors. REST API bypasses this.
+ * 
+ * DEPENDENCIES:
+ * - @ai-sdk/google (v2.0.23+) - Vercel AI SDK
+ * - ai (v5.0.78+) - Core AI SDK functions
+ * - zod (v3.25.76+) - Runtime type validation
  */
 
 import { generateObject, generateText } from 'ai';
@@ -16,10 +28,6 @@ import {
   ModerationResultSchema,
   AgingForecastFullSchema
 } from '../schemas/analysisSchemas.js';
-// CRITICAL FIX: Using REST API implementation instead of SDK
-// The @google/genai SDK (v1.27.0) has a bug where it converts 'gemini-2.5-flash-image'
-// to 'gemini-2.5-flash-image-preview', causing quota exceeded errors.
-// The REST API implementation bypasses this bug and calls the stable model directly.
 import { generateImageTransformation } from './geminiImageClientREST.js';
 
 /**

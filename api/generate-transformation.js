@@ -108,11 +108,20 @@ export default async function handler(req, res) {
       });
     }
     
-    // Strip EXIF and sanitize image
-    console.log('[TRANSFORMATION] Stripping EXIF from original image');
-    const processed = await processImageForAnalysis(imageData, mimeType);
-    const sanitizedImageData = processed.base64;
-    const sanitizedMimeType = processed.mimeType;
+    // For KIE: use original image (faster, smaller file size)
+    // For Gemini: strip EXIF for security
+    const useKieImage = isKieIntegrationEnabled();
+    let sanitizedImageData = imageData;
+    let sanitizedMimeType = mimeType;
+    
+    if (!useKieImage) {
+      console.log('[TRANSFORMATION] Stripping EXIF from original image');
+      const processed = await processImageForAnalysis(imageData, mimeType);
+      sanitizedImageData = processed.base64;
+      sanitizedMimeType = processed.mimeType;
+    } else {
+      console.log('[TRANSFORMATION] Using original image for KIE (no EXIF stripping needed)');
+    }
     
     // Build transformation prompt
     const { prompt, appliedFeatures, improvementsCount } = buildTransformationPrompt(analysisResults);

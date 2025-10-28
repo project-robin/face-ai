@@ -1,22 +1,61 @@
 import { useState } from 'react';
 
+interface TransformationData {
+  original_image: string;
+  generated_image: string;
+  applied_improvements: string[];
+  generation_prompt?: string;
+  model_version?: string;
+}
+
 interface TransformationViewProps {
-  beforeImage: string; // base64
-  afterImage: string; // base64
-  appliedImprovements: string[];
+  beforeImage?: string;
+  afterImage?: string;
+  appliedImprovements?: string[];
+  transformationData?: TransformationData;
   onDownload?: () => void;
   onRegenerate?: () => void;
+  onClose?: () => void;
 }
 
 export function TransformationView({
-  beforeImage,
-  afterImage,
-  appliedImprovements,
+  beforeImage: legacyBeforeImage,
+  afterImage: legacyAfterImage,
+  appliedImprovements: legacyAppliedImprovements,
+  transformationData,
   onDownload,
-  onRegenerate
+  onRegenerate,
+  onClose
 }: TransformationViewProps) {
+  const beforeImage = transformationData?.original_image || legacyBeforeImage || '';
+  const afterImage = transformationData?.generated_image || legacyAfterImage || '';
+  const appliedImprovements = transformationData?.applied_improvements || legacyAppliedImprovements || [];
   const [sliderPosition, setSliderPosition] = useState(50);
   const [isDragging, setIsDragging] = useState(false);
+  
+  const formatImageSrc = (base64: string) => {
+    if (!base64) return '';
+    return base64.startsWith('data:') ? base64 : `data:image/jpeg;base64,${base64}`;
+  };
+  
+  if (!beforeImage || !afterImage) {
+    return (
+      <div className="max-w-4xl mx-auto p-6">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-8 text-center">
+          <p className="text-red-700 font-semibold mb-2">Transformation data not available</p>
+          <p className="text-sm text-red-600 mb-4">The transformation images could not be loaded.</p>
+          {onClose && (
+            <button 
+              onClick={onClose}
+              className="px-6 py-2 bg-black text-white rounded-lg hover:bg-neutral-800 transition-colors"
+            >
+              Go Back
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
   
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isDragging) return;
@@ -39,8 +78,8 @@ export function TransformationView({
     const img1 = new Image();
     const img2 = new Image();
     
-    img1.src = `data:image/jpeg;base64,${beforeImage}`;
-    img2.src = `data:image/jpeg;base64,${afterImage}`;
+    img1.src = formatImageSrc(beforeImage);
+    img2.src = formatImageSrc(afterImage);
     
     Promise.all([
       new Promise((res) => { img1.onload = res; }),
@@ -82,7 +121,17 @@ export function TransformationView({
   
   return (
     <div className="transformation-container max-w-4xl mx-auto p-6">
-      <h3 className="text-2xl font-bold mb-4">✨ Your Transformation Preview</h3>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-2xl font-bold">✨ Your Transformation Preview</h3>
+        {onClose && (
+          <button 
+            onClick={onClose}
+            className="px-4 py-2 text-sm text-neutral-600 hover:text-black transition-colors"
+          >
+            ✕ Close
+          </button>
+        )}
+      </div>
       
       {/* Before/After Slider */}
       <div 
@@ -94,7 +143,7 @@ export function TransformationView({
       >
         {/* After Image (Full) */}
         <img 
-          src={`data:image/jpeg;base64,${afterImage}`}
+          src={formatImageSrc(afterImage)}
           alt="After Transformation"
           className="absolute inset-0 w-full h-full object-cover"
           draggable={false}
@@ -106,7 +155,7 @@ export function TransformationView({
           style={{ clipPath: `inset(0 ${100 - sliderPosition}% 0 0)` }}
         >
           <img 
-            src={`data:image/jpeg;base64,${beforeImage}`}
+            src={formatImageSrc(beforeImage)}
             alt="Before Transformation"
             className="w-full h-full object-cover"
             draggable={false}

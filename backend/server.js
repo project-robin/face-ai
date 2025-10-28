@@ -7,9 +7,9 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
-import { processImageForAnalysis } from './utils/imageProcessor.js';
+import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
 import { sanitizeFilename, validateFilename } from './utils/sanitizeFilename.js';
-import { buildTransformationPrompt, validateAnalysisForTransformation } from './utils/imagePromptBuilder.js';
+import { buildTransformationPrompt, validateAnalysisForTransformation } from '../shared/utils/imagePromptBuilder.js';
 
 // Shared modules
 import { supabase, authenticateUserMiddleware } from '../shared/auth/supabaseAuth.js';

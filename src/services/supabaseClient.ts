@@ -151,6 +151,7 @@ export const reportsService = {
       facial_harmony?: number;
       skin_quality?: number;
       analysis_data: any;
+      playbook_data?: any;
     }
   ) => {
     const { data, error } = await supabase
@@ -202,6 +203,28 @@ export const reportsService = {
       .delete()
       .eq('id', reportId);
     return { error };
+  },
+
+  // Get transformations for a report
+  getTransformationsByReportId: async (reportId: string) => {
+    const { data, error } = await supabase
+      .from('transformation_images')
+      .select('*')
+      .eq('report_id', reportId)
+      .order('created_at', { ascending: false });
+    return { data, error };
+  },
+
+  // Get latest transformation for a report
+  getLatestTransformationByReportId: async (reportId: string) => {
+    const { data, error } = await supabase
+      .from('transformation_images')
+      .select('*')
+      .eq('report_id', reportId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
+    return { data, error };
   },
 };
 

@@ -11,8 +11,11 @@ import { CommunityHub } from '../components/features/CommunityHub';
 import { AgingForecaster } from '../components/features/AgingForecaster';
 import { ImageDisplay } from '../components/ImageDisplay';
 import { ComingSoonModal } from '../components/ComingSoonModal';
+import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
+import { TransformationView } from '../components/TransformationView';
+import type { AdaptivePlaybook } from '../types/playbook';
 
-type TabType = 'analysis' | 'timeline' | 'products' | 'community' | 'forecast';
+type TabType = 'analysis' | 'playbook' | 'transformation' | 'timeline' | 'products' | 'community' | 'forecast';
 
 export function ReportDetail() {
   const { reportId } = useParams<{ reportId: string }>();
@@ -24,6 +27,28 @@ export function ReportDetail() {
   const [activeTab, setActiveTab] = useState<TabType>('analysis');
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
+  const [transformations, setTransformations] = useState<any[]>([]);
+  const [loadingTransformations, setLoadingTransformations] = useState(false);
+
+  const loadTransformations = useCallback(async (reportId: string) => {
+    try {
+      setLoadingTransformations(true);
+      const { data, error } = await reportsService.getTransformationsByReportId(reportId);
+
+      if (error) {
+        console.error('[ReportDetail] Failed to load transformations:', error);
+        // Don't set error state - transformations are optional
+      } else if (data) {
+        setTransformations(data);
+        console.log('[ReportDetail] Loaded transformations:', data.length);
+      }
+    } catch (err) {
+      console.error('[ReportDetail] Exception loading transformations:', err);
+      // Don't set error state - transformations are optional
+    } finally {
+      setLoadingTransformations(false);
+    }
+  }, []);
 
   const loadReport = useCallback(async () => {
     if (!reportId || !user) return;
@@ -31,14 +56,16 @@ export function ReportDetail() {
     try {
       setLoading(true);
       setError(null);
-      
+
       const { data, error } = await reportsService.getReport(reportId, user.id);
-      
+
       if (error) {
         console.error('[ReportDetail] Load error:', error);
         setError('Failed to load report');
       } else if (data) {
         setReport(data);
+        // Load transformations for this report
+        await loadTransformations(reportId);
       } else {
         setError('Report not found');
       }
@@ -48,7 +75,7 @@ export function ReportDetail() {
     } finally {
       setLoading(false);
     }
-  }, [reportId, user]);
+  }, [reportId, user, loadTransformations]);
 
   useEffect(() => {
     if (!user) {
@@ -105,6 +132,7 @@ export function ReportDetail() {
 
   // Convert database report to ResultsView format
   const analysisResults = report.analysis_data;
+  const savedPlaybook: AdaptivePlaybook | null = report.playbook_data;
 
   return (
     <div className="min-h-screen bg-liquid">
@@ -200,6 +228,16 @@ export function ReportDetail() {
           <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
             Analysis
           </TabButton>
+          {savedPlaybook && (
+            <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
+              Adaptive Playbook
+            </TabButton>
+          )}
+          {transformations.length > 0 && (
+            <TabButton active={activeTab === 'transformation'} onClick={() => setActiveTab('transformation')}>
+              Transformation
+            </TabButton>
+          )}
           <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
             Timeline Simulator
           </TabButton>
@@ -216,10 +254,31 @@ export function ReportDetail() {
 
         {/* Tab Content */}
         {activeTab === 'analysis' && analysisResults && (
-          <ResultsView 
-            results={analysisResults} 
+          <ResultsView
+            results={analysisResults}
             onReset={() => navigate('/analysis')}
           />
+        )}
+        {activeTab === 'playbook' && savedPlaybook && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+          >
+            <AdaptivePlaybookPanel playbook={savedPlaybook} />
+          </motion.div>
+        )}
+        {activeTab === 'transformation' && transformations.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+          >
+            <TransformationView
+              transformationData={transformations[0]}
+              onClose={() => setActiveTab('analysis')}
+            />
+          </motion.div>
         )}
       </div>
 

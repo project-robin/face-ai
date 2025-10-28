@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ResultsView } from '../components/ResultsView';
 import { AnalysisResult } from '../services/geminiService';
@@ -14,18 +14,28 @@ import { ImageDisplay } from '../components/ImageDisplay';
 import { uploadAnalysisImage } from '../services/imageStorageService';
 import { motion } from 'framer-motion';
 import { ComingSoonModal } from '../components/ComingSoonModal';
+import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
+import { buildAdaptivePlaybook } from '../utils/playbookBuilder';
 
-type TabType = 'analysis' | 'timeline' | 'products' | 'community' | 'forecast';
+type TabType = 'analysis' | 'playbook' | 'timeline' | 'products' | 'community' | 'forecast';
 
 export function ResultsPage() {
   const location = useLocation() as any;
   const navigate = useNavigate();
   const { user } = useAuth();
-  
+
   // CRITICAL: Always prioritize real API data from navigation state
   const results: AnalysisResult | undefined = location.state?.results;
   const originalImageFile: File | undefined = location.state?.originalImage;
-  
+
+  // CRITICAL: Track if we've already initiated a save to prevent React StrictMode double-saves
+  // This useRef persists across re-renders and prevents duplicate database inserts
+  const saveInitiatedRef = useRef(false);
+
+  // Track previous results to detect when new analysis arrives
+  // We use a ref to store the previous results object reference
+  const previousResultsRef = useRef<AnalysisResult | undefined>(undefined);
+
   // Debug logging to verify data flow
   useEffect(() => {
     console.log('[ResultsPage] Received results:', {
@@ -35,13 +45,30 @@ export function ResultsPage() {
       source: 'location.state.results'
     });
   }, [results]);
-  
+
+  // Reset save tracking when results change (new analysis)
+  // CRITICAL: This effect detects when NEW results arrive and resets the save flag
+  // It uses a ref to track previous results, ensuring the flag is only reset once per new analysis
+  // The trick: we check if results changed AND if the ref hasn't been updated yet
+  useEffect(() => {
+    if (results && previousResultsRef.current !== results) {
+      // New results detected - update ref and reset save state
+      previousResultsRef.current = results;
+      saveInitiatedRef.current = false;
+      setSaved(false);
+      setSaveError(null);
+      console.log('[ResultsPage] New results detected - reset save state', { absScore: results.abs });
+    }
+  }, [results]);
+
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [savedReportId, setSavedReportId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>('analysis');
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
+  const playbook = useMemo(() => (results ? buildAdaptivePlaybook(results) : null), [results]);
   
   // Transformation state
   const [showTransformation, setShowTransformation] = useState(false);
@@ -51,7 +78,11 @@ export function ResultsPage() {
 
   useEffect(() => {
     // Auto-save results to database if user is logged in
-    if (user && results && !saved && !saving) {
+    // CRITICAL: Use saveInitiatedRef to prevent React StrictMode from causing duplicate saves
+    // This ensures saveResults() is only called once per unique analysis result
+    if (user && results && !saved && !saving && !saveInitiatedRef.current) {
+      saveInitiatedRef.current = true;
+      console.log('[ResultsPage] Initiating save for analysis');
       saveResults();
     }
   }, [user, results, saved, saving]);
@@ -69,6 +100,7 @@ export function ResultsPage() {
     if (!user || !results || saved || saving) return;
 
     setSaving(true);
+    setSaveError(null);
     try {
       // Extract scores from results
       const overallScore = results.abs || 0;
@@ -112,23 +144,34 @@ export function ResultsPage() {
         }
       }
 
-      const { data } = await reportsService.saveReport(user.id, {
+      const { data, error: saveError } = await reportsService.saveReport(user.id, {
         overall_score: overallScore,
         percentile,
         attractiveness_score: attractivenessScore,
         facial_harmony: facialHarmony,
         skin_quality: skinQuality,
         analysis_data: results,
+        playbook_data: playbook, // Save adaptive playbook
         image_url: imageUrl, // Save Supabase Storage URL or base64 fallback
       });
+
+      // CRITICAL: Check for save errors before marking as saved
+      if (saveError) {
+        console.error('[ResultsPage] Failed to save report to database:', saveError);
+        throw new Error(`Failed to save analysis results: ${saveError.message || 'Unknown error'}`);
+      }
 
       setSaved(true);
       if (data?.id) {
         setSavedReportId(data.id);
         console.log('[ResultsPage] Report saved with ID:', data.id, 'with image:', !!imageUrl);
+      } else {
+        console.warn('[ResultsPage] Report saved but no ID returned');
       }
     } catch (error) {
-      console.error('Failed to save report:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to save analysis results';
+      console.error('[ResultsPage] Failed to save report:', error);
+      setSaveError(errorMessage);
     } finally {
       setSaving(false);
     }
@@ -139,19 +182,28 @@ export function ResultsPage() {
       alert('Missing required data. Please re-upload your image.');
       return;
     }
-    
+
+    // CRITICAL: Ensure report is saved before generating transformation
+    if (!savedReportId) {
+      alert('Please wait for your analysis to be saved before generating a transformation.');
+      return;
+    }
+
     setIsGenerating(true);
-    
+
     try {
+      // Pass savedReportId so transformation is linked to the report
       const result = await generateTransformation(
         originalImageFile,
-        results
+        results,
+        savedReportId
       );
-      
+
       if (result.success) {
         setTransformationData(result);
         setShowTransformation(true);
         setCreditsRemaining(result.creditsRemaining);
+        console.log('[ResultsPage] Transformation generated and saved with reportId:', savedReportId);
       } else {
         alert(result.error || 'Failed to generate transformation');
       }
@@ -175,7 +227,26 @@ export function ResultsPage() {
 
   return (
     <div>
-      {user && saved && (
+      {user && saveError && (
+        <div className="max-w-7xl mx-auto px-6 py-4">
+          <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <svg className="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span className="text-sm text-red-700">{saveError}</span>
+            </div>
+            <button
+              onClick={() => setSaveError(null)}
+              className="text-sm text-red-700 hover:text-red-800 underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {user && saved && !saveError && (
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -302,7 +373,7 @@ export function ResultsPage() {
       {!showTransformation && (
         <>
           {/* Feature Tabs - only show if report is saved */}
-          {saved && savedReportId && (
+          {results && (
             <div className="max-w-7xl mx-auto px-6 mb-8 relative z-10">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
@@ -311,6 +382,9 @@ export function ResultsPage() {
               >
                 <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
                   Analysis
+                </TabButton>
+                <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
+                  Adaptive Playbook
                 </TabButton>
                 <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
                   Timeline Simulator
@@ -330,6 +404,11 @@ export function ResultsPage() {
 
           {/* Tab Content */}
           {activeTab === 'analysis' && <ResultsView results={results} onReset={() => navigate('/analysis')} />}
+          {activeTab === 'playbook' && playbook && (
+            <div className="max-w-7xl mx-auto px-6 pb-12">
+              <AdaptivePlaybookPanel playbook={playbook} />
+            </div>
+          )}
         </>
       )}
 
