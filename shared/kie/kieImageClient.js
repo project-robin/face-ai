@@ -159,7 +159,7 @@ async function getTaskStatus(taskId) {
   const apiKey = getKieApiKey();
   const baseUrl = getApiBaseUrl();
 
-  const response = await fetch(`${baseUrl}/api/v1/jobs/record-info?taskId=${encodeURIComponent(taskId)}`, {
+  const response = await fetch(`${baseUrl}/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${apiKey}`,
