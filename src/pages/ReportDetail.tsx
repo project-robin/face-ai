@@ -39,16 +39,26 @@ export function ReportDetail() {
   const loadReport = async () => {
     if (!reportId || !user) return;
 
-    setLoading(true);
-    const { data, error } = await reportsService.getReport(reportId, user.id);
-    
-    if (error) {
-      setError('Failed to load report');
-    } else if (data) {
-      setReport(data);
+    try {
+      setLoading(true);
+      setError(null);
+      
+      const { data, error } = await reportsService.getReport(reportId, user.id);
+      
+      if (error) {
+        console.error('[ReportDetail] Load error:', error);
+        setError('Failed to load report');
+      } else if (data) {
+        setReport(data);
+      } else {
+        setError('Report not found');
+      }
+    } catch (err) {
+      console.error('[ReportDetail] Exception:', err);
+      setError('An error occurred while loading the report');
+    } finally {
+      setLoading(false);
     }
-    
-    setLoading(false);
   };
 
   const formatDate = (dateString: string) => {
