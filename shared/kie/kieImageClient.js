@@ -226,6 +226,8 @@ async function pollUntilComplete(taskId, options = {}) {
         throw error;
       }
 
+      // Unknown state - log and continue polling
+      console.warn(`[KIE] Unknown task state: "${state}", continuing to poll...`);
       await new Promise(resolve => setTimeout(resolve, intervalMs));
     } catch (error) {
       consecutiveErrors += 1;
