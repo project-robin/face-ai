@@ -196,13 +196,18 @@ async function pollUntilComplete(taskId, options = {}) {
 
   const start = Date.now();
   let consecutiveErrors = 0;
+  let pollCount = 0;
+
+  console.log('[KIE] Starting to poll task:', taskId, { intervalMs, timeoutMs });
 
   while (Date.now() - start < timeoutMs) {
     try {
+      pollCount++;
       const status = await getTaskStatus(taskId);
       consecutiveErrors = 0;
 
       const state = status?.state?.toLowerCase();
+      console.log(`[KIE] Poll #${pollCount}: state=${state}, elapsed=${Date.now() - start}ms`);
 
       if (state === 'success') {
         return status;
@@ -298,12 +303,18 @@ export async function generateKieImageTransformation({
       imageSize,
     });
 
+    console.log('[KIE] Polling for task completion...');
     const taskStatus = await pollUntilComplete(createTaskResponse.taskId);
+    console.log('[KIE] Task completed, status:', JSON.stringify(taskStatus, null, 2));
+    
     const resultPayload = parseResultJson(taskStatus?.resultJson || taskStatus?.response?.resultJson);
+    console.log('[KIE] Parsed result payload:', JSON.stringify(resultPayload, null, 2));
 
     const resultUrls = resultPayload?.resultUrls || resultPayload?.result_urls;
+    console.log('[KIE] Result URLs:', resultUrls);
 
     if (!Array.isArray(resultUrls) || resultUrls.length === 0) {
+      console.error('[KIE] No result URLs found. Full taskStatus:', taskStatus);
       throw new Error('KIE task completed but did not return any result URLs.');
     }
 
