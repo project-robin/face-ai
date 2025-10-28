@@ -265,7 +265,7 @@ export function ReportDetail() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <AdaptivePlaybookPanel playbook={savedPlaybook} />
+            <AdaptivePlaybookPanel playbook={savedPlaybook} reportId={reportId} />
           </motion.div>
         )}
         {activeTab === 'transformation' && transformations.length > 0 && (

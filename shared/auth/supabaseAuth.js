@@ -14,22 +14,35 @@ export function getSupabaseClient() {
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
 
     if (!supabaseUrl || !supabaseKey) {
+      console.error('[SUPABASE-AUTH] Missing environment variables:', {
+        hasUrl: !!supabaseUrl,
+        hasKey: !!supabaseKey
+      });
       throw new Error(
         'Missing Supabase credentials. Ensure SUPABASE_URL and SUPABASE_SERVICE_KEY are set in environment variables.'
       );
     }
 
-    _supabase = createClient(supabaseUrl, supabaseKey);
+    _supabase = createClient(supabaseUrl, supabaseKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false
+      }
+    });
+    
+    console.log('[SUPABASE-AUTH] Client initialized successfully');
   }
   return _supabase;
 }
 
-// Export for backward compatibility
-export const supabase = new Proxy({}, {
-  get(target, prop) {
-    return getSupabaseClient()[prop];
-  }
-});
+// Export direct client reference (fixes Proxy context issues with RPC calls)
+export const supabase = {
+  get auth() { return getSupabaseClient().auth; },
+  get from() { return getSupabaseClient().from.bind(getSupabaseClient()); },
+  get rpc() { return getSupabaseClient().rpc.bind(getSupabaseClient()); },
+  get storage() { return getSupabaseClient().storage; },
+  get functions() { return getSupabaseClient().functions; },
+};
 
 /**
  * Authenticate user from request headers

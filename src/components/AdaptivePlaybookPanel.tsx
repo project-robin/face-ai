@@ -1,9 +1,13 @@
 import { Flame, Target, CalendarClock, CheckCircle2, Circle } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useState, useEffect } from 'react';
 import { AdaptivePlaybook } from '../types/playbook';
+import { playbookService } from '../services/playbookService';
+import { CalendarExportModal } from './CalendarExportModal';
 
 interface AdaptivePlaybookPanelProps {
   playbook: AdaptivePlaybook;
+  reportId?: string;
 }
 
 const effortColorMap: Record<'low' | 'medium' | 'high', string> = {
@@ -25,7 +29,65 @@ const formatMetricValue = (value: number, unit: AdaptivePlaybook['metrics'][numb
   return value.toFixed(1);
 };
 
-export function AdaptivePlaybookPanel({ playbook }: AdaptivePlaybookPanelProps) {
+export function AdaptivePlaybookPanel({ playbook, reportId }: AdaptivePlaybookPanelProps) {
+  const [progressMap, setProgressMap] = useState<Record<string, boolean>>({});
+  const [streakStats, setStreakStats] = useState({ bestStreak: 0, totalCompleted: 0 });
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
+
+  useEffect(() => {
+    if (reportId) {
+      loadProgress();
+    }
+  }, [reportId]);
+
+  const loadProgress = async () => {
+    if (!reportId) return;
+    
+    try {
+      const { progress, stats } = await playbookService.getProgress(reportId);
+      
+      const map: Record<string, boolean> = {};
+      progress.forEach(p => {
+        map[p.step_id] = p.completed;
+      });
+      
+      setProgressMap(map);
+      setStreakStats({
+        bestStreak: stats.bestStreak,
+        totalCompleted: stats.totalCompleted
+      });
+    } catch (error) {
+      console.error('[PLAYBOOK-PANEL] Failed to load progress:', error);
+    }
+  };
+
+  const handleLogCompletion = async (stepId: string, phaseId: string) => {
+    if (!reportId) {
+      alert('Unable to track progress. Please save your analysis first.');
+      return;
+    }
+
+    try {
+      const result = await playbookService.logStepCompletion(reportId, stepId, phaseId);
+      
+      if (result.success) {
+        setProgressMap(prev => ({ ...prev, [stepId]: true }));
+        setStreakStats(prev => ({
+          ...prev,
+          bestStreak: Math.max(prev.bestStreak, result.progress.currentStreak),
+          totalCompleted: prev.totalCompleted + 1
+        }));
+      }
+    } catch (error) {
+      console.error('[PLAYBOOK-PANEL] Failed to log completion:', error);
+      alert('Failed to log completion. Please try again.');
+    }
+  };
+
+  const isStepCompleted = (stepId: string) => {
+    return progressMap[stepId] === true;
+  };
+
   return (
     <div className="space-y-8">
       <motion.div className="glass-card p-6 md:p-8" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
@@ -38,8 +100,11 @@ export function AdaptivePlaybookPanel({ playbook }: AdaptivePlaybookPanelProps) 
             Tailored to your latest analysis. Follow the phases, keep streaks alive, and watch your percentile climb.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
-            {playbook.metrics.map(metric => (
+            {playbook.metrics.map((metric, index) => (
               <div key={metric.label} className="glass-card-sage p-4">
+                {index === 2 && streakStats.bestStreak > 0 && (
+                  <p className="text-xs text-sage-700 mb-1">🔥 Best: {streakStats.bestStreak} days</p>
+                )}
                 <p className="text-xs uppercase tracking-wide text-neutral-500 mb-2">{metric.label}</p>
                 <p className="text-2xl font-normal text-black">
                   {formatMetricValue(metric.current, metric.unit)} → {formatMetricValue(metric.target, metric.unit)}
@@ -103,10 +168,18 @@ export function AdaptivePlaybookPanel({ playbook }: AdaptivePlaybookPanelProps) 
                     ))}
                   </div>
                   <div className="flex items-center justify-between mt-4">
-                    <button className="text-xs font-medium text-black inline-flex items-center gap-2">
-                      <Circle size={14} /> Add to streak
-                    </button>
-                    <button className="text-xs text-neutral-500 hover:text-neutral-700">Log completion</button>
+                    {isStepCompleted(step.id) ? (
+                      <div className="text-xs font-medium text-emerald-700 inline-flex items-center gap-2">
+                        <CheckCircle2 size={14} className="text-emerald-600" /> Completed
+                      </div>
+                    ) : (
+                      <button 
+                        onClick={() => handleLogCompletion(step.id, phase.id)}
+                        className="text-xs font-medium text-black hover:text-sage-700 inline-flex items-center gap-2 transition-colors"
+                      >
+                        <Circle size={14} /> Mark complete
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -124,8 +197,18 @@ export function AdaptivePlaybookPanel({ playbook }: AdaptivePlaybookPanelProps) 
             </p>
           </div>
           <div className="flex gap-3">
-            <button className="btn-muse px-4 py-2 text-sm">Start 14-day streak</button>
-            <button className="px-4 py-2 text-sm border border-neutral-300 rounded-sm text-neutral-700 hover:bg-neutral-50">Sync calendar</button>
+            <button 
+              onClick={() => setShowCalendarModal(true)}
+              disabled={!reportId}
+              className="btn-muse px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Sync calendar
+            </button>
+            {streakStats.totalCompleted > 0 && (
+              <div className="px-4 py-2 text-sm bg-emerald-50 text-emerald-800 rounded-sm">
+                ✓ {streakStats.totalCompleted} completed
+              </div>
+            )}
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
@@ -140,6 +223,15 @@ export function AdaptivePlaybookPanel({ playbook }: AdaptivePlaybookPanelProps) 
           ))}
         </div>
       </motion.div>
+
+      {reportId && (
+        <CalendarExportModal
+          isOpen={showCalendarModal}
+          onClose={() => setShowCalendarModal(false)}
+          reportId={reportId}
+          playbook={playbook}
+        />
+      )}
     </div>
   );
 }

@@ -406,7 +406,7 @@ export function ResultsPage() {
           {activeTab === 'analysis' && <ResultsView results={results} onReset={() => navigate('/analysis')} />}
           {activeTab === 'playbook' && playbook && (
             <div className="max-w-7xl mx-auto px-6 pb-12">
-              <AdaptivePlaybookPanel playbook={playbook} />
+              <AdaptivePlaybookPanel playbook={playbook} reportId={savedReportId || undefined} />
             </div>
           )}
         </>
