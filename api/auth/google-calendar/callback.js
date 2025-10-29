@@ -95,6 +95,8 @@ export default async function handler(req, res) {
         calendar_id: 'primary',
         sync_enabled: true,
         updated_at: new Date().toISOString()
+      }, {
+        onConflict: ['user_id']  // Use user_id for conflict resolution, not id
       });
 
     if (upsertError) {
