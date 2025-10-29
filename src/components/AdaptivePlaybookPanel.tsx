@@ -31,7 +31,7 @@ const formatMetricValue = (value: number, unit: AdaptivePlaybook['metrics'][numb
 
 export function AdaptivePlaybookPanel({ playbook, reportId }: AdaptivePlaybookPanelProps) {
   const [progressMap, setProgressMap] = useState<Record<string, boolean>>({});
-  const [streakStats, setStreakStats] = useState({ bestStreak: 0, totalCompleted: 0 });
+  const [streakStats, setStreakStats] = useState({ bestStreak: 0, currentStreak: 0, totalCompleted: 0 });
   const [showCalendarModal, setShowCalendarModal] = useState(false);
 
   useEffect(() => {
@@ -54,6 +54,7 @@ export function AdaptivePlaybookPanel({ playbook, reportId }: AdaptivePlaybookPa
       setProgressMap(map);
       setStreakStats({
         bestStreak: stats.bestStreak,
+        currentStreak: 0,  // Reset current streak on load (will update after completion)
         totalCompleted: stats.totalCompleted
       });
     } catch (error) {
@@ -74,7 +75,8 @@ export function AdaptivePlaybookPanel({ playbook, reportId }: AdaptivePlaybookPa
         setProgressMap(prev => ({ ...prev, [stepId]: true }));
         setStreakStats(prev => ({
           ...prev,
-          bestStreak: Math.max(prev.bestStreak, result.progress.currentStreak),
+          bestStreak: result.progress.bestStreak,
+          currentStreak: result.progress.currentStreak,
           totalCompleted: prev.totalCompleted + 1
         }));
       }
@@ -103,9 +105,18 @@ export function AdaptivePlaybookPanel({ playbook, reportId }: AdaptivePlaybookPa
             {playbook.metrics.map((metric, index) => (
               <div key={metric.label} className="glass-card-sage p-4">
                 {index === 2 && (
-                  <p className="text-xs text-sage-700 mb-1">
-                    {streakStats.bestStreak > 0 ? `🔥 Best: ${streakStats.bestStreak} days` : '🎯 Start your streak!'}
-                  </p>
+                  <div className="text-xs text-sage-700 mb-1">
+                    {streakStats.bestStreak > 0 ? (
+                      <>
+                        <p>🔥 Best: {streakStats.bestStreak} days</p>
+                        {streakStats.currentStreak > 0 && (
+                          <p>⚡ Today: {streakStats.currentStreak}</p>
+                        )}
+                      </>
+                    ) : (
+                      <p>🎯 Start your streak!</p>
+                    )}
+                  </div>
                 )}
                 <p className="text-xs uppercase tracking-wide text-neutral-500 mb-2">{metric.label}</p>
                 <p className="text-2xl font-normal text-black">

@@ -146,6 +146,13 @@ export default async function handler(req, res) {
     
     console.log('[LOG-COMPLETION] Progress saved successfully:', progress.id);
 
+    // Validate streak values
+    if (!Number.isInteger(current_streak) || !Number.isInteger(best_streak)) {
+      console.warn('[LOG-COMPLETION] Invalid streak values detected:', { current_streak, best_streak });
+      current_streak = Math.max(1, parseInt(current_streak) || 1);
+      best_streak = Math.max(1, parseInt(best_streak) || 1);
+    }
+
     console.log('[LOG-COMPLETION] Step completed:', {
       userId: user.id,
       stepId,
