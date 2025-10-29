@@ -2,10 +2,10 @@
  * Generate Google Calendar events from Adaptive Playbook
  */
 
-// Format date to ISO-like string WITHOUT timezone (for Google Calendar API)
+// Format date to RFC3339 string with timezone offset (required by Google Calendar API)
 function formatDateTimeForGoogle(date, timeZone = 'America/New_York') {
-  // Get local time string in specified timezone
-  const formatter = new Intl.DateTimeFormat('sv-SE', {
+  // Convert to the target timezone and get ISO string
+  const formatter = new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -13,7 +13,8 @@ function formatDateTimeForGoogle(date, timeZone = 'America/New_York') {
     minute: '2-digit',
     second: '2-digit',
     timeZone: timeZone,
-    hour12: false
+    hour12: false,
+    timeZoneName: 'longOffset'
   });
   
   const parts = formatter.formatToParts(date);
@@ -22,7 +23,13 @@ function formatDateTimeForGoogle(date, timeZone = 'America/New_York') {
     dateObj[type] = value;
   });
   
-  return `${dateObj.year}-${dateObj.month}-${dateObj.day}T${dateObj.hour}:${dateObj.minute}:${dateObj.second}`;
+  // Build RFC3339 format: 2025-10-29T09:00:00-04:00
+  const offset = dateObj.timeZoneName.replace('GMT', '');
+  // Convert offset from "±HH:MM" or "±HHMM" to "±HH:MM" format
+  const formattedOffset = offset.includes(':') ? offset : 
+    (offset.slice(0, 3) + ':' + offset.slice(3));
+  
+  return `${dateObj.year}-${dateObj.month}-${dateObj.day}T${dateObj.hour}:${dateObj.minute}:${dateObj.second}${formattedOffset}`;
 }
 
 export function generateCalendarEvents(playbook, startDateStr, preferences = {}) {
