@@ -4,6 +4,7 @@ import { Calendar, X, Clock, Check, ExternalLink } from 'lucide-react';
 import { AdaptivePlaybook } from '../types/playbook';
 import { playbookService } from '../services/playbookService';
 import { API_URL } from '../config/api';
+import { supabase } from '../services/supabaseClient';
 
 interface CalendarExportModalProps {
   isOpen: boolean;
@@ -43,11 +44,20 @@ export function CalendarExportModal({ isOpen, onClose, reportId, playbook }: Cal
     }
   };
 
-  const handleConnectCalendar = () => {
-    // Pass report ID and return context through OAuth flow
+  const handleConnectCalendar = async () => {
+    // Get user's session token to pass through OAuth
+    const { data: { session } } = await supabase.auth.getSession();
+    
+    if (!session?.access_token) {
+      setError('Please sign in again to connect calendar');
+      return;
+    }
+    
+    // Pass report ID, return context, and user token through OAuth flow
     const params = new URLSearchParams({
       report_id: reportId,
-      return_to: 'playbook_modal'
+      return_to: 'playbook_modal',
+      user_token: session.access_token
     }).toString();
     window.location.href = `${API_URL}/api/auth/google-calendar/authorize?${params}`;
   };

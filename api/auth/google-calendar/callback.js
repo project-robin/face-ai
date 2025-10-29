@@ -23,8 +23,8 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Missing authorization code' });
     }
 
-    // Parse state for context (CSRF protection + return path)
-    let stateData = { report_id: '', return_to: 'profile' };
+    // Parse state for context (CSRF protection + return path + user token)
+    let stateData = { report_id: '', return_to: 'profile', user_token: '' };
     try {
       if (state) {
         stateData = JSON.parse(Buffer.from(state, 'base64').toString('utf-8'));
@@ -33,11 +33,31 @@ export default async function handler(req, res) {
       console.error('[GOOGLE-OAUTH] State parsing error:', err);
     }
 
-    const { report_id: reportId, return_to: returnTo } = stateData;
+    const { report_id: reportId, return_to: returnTo, user_token: userToken } = stateData;
 
-    const user = await authenticateUser(req).catch(() => null);
+    // Try to authenticate user - first from token in state, then from request
+    let user = null;
+    
+    if (userToken) {
+      // Use token from state (passed through OAuth)
+      try {
+        const { data: { user: tokenUser }, error } = await supabase.auth.getUser(userToken);
+        if (!error && tokenUser) {
+          user = tokenUser;
+          console.log('[GOOGLE-OAUTH] Authenticated user from state token:', user.id);
+        }
+      } catch (err) {
+        console.error('[GOOGLE-OAUTH] Failed to auth with state token:', err);
+      }
+    }
+    
+    // Fallback to request authentication
+    if (!user) {
+      user = await authenticateUser(req).catch(() => null);
+    }
     
     if (!user) {
+      console.error('[GOOGLE-OAUTH] No user found - neither from state token nor request');
       return res.redirect('/login?error=auth_required&message=Please sign in to connect calendar');
     }
 

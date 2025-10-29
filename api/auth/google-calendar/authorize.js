@@ -47,6 +47,7 @@ export default async function handler(req, res) {
     const stateData = {
       report_id: req.query.report_id || '',
       return_to: req.query.return_to || 'profile',
+      user_token: req.query.user_token || '',
       timestamp: Date.now()
     };
     const state = Buffer.from(JSON.stringify(stateData)).toString('base64');
