@@ -2,9 +2,33 @@
  * Generate Google Calendar events from Adaptive Playbook
  */
 
+// Format date to ISO-like string WITHOUT timezone (for Google Calendar API)
+function formatDateTimeForGoogle(date, timeZone = 'America/New_York') {
+  // Get local time string in specified timezone
+  const formatter = new Intl.DateTimeFormat('sv-SE', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZone: timeZone,
+    hour12: false
+  });
+  
+  const parts = formatter.formatToParts(date);
+  const dateObj = {};
+  parts.forEach(({ type, value }) => {
+    dateObj[type] = value;
+  });
+  
+  return `${dateObj.year}-${dateObj.month}-${dateObj.day}T${dateObj.hour}:${dateObj.minute}:${dateObj.second}`;
+}
+
 export function generateCalendarEvents(playbook, startDateStr, preferences = {}) {
   const events = [];
   const startDate = new Date(startDateStr);
+  const timeZone = 'America/New_York';
   
   const {
     includeReminders = true,
@@ -72,11 +96,14 @@ export function generateCalendarEvents(playbook, startDateStr, preferences = {})
       checkInDate.setDate(checkInDate.getDate() + daysUntilSunday);
       checkInDate.setHours(18, 0, 0, 0);
       
+      const checkInEnd = new Date(checkInDate);
+      checkInEnd.setMinutes(checkInEnd.getMinutes() + 30);
+      
       events.push({
         summary: `📸 ${checkIn.label}`,
         description: 'Take a selfie and track your progress in Face AI app.',
-        start: { dateTime: checkInDate.toISOString(), timeZone: 'America/New_York' },
-        end: { dateTime: new Date(checkInDate.getTime() + 30*60000).toISOString(), timeZone: 'America/New_York' },
+        start: { dateTime: formatDateTimeForGoogle(checkInDate, timeZone), timeZone: timeZone },
+        end: { dateTime: formatDateTimeForGoogle(checkInEnd, timeZone), timeZone: timeZone },
         recurrence: [`RRULE:FREQ=WEEKLY;COUNT=12`],
         colorId: '7', // Peacock blue for check-ins
         reminders: includeReminders ? {
@@ -89,11 +116,14 @@ export function generateCalendarEvents(playbook, startDateStr, preferences = {})
       checkInDate.setDate(checkInDate.getDate() + 7);
       checkInDate.setHours(19, 0, 0, 0);
       
+      const checkInEnd = new Date(checkInDate);
+      checkInEnd.setMinutes(checkInEnd.getMinutes() + 30);
+      
       events.push({
         summary: `📊 ${checkIn.label}`,
         description: 'Review your habits and progress over the last 2 weeks.',
-        start: { dateTime: checkInDate.toISOString(), timeZone: 'America/New_York' },
-        end: { dateTime: new Date(checkInDate.getTime() + 30*60000).toISOString(), timeZone: 'America/New_York' },
+        start: { dateTime: formatDateTimeForGoogle(checkInDate, timeZone), timeZone: timeZone },
+        end: { dateTime: formatDateTimeForGoogle(checkInEnd, timeZone), timeZone: timeZone },
         recurrence: [`RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=6`],
         colorId: '9', // Blue for reviews
         reminders: includeReminders ? {
@@ -107,11 +137,14 @@ export function generateCalendarEvents(playbook, startDateStr, preferences = {})
       checkInDate.setMonth(checkInDate.getMonth() + 1);
       checkInDate.setHours(9, 0, 0, 0);
       
+      const checkInEnd = new Date(checkInDate);
+      checkInEnd.setMinutes(checkInEnd.getMinutes() + 60);
+      
       events.push({
         summary: `🎯 ${checkIn.label}`,
         description: 'Retake facial analysis and compare your progress.',
-        start: { dateTime: checkInDate.toISOString(), timeZone: 'America/New_York' },
-        end: { dateTime: new Date(checkInDate.getTime() + 60*60000).toISOString(), timeZone: 'America/New_York' },
+        start: { dateTime: formatDateTimeForGoogle(checkInDate, timeZone), timeZone: timeZone },
+        end: { dateTime: formatDateTimeForGoogle(checkInEnd, timeZone), timeZone: timeZone },
         recurrence: [`RRULE:FREQ=MONTHLY;COUNT=6`],
         colorId: '11', // Red for important milestones
         reminders: includeReminders ? {
@@ -129,6 +162,7 @@ export function generateCalendarEvents(playbook, startDateStr, preferences = {})
 }
 
 function createRecurringEvent(step, startDate, frequency, count, preferences) {
+  const timeZone = 'America/New_York';
   const eventStart = new Date(startDate);
   eventStart.setHours(9, 0, 0, 0); // 9 AM
   
@@ -141,8 +175,8 @@ function createRecurringEvent(step, startDate, frequency, count, preferences) {
                  `Effort: ${step.effort} | Impact: +${step.impact.toFixed(1)} pts\n` +
                  `Tags: ${step.tags.join(', ')}\n\n` +
                  `Track completion in Face AI app for streak rewards!`,
-    start: { dateTime: eventStart.toISOString(), timeZone: 'America/New_York' },
-    end: { dateTime: eventEnd.toISOString(), timeZone: 'America/New_York' },
+    start: { dateTime: formatDateTimeForGoogle(eventStart, timeZone), timeZone: timeZone },
+    end: { dateTime: formatDateTimeForGoogle(eventEnd, timeZone), timeZone: timeZone },
     recurrence: [`RRULE:FREQ=${frequency};COUNT=${count}`],
     colorId: getColorIdByEffort(step.effort),
     reminders: preferences.includeReminders ? {
