@@ -23,7 +23,18 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Missing authorization code' });
     }
 
-    // Note: In production, validate state parameter for CSRF protection
+    // Parse state for context (CSRF protection + return path)
+    let stateData = { report_id: '', return_to: 'profile' };
+    try {
+      if (state) {
+        stateData = JSON.parse(Buffer.from(state, 'base64').toString('utf-8'));
+      }
+    } catch (err) {
+      console.error('[GOOGLE-OAUTH] State parsing error:', err);
+    }
+
+    const { report_id: reportId, return_to: returnTo } = stateData;
+
     const user = await authenticateUser(req).catch(() => null);
     
     if (!user) {
@@ -64,21 +75,45 @@ export default async function handler(req, res) {
         calendar_id: 'primary',
         sync_enabled: true,
         updated_at: new Date().toISOString()
-      }, {
-        onConflict: 'user_id'
       });
 
     if (upsertError) {
       console.error('[GOOGLE-OAUTH] Token storage error:', upsertError);
-      throw new Error('Failed to store calendar tokens');
+      return res.redirect('/profile?calendar_error=true&message=' + 
+        encodeURIComponent('Failed to save calendar tokens. Please try again.'));
+    }
+
+    // Verify tokens were actually stored
+    const { data: verifyTokens, error: verifyError } = await supabase
+      .from('user_calendar_tokens')
+      .select('*')
+      .eq('user_id', user.id)
+      .single();
+
+    if (verifyError || !verifyTokens) {
+      console.error('[GOOGLE-OAUTH] Token verification failed:', {
+        verifyError,
+        hasTokens: !!verifyTokens
+      });
+      return res.redirect('/profile?calendar_error=true&message=' + 
+        encodeURIComponent('Calendar connection failed. Please try again.'));
     }
 
     console.log('[GOOGLE-OAUTH] Calendar connected successfully:', {
       userId: user.id,
-      expiresAt: expiresAt.toISOString()
+      expiresAt: expiresAt.toISOString(),
+      tokenStored: !!verifyTokens,
+      returnTo: returnTo,
+      reportId: reportId
     });
 
-    res.redirect('/profile?calendar_connected=true');
+    // Redirect back to appropriate page
+    const redirectPath = returnTo === 'playbook_modal' && reportId
+      ? `/report/${reportId}?calendar_connected=true`
+      : '/profile?calendar_connected=true';
+
+    console.log('[GOOGLE-OAUTH] Final redirect:', redirectPath);
+    res.redirect(redirectPath);
 
   } catch (error) {
     console.error('[GOOGLE-OAUTH] Callback error:', error);

@@ -44,7 +44,12 @@ export function CalendarExportModal({ isOpen, onClose, reportId, playbook }: Cal
   };
 
   const handleConnectCalendar = () => {
-    window.location.href = `${API_URL}/api/auth/google-calendar/authorize`;
+    // Pass report ID and return context through OAuth flow
+    const params = new URLSearchParams({
+      report_id: reportId,
+      return_to: 'playbook_modal'
+    }).toString();
+    window.location.href = `${API_URL}/api/auth/google-calendar/authorize?${params}`;
   };
 
   const handleExport = async () => {

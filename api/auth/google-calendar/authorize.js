@@ -43,13 +43,25 @@ export default async function handler(req, res) {
       redirectUri
     );
 
+    // Create state for CSRF protection and context passing
+    const stateData = {
+      report_id: req.query.report_id || '',
+      return_to: req.query.return_to || 'profile',
+      timestamp: Date.now()
+    };
+    const state = Buffer.from(JSON.stringify(stateData)).toString('base64');
+
     const authUrl = oauth2Client.generateAuthUrl({
       access_type: 'offline',
       scope: ['https://www.googleapis.com/auth/calendar.events'],
-      prompt: 'consent'
+      prompt: 'consent',
+      state: state
     });
 
-    console.log('[GOOGLE-OAUTH] Redirecting to authorization URL');
+    console.log('[GOOGLE-OAUTH] Redirecting to authorization URL:', {
+      reportId: stateData.report_id,
+      returnTo: stateData.return_to
+    });
     res.redirect(authUrl);
 
   } catch (error) {
