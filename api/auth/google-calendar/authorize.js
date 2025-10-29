@@ -16,10 +16,31 @@ export default async function handler(req, res) {
   }
 
   try {
+    const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+    const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI;
+
+    if (!clientId || !clientSecret || !redirectUri) {
+      console.error('[GOOGLE-OAUTH] Missing OAuth environment variables:', {
+        hasClientId: !!clientId,
+        hasClientSecret: !!clientSecret,
+        hasRedirectUri: !!redirectUri
+      });
+      return res.status(500).json({
+        error: 'OAuth not properly configured. Please contact support.',
+        code: 'MISSING_OAUTH_CONFIG',
+        details: process.env.NODE_ENV === 'development' ? 'Missing: ' + [
+          !clientId && 'GOOGLE_OAUTH_CLIENT_ID',
+          !clientSecret && 'GOOGLE_OAUTH_CLIENT_SECRET',
+          !redirectUri && 'GOOGLE_OAUTH_REDIRECT_URI'
+        ].filter(Boolean).join(', ') : undefined
+      });
+    }
+
     const oauth2Client = new google.auth.OAuth2(
-      process.env.GOOGLE_OAUTH_CLIENT_ID,
-      process.env.GOOGLE_OAUTH_CLIENT_SECRET,
-      process.env.GOOGLE_OAUTH_REDIRECT_URI
+      clientId,
+      clientSecret,
+      redirectUri
     );
 
     const authUrl = oauth2Client.generateAuthUrl({
@@ -35,6 +56,7 @@ export default async function handler(req, res) {
     console.error('[GOOGLE-OAUTH] Authorization error:', error);
     res.status(500).json({ 
       error: 'Failed to initiate Google authorization',
+      code: 'OAUTH_INIT_FAILED',
       details: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }

@@ -105,10 +105,22 @@ export default async function handler(req, res) {
     }
 
     // Initialize Google Calendar API
+    const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+    const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI;
+
+    if (!clientId || !clientSecret || !redirectUri) {
+      console.error('[CALENDAR-EXPORT] Missing OAuth configuration');
+      return res.status(500).json({
+        error: 'Server configuration error. Please contact support.',
+        code: 'OAUTH_CONFIG_MISSING'
+      });
+    }
+
     const oauth2Client = new google.auth.OAuth2(
-      process.env.GOOGLE_OAUTH_CLIENT_ID,
-      process.env.GOOGLE_OAUTH_CLIENT_SECRET,
-      process.env.GOOGLE_OAUTH_REDIRECT_URI
+      clientId,
+      clientSecret,
+      redirectUri
     );
 
     oauth2Client.setCredentials({

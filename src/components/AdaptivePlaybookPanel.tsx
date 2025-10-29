@@ -102,8 +102,10 @@ export function AdaptivePlaybookPanel({ playbook, reportId }: AdaptivePlaybookPa
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
             {playbook.metrics.map((metric, index) => (
               <div key={metric.label} className="glass-card-sage p-4">
-                {index === 2 && streakStats.bestStreak > 0 && (
-                  <p className="text-xs text-sage-700 mb-1">🔥 Best: {streakStats.bestStreak} days</p>
+                {index === 2 && (
+                  <p className="text-xs text-sage-700 mb-1">
+                    {streakStats.bestStreak > 0 ? `🔥 Best: ${streakStats.bestStreak} days` : '🎯 Start your streak!'}
+                  </p>
                 )}
                 <p className="text-xs uppercase tracking-wide text-neutral-500 mb-2">{metric.label}</p>
                 <p className="text-2xl font-normal text-black">

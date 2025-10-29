@@ -30,10 +30,19 @@ export default async function handler(req, res) {
       return res.redirect('/login?error=auth_required&message=Please sign in to connect calendar');
     }
 
+    const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+    const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI;
+
+    if (!clientId || !clientSecret || !redirectUri) {
+      console.error('[GOOGLE-OAUTH] Missing OAuth config in callback');
+      return res.redirect('/profile?calendar_error=true&message=' + encodeURIComponent('OAuth configuration error'));
+    }
+
     const oauth2Client = new google.auth.OAuth2(
-      process.env.GOOGLE_OAUTH_CLIENT_ID,
-      process.env.GOOGLE_OAUTH_CLIENT_SECRET,
-      process.env.GOOGLE_OAUTH_REDIRECT_URI
+      clientId,
+      clientSecret,
+      redirectUri
     );
 
     const { tokens } = await oauth2Client.getToken(code);
