@@ -36,8 +36,9 @@ export default async function handler(req, res) {
   try {
     // Validate environment variables
     const kieApiKey = process.env.KIE_API_KEY;
-    const kieEnabled = process.env.USE_KIE_IMAGE === 'true' || Boolean(kieApiKey);
+    const useKieImage = isKieIntegrationEnabled();
     const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+    const hasGeminiKey = Boolean(geminiKey);
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
 
@@ -61,8 +62,8 @@ export default async function handler(req, res) {
 
     console.log('[TRANSFORMATION] Environment validated:', {
       hasKieKey: Boolean(kieApiKey),
-      kieEnabled,
-      hasGeminiKey: Boolean(geminiKey),
+      kieEnabled: useKieImage,
+      hasGeminiKey,
       hasSupabase: Boolean(supabaseUrl && supabaseKey)
     });
 
@@ -110,7 +111,6 @@ export default async function handler(req, res) {
     
     // For KIE: use original image (faster, smaller file size)
     // For Gemini: strip EXIF for security
-    const useKieImage = isKieIntegrationEnabled();
     let sanitizedImageData = imageData;
     let sanitizedMimeType = mimeType;
     
@@ -136,9 +136,6 @@ export default async function handler(req, res) {
     let modelVersion = 'gemini-2.5-flash-image';
 
     // Check if KIE integration is enabled
-    const useKieImage = isKieIntegrationEnabled();
-    const hasGeminiKey = Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY);
-
     if (useKieImage) {
       try {
         console.log('[TRANSFORMATION] Attempting generation via KIE google/nano-banana-edit');
