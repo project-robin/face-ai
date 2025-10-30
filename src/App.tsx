@@ -6,6 +6,7 @@ import { ResultsPage } from './pages/ResultsPage';
 import { UserProfile } from './pages/UserProfile';
 import { ReportDetail } from './pages/ReportDetail';
 import { OnboardingPage } from './pages/OnboardingPage';
+import { WeeklyCheckIn } from './pages/WeeklyCheckIn';
 import { Login } from './components/Login';
 import { Signup } from './components/Signup';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -38,8 +39,8 @@ function Navigation() {
     window.location.href = '/';
   };
 
-  // Hide navigation on auth and onboarding pages
-  if (['/login', '/signup', '/onboarding'].includes(location.pathname)) {
+  // Hide navigation on auth, onboarding, and check-in pages
+  if (['/login', '/signup', '/onboarding'].includes(location.pathname) || location.pathname.startsWith('/check-in/')) {
     return null;
   }
 
@@ -88,7 +89,7 @@ function Navigation() {
 
 function AppContent() {
   const location = useLocation();
-  const hideFooter = ['/login', '/signup', '/profile', '/onboarding'].includes(location.pathname) || location.pathname.startsWith('/report/');
+  const hideFooter = ['/login', '/signup', '/profile', '/onboarding'].includes(location.pathname) || location.pathname.startsWith('/report/') || location.pathname.startsWith('/check-in/');
 
   return (
     <div className="min-h-screen bg-white">
@@ -106,6 +107,7 @@ function AppContent() {
           <Route path="/results" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
           <Route path="/report/:reportId" element={<ProtectedRoute><ReportDetail /></ProtectedRoute>} />
+          <Route path="/check-in/:reportId" element={<ProtectedRoute><WeeklyCheckIn /></ProtectedRoute>} />
         </Routes>
       </div>
 
