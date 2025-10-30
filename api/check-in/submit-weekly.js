@@ -59,14 +59,15 @@ export default async function handler(req, res) {
       }
     }
 
-    // Insert check-in log
+    // Upsert check-in log (handles both new entries and updates to existing "viewed" entries)
+    const today = new Date().toISOString().split('T')[0];
     const { data: checkInData, error: checkInError } = await supabase
       .from('check_in_logs')
-      .insert({
+      .upsert({
         user_id: user.id,
         report_id: reportId,
         check_in_type: 'weekly',
-        check_in_date: new Date().toISOString().split('T')[0],
+        check_in_date: today,
         photo_url: photoUrl,
         notes: notes || null,
         mood_rating: moodRating || null,
@@ -74,6 +75,9 @@ export default async function handler(req, res) {
         viewed_at: new Date().toISOString(),
         completed_form: true,
         week_number: weekNumber || null
+      }, {
+        onConflict: 'user_id, report_id, check_in_type, check_in_date',
+        ignoreDuplicates: false
       })
       .select()
       .single();
