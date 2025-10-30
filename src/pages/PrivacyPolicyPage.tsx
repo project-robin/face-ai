@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { CONTACT_EMAIL } from '../config/company';
 
 export function PrivacyPolicyPage() {
   const sections = [
@@ -40,7 +41,7 @@ export function PrivacyPolicyPage() {
     },
     {
       title: '10. Contact',
-      body: 'For privacy inquiries, data subject requests, or security concerns, email privacy@facescient.ai or write to FACE│SCIENT Privacy, 2100 Market Street, Suite 1200, San Francisco, CA 94114.'
+      body: `For privacy inquiries, data subject requests, or security concerns, email ${CONTACT_EMAIL} or write to FACE│SCIENT Privacy, 2100 Market Street, Suite 1200, San Francisco, CA 94114.`
     }
   ];
 

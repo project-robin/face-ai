@@ -15,6 +15,7 @@ import { DirectAnalysisPage } from './pages/DirectAnalysisPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsOfServicePage } from './pages/TermsOfServicePage';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
+import { ContactPage } from './pages/ContactPage';
 
 function LiveAnnouncer() {
   const location = useLocation();
@@ -28,6 +29,7 @@ function LiveAnnouncer() {
   else if (path === '/signup') msg = 'Signup page loaded.';
   else if (path === '/privacy-policy') msg = 'Privacy policy page loaded.';
   else if (path === '/terms-of-service') msg = 'Terms of service page loaded.';
+  else if (path === '/contact') msg = 'Contact page loaded.';
   else if (path === '/auth/callback') msg = 'Completing sign in.';
   return (
     <div aria-live="polite" role="status" className="sr-only" id="route-change-announcer">
@@ -66,6 +68,9 @@ function Navigation() {
                 <User className="w-4 h-4" />
                 Profile
               </Link>
+              <Link to="/contact" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+                Contact
+              </Link>
               <button
                 onClick={handleSignOut}
                 className="text-sm font-normal text-black hover:text-sage-100 transition-colors flex items-center gap-2"
@@ -78,6 +83,9 @@ function Navigation() {
             <>
               <Link to="/" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
                 Home
+              </Link>
+              <Link to="/contact" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+                Contact
               </Link>
               <Link to="/login" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
                 Sign In
@@ -109,6 +117,7 @@ function AppContent() {
           <Route path="/signup" element={<Signup />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/terms-of-service" element={<TermsOfServicePage />} />
+          <Route path="/contact" element={<ContactPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
           <Route path="/analysis" element={<ProtectedRoute><DirectAnalysisPage /></ProtectedRoute>} />
@@ -130,7 +139,7 @@ function AppContent() {
               <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-neutral-600">
                 <Link to="/privacy-policy" className="hover:text-black transition-colors">Privacy Policy</Link>
                 <Link to="/terms-of-service" className="hover:text-black transition-colors">Terms of Service</Link>
-                <a href="mailto:hello@facescient.ai" className="hover:text-black transition-colors">Contact</a>
+                <Link to="/contact" className="hover:text-black transition-colors">Contact</Link>
               </div>
             </div>
           </div>

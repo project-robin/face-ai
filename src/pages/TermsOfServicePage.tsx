@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { CONTACT_EMAIL } from '../config/company';
 
 export function TermsOfServicePage() {
   const sections = [
@@ -40,7 +41,7 @@ export function TermsOfServicePage() {
     },
     {
       title: '10. Contact',
-      body: 'Questions about these terms can be sent to legal@facescient.ai or by mail to FACE│SCIENT Legal, 2100 Market Street, Suite 1200, San Francisco, CA 94114.'
+      body: `Questions about these terms can be sent to ${CONTACT_EMAIL} or by mail to FACE│SCIENT Legal, 2100 Market Street, Suite 1200, San Francisco, CA 94114.`
     }
   ];
 

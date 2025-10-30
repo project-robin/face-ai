@@ -7,6 +7,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
+import nodemailer from 'nodemailer';
+import { z } from 'zod';
 import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
 import { sanitizeFilename, validateFilename } from './utils/sanitizeFilename.js';
 import { buildTransformationPrompt, validateAnalysisForTransformation } from '../shared/utils/imagePromptBuilder.js';
@@ -55,6 +57,31 @@ for (const envVar of requiredEnvVars) {
     console.error(`❌ CRITICAL: Missing required environment variable: ${envVar}`);
     process.exit(1);
   }
+}
+
+const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'facescient@gmail.com';
+const smtpSecure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : true;
+const smtpPort = process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : smtpSecure ? 465 : 587;
+
+let emailTransporter = null;
+if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+  emailTransporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: smtpPort,
+    secure: smtpSecure,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
+
+  emailTransporter.verify().then(() => {
+    console.log('[EMAIL] SMTP transport verified. Contact form emails enabled.');
+  }).catch((error) => {
+    console.error('[EMAIL] SMTP verification failed:', error);
+  });
+} else {
+  console.warn('[EMAIL] SMTP_USER/SMTP_PASS not set. Contact form emails are disabled.');
 }
 
 // Note: GEMINI_API_KEY is now handled by geminiClientSDK.js
@@ -127,6 +154,13 @@ const apiLimiter = (req, res, next) => next();
 const analysisLimiter = (req, res, next) => next();
 const qualityCheckLimiter = (req, res, next) => next();
 const transformationLimiter = (req, res, next) => next();
+const contactLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 6,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many contact requests. Please try again in a few minutes.',
+});
 
 // Configure multer for file upload handling
 const upload = multer({
@@ -188,6 +222,56 @@ app.get('/health', (req, res) => {
 
 // API Routes
 app.use('/api', apiLimiter);
+
+const contactSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(160),
+  subject: z.string().trim().min(1).max(180),
+  message: z.string().trim().min(10).max(2000),
+  honeypot: z.string().optional().default(''),
+});
+
+app.post('/api/contact', contactLimiter, async (req, res) => {
+  try {
+    if (!emailTransporter) {
+      return res.status(503).json({ error: 'Contact channel temporarily unavailable. Please email facescient@gmail.com directly.' });
+    }
+
+    const parsed = contactSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid contact details provided.' });
+    }
+
+    const { name, email, subject, message, honeypot } = parsed.data;
+
+    if (honeypot && honeypot.trim().length > 0) {
+      return res.status(200).json({ message: 'Message received.' });
+    }
+
+    const sanitizedSubject = subject.replace(/(\r\n|\n|\r)/g, ' ').slice(0, 180);
+
+    await emailTransporter.sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER || CONTACT_EMAIL,
+      to: CONTACT_EMAIL,
+      replyTo: email,
+      subject: `FACE│SCIENT Contact: ${sanitizedSubject}`,
+      text: `New message from ${name} <${email}>\n\nSubject: ${sanitizedSubject}\n\n${message}`,
+      html: `
+        <p><strong>New contact request received.</strong></p>
+        <p><strong>Name:</strong> ${name}</p>
+        <p><strong>Email:</strong> ${email}</p>
+        <p><strong>Subject:</strong> ${sanitizedSubject}</p>
+        <p><strong>Message:</strong></p>
+        <p style="white-space: pre-line;">${message}</p>
+      `,
+    });
+
+    res.json({ message: 'Thanks for reaching out! We will get back to you shortly.' });
+  } catch (error) {
+    console.error('[CONTACT] Failed to send message:', error);
+    res.status(500).json({ error: 'Unable to send your message right now. Please try again later.' });
+  }
+});
 
 /**
  * GET /api/quota-status
