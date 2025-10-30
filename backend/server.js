@@ -17,6 +17,7 @@ import { buildTransformationPrompt, validateAnalysisForTransformation } from '..
 import { supabase, authenticateUserMiddleware } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { FACIAL_ANALYSIS_PROMPT } from '../shared/prompts/facialAnalysisPrompt.js';
+import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
 import { QUALITY_CHECK_PROMPT } from '../shared/prompts/qualityCheckPrompt.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
 import {
@@ -27,7 +28,8 @@ import {
   callGeminiHabitImpactSDK,
   callGeminiProductRecommendationsSDK,
   callGeminiModerationSDK,
-  callGeminiAgingForecastFullSDK
+  callGeminiAgingForecastFullSDK,
+  callGeminiDemographicDetectionSDK
 } from '../shared/gemini/geminiClientSDK.js';
 import { generateKieImageTransformation, isKieIntegrationEnabled } from '../shared/kie/kieImageClient.js';
 
@@ -211,6 +213,64 @@ function logSecurityEvent(eventType, details, userId = null) {
   // You could also store in Supabase security_logs table
 }
 
+async function getLatestAnalysisImageUrl(userId) {
+  try {
+    const { data, error } = await supabase
+      .from('analysis_reports')
+      .select('image_url')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (error) {
+      console.error('[DEMOGRAPHICS] Failed to fetch latest analysis image:', error);
+      return null;
+    }
+
+    return data?.[0]?.image_url || null;
+  } catch (error) {
+    console.error('[DEMOGRAPHICS] Unexpected error fetching analysis image:', error);
+    return null;
+  }
+}
+
+async function getProfileAvatarUrl(userId) {
+  try {
+    const { data, error } = await supabase
+      .from('user_profiles')
+      .select('avatar_url')
+      .eq('id', userId)
+      .limit(1);
+
+    if (error) {
+      console.error('[DEMOGRAPHICS] Failed to fetch profile avatar:', error);
+      return null;
+    }
+
+    return data?.[0]?.avatar_url || null;
+  } catch (error) {
+    console.error('[DEMOGRAPHICS] Unexpected error fetching profile avatar:', error);
+    return null;
+  }
+}
+
+async function fetchImageAsBase64(imageUrl) {
+  const response = await fetch(imageUrl);
+
+  if (!response.ok) {
+    throw new Error(`Failed to download reference image (${response.status})`);
+  }
+
+  const mimeType = response.headers.get('content-type') || 'image/jpeg';
+  const arrayBuffer = await response.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  return {
+    base64: buffer.toString('base64'),
+    mimeType,
+  };
+}
+
 // Health check endpoint
 app.get('/health', (req, res) => {
   res.json({ 
@@ -353,6 +413,81 @@ app.post('/api/check-quality', authenticateUserMiddleware, qualityCheckLimiter, 
     res.status(500).json({ 
       error: 'Failed to check image quality. Please try again.',
       code: 'QUALITY_CHECK_FAILED'
+    });
+  }
+});
+
+/**
+ * POST /api/detect-demographics
+ * Automatically infer ethnicity and skin type using AI
+ */
+app.post('/api/detect-demographics', authenticateUserMiddleware, analysisLimiter, async (req, res) => {
+  try {
+    const { imageData, mimeType, imageUrl } = req.body || {};
+
+    let sanitizedBase64 = null;
+    let sanitizedMimeType = null;
+
+    if (imageData && mimeType) {
+      try {
+        const processed = await processImageForAnalysis(imageData, mimeType);
+        sanitizedBase64 = processed.base64;
+        sanitizedMimeType = processed.mimeType;
+      } catch (error) {
+        console.error('[DEMOGRAPHICS] Provided image payload invalid:', error);
+        return res.status(400).json({
+          status: 'invalid-image',
+          error: 'Provided image data could not be processed. Please supply a valid image.',
+        });
+      }
+    } else {
+      const fallbackUrl = imageUrl
+        || await getLatestAnalysisImageUrl(req.user.id)
+        || await getProfileAvatarUrl(req.user.id);
+
+      if (!fallbackUrl) {
+        return res.status(202).json({
+          status: 'pending',
+          message: 'No reference image available yet. Upload a clear, front-facing photo to enable automatic detection.',
+        });
+      }
+
+      try {
+        const downloaded = await fetchImageAsBase64(fallbackUrl);
+        const processed = await processImageForAnalysis(downloaded.base64, downloaded.mimeType);
+        sanitizedBase64 = processed.base64;
+        sanitizedMimeType = processed.mimeType;
+      } catch (error) {
+        console.error('[DEMOGRAPHICS] Failed to process reference image:', error);
+        return res.status(202).json({
+          status: 'pending',
+          message: 'Unable to process the reference image. Please upload a new, well-lit portrait to continue.',
+        });
+      }
+    }
+
+    if (!sanitizedBase64 || !sanitizedMimeType) {
+      return res.status(500).json({
+        status: 'error',
+        error: 'Reference image unavailable for demographic detection.',
+      });
+    }
+
+    const detection = await callGeminiDemographicDetectionSDK({
+      prompt: DEMOGRAPHIC_DETECTION_PROMPT,
+      imageData: sanitizedBase64,
+      mimeType: sanitizedMimeType,
+    });
+
+    res.json({
+      status: 'success',
+      detection,
+    });
+  } catch (error) {
+    console.error('[DEMOGRAPHICS] Detection error:', error);
+    res.status(500).json({
+      status: 'error',
+      error: 'Failed to detect demographics. Please try again shortly.',
     });
   }
 });

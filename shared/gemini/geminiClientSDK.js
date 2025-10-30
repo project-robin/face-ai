@@ -26,7 +26,8 @@ import {
   HabitImpactSchema,
   ProductRecommendationSchema,
   ModerationResultSchema,
-  AgingForecastFullSchema
+  AgingForecastFullSchema,
+  DemographicDetectionSchema
 } from '../schemas/analysisSchemas.js';
 import { generateImageTransformation } from './geminiImageClientREST.js';
 
@@ -101,6 +102,58 @@ export async function callGeminiAnalysisSDK({ prompt, imageData, mimeType }) {
     }
     
     throw new Error(`Gemini API request failed: ${error.message}`);
+  }
+}
+
+/**
+ * Call Gemini API for demographic detection (ethnicity & skin type)
+ * @param {Object} params
+ * @param {string} params.prompt - Detection prompt
+ * @param {string} params.imageData - Base64 encoded image data (no data URL prefix)
+ * @param {string} params.mimeType - MIME type of the image
+ * @returns {Promise<Object>} Validated demographic detection result
+ */
+export async function callGeminiDemographicDetectionSDK({ prompt, imageData, mimeType }) {
+  try {
+    const model = google('gemini-2.5-flash', {
+      apiKey: getGeminiApiKey(),
+    });
+
+    const result = await generateObject({
+      model,
+      schema: DemographicDetectionSchema,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            {
+              type: 'file',
+              data: imageData,
+              mediaType: mimeType,
+            },
+          ],
+        },
+      ],
+      temperature: 0.25,
+      topK: 16,
+      topP: 0.8,
+      maxTokens: 512,
+    });
+
+    return result.object;
+  } catch (error) {
+    console.error('Vercel AI SDK Demographic Detection error:', error);
+
+    if (error.message?.includes('API key')) {
+      throw new Error('Invalid Gemini API key');
+    }
+
+    if (error.message?.includes('quota')) {
+      throw new Error('Gemini API quota exceeded');
+    }
+
+    throw new Error(`Demographic detection failed: ${error.message}`);
   }
 }
 

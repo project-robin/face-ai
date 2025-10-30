@@ -141,13 +141,13 @@ export const profileService = {
   updateDemographics: async (
     userId: string,
     demographics: {
-      age?: number;
-      date_of_birth?: string;
-      gender?: string;
-      ethnicity?: string;
-      skin_type?: string;
-      lifestyle_factors?: string;
-      health_goals?: string;
+      age?: number | null;
+      date_of_birth?: string | null;
+      gender?: string | null;
+      ethnicity?: string | null;
+      skin_type?: string | null;
+      lifestyle_factors?: string | null;
+      health_goals?: string | null;
       onboarding_completed?: boolean;
     }
   ) => {

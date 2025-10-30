@@ -128,3 +128,19 @@ export const AgingForecastFullSchema = z.object({
   prevention_plan: z.array(z.string()).describe('Recommended prevention strategies')
 });
 
+/**
+ * Demographic Detection Schema
+ * Structured output for automated ethnicity and skin type inference
+ */
+export const DemographicDetectionSchema = z.object({
+  ethnicity: z.string().nullable().describe('Predicted ethnic background slug (e.g., caucasian, east-asian)'),
+  ethnicityConfidence: z.number().min(0).max(1).nullable().describe('Confidence score for ethnicity prediction (0-1)'),
+  skinType: z.string().nullable().describe('Predicted skin type slug (oily, dry, combination, normal, sensitive)'),
+  skinTypeConfidence: z.number().min(0).max(1).nullable().describe('Confidence score for skin type prediction (0-1)'),
+  fitzpatrickType: z.enum([
+    'i', 'ii', 'iii', 'iv', 'v', 'vi'
+  ]).nullable().describe('Optional Fitzpatrick phototype classification (i-vi)'),
+  explanation: z.string().optional().describe('Brief explanation of the AI inference for transparency'),
+  reviewRecommended: z.boolean().optional().default(false).describe('Whether manual review is recommended due to uncertainty')
+});
+

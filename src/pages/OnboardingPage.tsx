@@ -1,77 +1,253 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { profileService } from '../services/supabaseClient';
-import { User, Calendar, Users, Droplet, Heart, Target, CheckCircle, ArrowRight } from 'lucide-react';
+import useDemographicsDetection from '../hooks/useDemographicsDetection';
+import {
+  User,
+  Calendar,
+  Heart,
+  Target,
+  CheckCircle,
+  ArrowRight,
+  Sparkles,
+  Loader2,
+  AlertCircle,
+  ShieldCheck,
+  ChevronLeft,
+} from 'lucide-react';
+
+const STEPS = ['gender', 'age', 'lifestyle', 'goals', 'complete'] as const;
+
+const ETHNICITY_LABELS: Record<string, string> = {
+  caucasian: 'Caucasian / European',
+  african: 'African / African American',
+  'east-asian': 'East Asian',
+  'south-asian': 'South Asian',
+  hispanic: 'Hispanic / Latino',
+  'middle-eastern': 'Middle Eastern',
+  mixed: 'Mixed / Multiracial',
+  other: 'Other',
+  'prefer-not-to-say': 'Prefer not to say',
+};
+
+const SKIN_TYPE_LABELS: Record<string, string> = {
+  oily: 'Oily',
+  dry: 'Dry',
+  combination: 'Combination',
+  normal: 'Normal',
+  sensitive: 'Sensitive',
+};
+
+const cardVariants = {
+  initial: { opacity: 0, y: 24 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -20 },
+};
+
+function formatEthnicity(value?: string | null) {
+  if (!value) return 'Not detected yet';
+  return ETHNICITY_LABELS[value] || value.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function formatSkinType(value?: string | null) {
+  if (!value) return 'Not detected yet';
+  return SKIN_TYPE_LABELS[value] || value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function formatFitzpatrick(value?: string | null) {
+  if (!value) return null;
+  return `Fitzpatrick ${value.toUpperCase()}`;
+}
+
+function formatConfidence(value?: number | null) {
+  if (value == null) return null;
+  return `${Math.round(value * 100)}%`;
+}
 
 export function OnboardingPage() {
   const { user, profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
 
+  const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState({
-    age: '',
     gender: '',
-    ethnicity: '',
-    skin_type: '',
-    lifestyle_factors: '',
-    health_goals: '',
+    age: '',
+    lifestyle: '',
+    goals: '',
   });
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const [persistedDetectionKey, setPersistedDetectionKey] = useState<string | null>(null);
 
-  // Pre-fill form if editing existing profile
+  const isEditing = Boolean(profile?.onboarding_completed);
+
   useEffect(() => {
-    if (profile && profile.onboarding_completed) {
-      setIsEditing(true);
-      setFormData({
-        age: profile.age?.toString() || '',
-        gender: profile.gender || '',
-        ethnicity: profile.ethnicity || '',
-        skin_type: profile.skin_type || '',
-        lifestyle_factors: profile.lifestyle_factors || '',
-        health_goals: profile.health_goals || '',
-      });
-    }
+    if (!profile) return;
+
+    setFormData({
+      gender: profile.gender === 'female' || profile.gender === 'male' ? profile.gender : '',
+      age: profile.age?.toString() ?? '',
+      lifestyle: profile.lifestyle_factors ?? '',
+      goals: profile.health_goals ?? '',
+    });
   }, [profile]);
 
-  const handleChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const {
+    status: detectionStatus,
+    detection: detectionData,
+    message: detectionMessage,
+    error: detectionError,
+    isLoading: detectionLoading,
+    retry: retryDetection,
+  } = useDemographicsDetection({
+    enabled: Boolean(user),
+    imageUrl: profile?.avatar_url ?? undefined,
+    initialEthnicity: profile?.ethnicity,
+    initialSkinType: profile?.skin_type,
+  });
+
+  useEffect(() => {
+    if (!user || detectionStatus !== 'success' || !detectionData) {
+      return;
+    }
+
+    const key = `${detectionData.ethnicity ?? 'null'}|${detectionData.skinType ?? 'null'}`;
+    if (!detectionData.ethnicity && !detectionData.skinType) {
+      return;
+    }
+
+    if (persistedDetectionKey === key) {
+      return;
+    }
+
+    const profileKey = `${profile?.ethnicity ?? 'null'}|${profile?.skin_type ?? 'null'}`;
+    if (profileKey === key) {
+      setPersistedDetectionKey(key);
+      return;
+    }
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const { error: updateError } = await profileService.updateDemographics(user.id, {
+          ethnicity: detectionData.ethnicity ?? null,
+          skin_type: detectionData.skinType ?? null,
+        });
+
+        if (updateError) {
+          throw updateError;
+        }
+
+        if (!cancelled) {
+          setPersistedDetectionKey(key);
+          await refreshProfile();
+        }
+      } catch (err) {
+        console.error('[DEMOGRAPHICS] Auto-save failed:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [detectionData, detectionStatus, persistedDetectionKey, profile?.ethnicity, profile?.skin_type, refreshProfile, user]);
+
+  const stepsWithoutComplete = STEPS.length - 1;
+  const progressIndex = Math.min(currentStep, stepsWithoutComplete);
+  const progressPercent = Math.round((progressIndex / stepsWithoutComplete) * 100);
+
+  const genderOptions = useMemo(
+    () => [
+      {
+        value: 'female' as const,
+        label: 'Female',
+        description: 'Optimized for feminine anthropometric benchmarks and care pathways.',
+      },
+      {
+        value: 'male' as const,
+        label: 'Male',
+        description: 'Tailors analysis towards masculine structure and grooming cues.',
+      },
+    ],
+    []
+  );
+
+  const lifestyleOptions = useMemo(
+    () => [
+      { value: '', label: 'Select lifestyle (optional)' },
+      { value: 'active', label: 'Active (regular exercise)' },
+      { value: 'moderate', label: 'Moderate activity' },
+      { value: 'sedentary', label: 'Sedentary' },
+      { value: 'athlete', label: 'Athlete / High performance' },
+    ],
+    []
+  );
+
+  const isAgeValid = useMemo(() => {
+    const ageNumber = Number.parseInt(formData.age, 10);
+    return !Number.isNaN(ageNumber) && ageNumber >= 13 && ageNumber <= 120;
+  }, [formData.age]);
+
+  const goToStep = (index: number) => {
+    setCurrentStep(Math.min(Math.max(index, 0), STEPS.length - 1));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGenderSelect = (value: 'female' | 'male') => {
+    setFormData((prev) => ({ ...prev, gender: value }));
     setError(null);
+    goToStep(1);
+  };
 
+  const handleAgeContinue = () => {
+    if (!isAgeValid) {
+      setError('Please enter a valid age between 13 and 120.');
+      return;
+    }
+    setError(null);
+    goToStep(2);
+  };
+
+  const handleLifestyleContinue = () => {
+    setError(null);
+    goToStep(3);
+  };
+
+  const handleSubmitFlow = async (overrides?: Partial<typeof formData>) => {
     if (!user) {
-      setError('You must be logged in to complete onboarding');
+      setError('You must be logged in to continue.');
       return;
     }
 
-    // Validate required fields
-    if (!formData.age || !formData.gender || !formData.ethnicity) {
-      setError('Please fill in all required fields (Age, Gender, Ethnicity)');
+    const payload = { ...formData, ...overrides };
+    const ageNumber = Number.parseInt(payload.age, 10);
+
+    if (!payload.gender) {
+      setError('Please select a gender to continue.');
+      goToStep(0);
       return;
     }
 
-    // Validate age
-    const ageNum = parseInt(formData.age);
-    if (isNaN(ageNum) || ageNum < 13 || ageNum > 120) {
-      setError('Please enter a valid age between 13 and 120');
+    if (Number.isNaN(ageNumber) || ageNumber < 13 || ageNumber > 120) {
+      setError('Please enter a valid age between 13 and 120.');
+      goToStep(1);
       return;
     }
 
-    setLoading(true);
+    setIsSubmitting(true);
+    setError(null);
 
     try {
       const { error: updateError } = await profileService.updateDemographics(user.id, {
-        age: ageNum,
-        gender: formData.gender,
-        ethnicity: formData.ethnicity,
-        skin_type: formData.skin_type || null,
-        lifestyle_factors: formData.lifestyle_factors || null,
-        health_goals: formData.health_goals || null,
+        age: ageNumber,
+        gender: payload.gender,
+        lifestyle_factors: payload.lifestyle || null,
+        health_goals: payload.goals || null,
+        ethnicity: detectionData?.ethnicity ?? profile?.ethnicity ?? null,
+        skin_type: detectionData?.skinType ?? profile?.skin_type ?? null,
         onboarding_completed: true,
       });
 
@@ -79,39 +255,134 @@ export function OnboardingPage() {
         throw updateError;
       }
 
+      setFormData(payload);
       await refreshProfile();
-      
-      // Navigate based on context
-      if (isEditing) {
-        navigate('/profile'); // Return to profile page after editing
-      } else {
-        navigate('/analysis'); // Go to analysis after initial onboarding
-      }
-    } catch (err: any) {
-      console.error('Onboarding error:', err);
-      setError(err.message || 'Failed to save profile information');
+      setCompleted(true);
+      goToStep(STEPS.length - 1);
+    } catch (err) {
+      console.error('Onboarding save error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to save your onboarding details.';
+      setError(message);
     } finally {
-      setLoading(false);
+      setIsSubmitting(false);
     }
   };
 
-  const handleSkip = async () => {
-    if (!user) return;
-    
-    setLoading(true);
-    try {
-      await profileService.updateDemographics(user.id, {
-        onboarding_completed: true,
-      });
-      await refreshProfile();
-      navigate('/analysis');
-    } catch (err) {
-      console.error('Skip onboarding error:', err);
-      navigate('/analysis');
-    } finally {
-      setLoading(false);
-    }
+  const handleSkipGoals = () => handleSubmitFlow({ goals: '' });
+  const handleGoalsSubmit = () => handleSubmitFlow();
+
+  const handleBack = () => {
+    if (currentStep === 0 || isSubmitting) return;
+    goToStep(currentStep - 1);
   };
+
+  const handlePrimaryCompletion = () => {
+    const target = isEditing ? '/profile' : '/analysis';
+    navigate(target);
+  };
+
+  const handleSecondaryCompletion = () => {
+    const target = isEditing ? '/analysis' : '/';
+    navigate(target);
+  };
+
+  const resolvedDetectionStatus = detectionStatus === 'idle' && detectionLoading ? 'detecting' : detectionStatus;
+
+  const detectionBanner = () => {
+    if (currentStep === STEPS.length - 1) {
+      return null;
+    }
+
+    if (resolvedDetectionStatus === 'success' && detectionData) {
+      const summaryParts = [
+        detectionData.ethnicity ? formatEthnicity(detectionData.ethnicity) : null,
+        detectionData.skinType ? `${formatSkinType(detectionData.skinType)} skin` : null,
+      ].filter(Boolean);
+
+      const confidenceParts = [
+        detectionData.ethnicityConfidence != null ? `Ethnicity ${formatConfidence(detectionData.ethnicityConfidence)}` : null,
+        detectionData.skinTypeConfidence != null ? `Skin ${formatConfidence(detectionData.skinTypeConfidence)}` : null,
+        formatFitzpatrick(detectionData.fitzpatrickType),
+      ].filter(Boolean);
+
+      return (
+        <div className="glass-card-sage border border-sage-100/50 rounded-xl p-4 sm:p-5">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-sage-50 flex items-center justify-center flex-shrink-0">
+                <ShieldCheck className="w-4 h-4 text-sage-100" />
+              </div>
+              <div>
+                <p className="text-sm text-black font-medium tracking-tight">
+                  Auto-detected: {summaryParts.length > 0 ? summaryParts.join(' • ') : 'Calibrating...'}
+                </p>
+                {confidenceParts.length > 0 && (
+                  <p className="text-xs text-neutral-600 mt-1">{confidenceParts.join(' • ')}</p>
+                )}
+                {detectionData.explanation && (
+                  <p className="text-xs text-neutral-500 mt-2 leading-relaxed">
+                    {detectionData.explanation}
+                  </p>
+                )}
+              </div>
+            </div>
+            {detectionData.reviewRecommended && (
+              <span className="text-xs text-neutral-600 bg-white/70 border border-neutral-200 px-3 py-1 rounded-full">
+                Manual review recommended
+              </span>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    if (resolvedDetectionStatus === 'pending') {
+      return (
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-neutral-500" />
+            <span>{detectionMessage || 'Upload a clear, front-facing photo to enable automatic detection.'}</span>
+          </div>
+          <button
+            type="button"
+            onClick={retryDetection}
+            className="text-sm font-medium text-black underline-offset-4 hover:underline"
+            disabled={detectionLoading}
+          >
+            Retry detection
+          </button>
+        </div>
+      );
+    }
+
+    if (resolvedDetectionStatus === 'error') {
+      return (
+        <div className="rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4" />
+            <span>{detectionError || 'We could not detect your demographics automatically.'}</span>
+          </div>
+          <button
+            type="button"
+            onClick={retryDetection}
+            className="text-sm font-medium underline-offset-4 hover:underline"
+            disabled={detectionLoading}
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="rounded-xl border border-neutral-200 bg-white/70 px-4 py-3 text-sm text-neutral-600 flex items-center gap-2">
+        <Loader2 className="w-4 h-4 animate-spin text-neutral-500" />
+        <span>Detecting your skin type and ethnic background...</span>
+      </div>
+    );
+  };
+
+  const showBackButton = currentStep > 0 && currentStep < STEPS.length - 1;
 
   return (
     <div className="min-h-screen bg-liquid flex items-center justify-center px-6 py-12">
@@ -121,229 +392,339 @@ export function OnboardingPage() {
         transition={{ duration: 0.6 }}
         className="w-full max-w-3xl relative z-10"
       >
-        {/* Header */}
         <div className="text-center mb-8">
           <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
+            initial={{ opacity: 0, scale: 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.2, duration: 0.5 }}
+            transition={{ delay: 0.15, duration: 0.45 }}
             className="inline-flex items-center justify-center w-16 h-16 bg-sage-50 rounded-full mb-6"
           >
             <User className="w-8 h-8 text-sage-100" />
           </motion.div>
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-normal text-black mb-4 tracking-tight">
-            {isEditing ? 'Edit Your Profile' : 'Welcome to FACE│SCIENT'}
+            {isEditing ? 'Refresh Your Profile' : 'Welcome to FACE│SCIENT'}
           </h1>
           <p className="text-base sm:text-lg text-neutral-600 max-w-2xl mx-auto leading-relaxed">
-            {isEditing 
-              ? 'Update your demographic information to continue receiving personalized facial analysis results.'
-              : 'Help us personalize your facial analysis by sharing a few details about yourself. This enables more accurate, demographic-specific insights.'}
+            {isEditing
+              ? 'Keep your personalization settings up to date so every analysis reflects your latest goals and context.'
+              : 'A few quick steps help us tailor facial insights, care guidance, and lifestyle recommendations uniquely to you.'}
           </p>
         </div>
 
-        {/* Form Card */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.6 }}
-          className="glass-card p-8 sm:p-10 md:p-12"
+          transition={{ delay: 0.25, duration: 0.45 }}
+          className="glass-card p-6 sm:p-8 md:p-10"
         >
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="bg-error-50 border border-error-200 rounded-lg p-4"
-              >
-                <p className="text-sm text-error-700">{error}</p>
-              </motion.div>
-            )}
-
-            {/* Age */}
-            <div>
-              <label htmlFor="age" className="flex items-center gap-2 text-sm font-normal text-black mb-2">
-                <Calendar className="w-4 h-4 text-neutral-500" />
-                Age <span className="text-error-600">*</span>
-              </label>
-              <input
-                id="age"
-                type="number"
-                min="13"
-                max="120"
-                value={formData.age}
-                onChange={(e) => handleChange('age', e.target.value)}
-                required
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent text-black"
-                placeholder="Enter your age"
+          <div className="mb-6">
+            <div className="flex items-center justify-between text-xs font-medium tracking-wide text-neutral-500 mb-2">
+              <span>Step {Math.min(currentStep + 1, STEPS.length - 1)} of {STEPS.length - 1}</span>
+              <span>{progressPercent}%</span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-neutral-200 overflow-hidden">
+              <div
+                className="h-full bg-black transition-all duration-500"
+                style={{ width: `${progressPercent}%` }}
               />
             </div>
+          </div>
 
-            {/* Gender */}
-            <div>
-              <label htmlFor="gender" className="flex items-center gap-2 text-sm font-normal text-black mb-2">
-                <Users className="w-4 h-4 text-neutral-500" />
-                Gender <span className="text-error-600">*</span>
-              </label>
-              <select
-                id="gender"
-                value={formData.gender}
-                onChange={(e) => handleChange('gender', e.target.value)}
-                required
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent text-black bg-white"
-              >
-                <option value="">Select gender</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="non-binary">Non-binary</option>
-                <option value="prefer-not-to-say">Prefer not to say</option>
-              </select>
-            </div>
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="mb-6 rounded-lg border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700"
+            >
+              {error}
+            </motion.div>
+          )}
 
-            {/* Ethnicity */}
-            <div>
-              <label htmlFor="ethnicity" className="flex items-center gap-2 text-sm font-normal text-black mb-2">
-                <Users className="w-4 h-4 text-neutral-500" />
-                Ethnic Background <span className="text-error-600">*</span>
-              </label>
-              <select
-                id="ethnicity"
-                value={formData.ethnicity}
-                onChange={(e) => handleChange('ethnicity', e.target.value)}
-                required
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent text-black bg-white"
-              >
-                <option value="">Select ethnic background</option>
-                <option value="caucasian">Caucasian/European</option>
-                <option value="african">African/African American</option>
-                <option value="east-asian">East Asian</option>
-                <option value="south-asian">South Asian</option>
-                <option value="hispanic">Hispanic/Latino</option>
-                <option value="middle-eastern">Middle Eastern</option>
-                <option value="mixed">Mixed/Multiracial</option>
-                <option value="other">Other</option>
-                <option value="prefer-not-to-say">Prefer not to say</option>
-              </select>
-              <p className="mt-1 text-xs text-neutral-500">
-                This helps apply appropriate cephalometric standards for accurate analysis
-              </p>
-            </div>
+          {detectionBanner()}
 
-            {/* Skin Type */}
-            <div>
-              <label htmlFor="skin_type" className="flex items-center gap-2 text-sm font-normal text-black mb-2">
-                <Droplet className="w-4 h-4 text-neutral-500" />
-                Skin Type
-              </label>
-              <select
-                id="skin_type"
-                value={formData.skin_type}
-                onChange={(e) => handleChange('skin_type', e.target.value)}
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent text-black bg-white"
-              >
-                <option value="">Select skin type (optional)</option>
-                <option value="oily">Oily</option>
-                <option value="dry">Dry</option>
-                <option value="combination">Combination</option>
-                <option value="normal">Normal</option>
-                <option value="sensitive">Sensitive</option>
-              </select>
-            </div>
-
-            {/* Lifestyle Factors */}
-            <div>
-              <label htmlFor="lifestyle_factors" className="flex items-center gap-2 text-sm font-normal text-black mb-2">
-                <Heart className="w-4 h-4 text-neutral-500" />
-                Lifestyle Factors
-              </label>
-              <select
-                id="lifestyle_factors"
-                value={formData.lifestyle_factors}
-                onChange={(e) => handleChange('lifestyle_factors', e.target.value)}
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent text-black bg-white"
-              >
-                <option value="">Select lifestyle (optional)</option>
-                <option value="active">Active (regular exercise)</option>
-                <option value="moderate">Moderate activity</option>
-                <option value="sedentary">Sedentary</option>
-                <option value="athlete">Athlete/High performance</option>
-              </select>
-              <p className="mt-1 text-xs text-neutral-500">
-                Helps provide relevant skincare and wellness recommendations
-              </p>
-            </div>
-
-            {/* Health Goals */}
-            <div>
-              <label htmlFor="health_goals" className="flex items-center gap-2 text-sm font-normal text-black mb-2">
-                <Target className="w-4 h-4 text-neutral-500" />
-                Health & Beauty Goals
-              </label>
-              <textarea
-                id="health_goals"
-                value={formData.health_goals}
-                onChange={(e) => handleChange('health_goals', e.target.value)}
-                rows={3}
-                className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent text-black resize-none"
-                placeholder="e.g., Improve skin texture, reduce fine lines, enhance facial symmetry..."
-              />
-              <p className="mt-1 text-xs text-neutral-500">
-                Optional: Share your goals for personalized recommendations
-              </p>
-            </div>
-
-            {/* Buttons */}
-            <div className="flex flex-col sm:flex-row gap-4 pt-4">
-              {!isEditing && (
-                <button
-                  type="button"
-                  onClick={handleSkip}
-                  disabled={loading}
-                  className="flex-1 px-8 py-3 border border-neutral-300 text-black rounded-lg hover:bg-neutral-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-normal"
+          <div className="mt-6">
+            <AnimatePresence mode="wait">
+              {currentStep === 0 && (
+                <motion.div
+                  key="step-gender"
+                  variants={cardVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  transition={{ duration: 0.35 }}
                 >
-                  Skip for now
-                </button>
+                  <p className="text-sm text-neutral-600 mb-6">
+                    Select the option that aligns best so we can calibrate your baseline metrics instantly.
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {genderOptions.map((option) => {
+                      const isActive = formData.gender === option.value;
+                      return (
+                        <motion.button
+                          key={option.value}
+                          type="button"
+                          onClick={() => handleGenderSelect(option.value)}
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.99 }}
+                          className={`group relative overflow-hidden rounded-xl border px-5 py-6 text-left transition-all duration-300 ${
+                            isActive
+                              ? 'border-black bg-black text-white shadow-[0_20px_60px_-30px_rgba(0,0,0,0.45)]'
+                              : 'border-neutral-200 bg-white hover:border-black/40 hover:bg-neutral-50'
+                          }`}
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-lg font-medium tracking-tight">{option.label}</span>
+                              {isActive && <CheckCircle className="w-5 h-5" />}
+                            </div>
+                            <p
+                              className={`text-sm leading-relaxed ${
+                                isActive ? 'text-white/80' : 'text-neutral-600'
+                              }`}
+                            >
+                              {option.description}
+                            </p>
+                          </div>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
               )}
-              {isEditing && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/profile')}
-                  disabled={loading}
-                  className="flex-1 px-8 py-3 border border-neutral-300 text-black rounded-lg hover:bg-neutral-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-normal"
+
+              {currentStep === 1 && (
+                <motion.div
+                  key="step-age"
+                  variants={cardVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  transition={{ duration: 0.35 }}
                 >
-                  Cancel
-                </button>
+                  <label htmlFor="age" className="flex items-center gap-2 text-sm font-medium text-black mb-3">
+                    <Calendar className="w-4 h-4 text-neutral-500" /> How old are you?
+                  </label>
+                  <div className="flex items-center gap-4">
+                    <input
+                      id="age"
+                      name="age"
+                      type="number"
+                      min={13}
+                      max={120}
+                      value={formData.age}
+                      onChange={(event) => setFormData((prev) => ({ ...prev, age: event.target.value }))}
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-4 py-3 text-lg text-black focus:border-black focus:outline-none focus:ring-2 focus:ring-black/10"
+                      placeholder="Enter your age"
+                    />
+                  </div>
+                  <p className="text-xs text-neutral-500 mt-2">
+                    Age helps us apply the right aging models and skin biology assumptions.
+                  </p>
+                  <div className="mt-8 flex items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      onClick={handleBack}
+                      className="flex items-center gap-2 text-sm text-neutral-600 hover:text-black"
+                      disabled={isSubmitting}
+                    >
+                      <ChevronLeft className="w-4 h-4" /> Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAgeContinue}
+                      className="btn-glass px-6 py-2 text-sm"
+                      disabled={!isAgeValid || isSubmitting}
+                    >
+                      Continue
+                    </button>
+                  </div>
+                </motion.div>
               )}
+
+              {currentStep === 2 && (
+                <motion.div
+                  key="step-lifestyle"
+                  variants={cardVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  transition={{ duration: 0.35 }}
+                >
+                  <label htmlFor="lifestyle" className="flex items-center gap-2 text-sm font-medium text-black mb-3">
+                    <Heart className="w-4 h-4 text-neutral-500" /> Describe your lifestyle
+                  </label>
+                  <select
+                    id="lifestyle"
+                    name="lifestyle"
+                    value={formData.lifestyle}
+                    onChange={(event) => setFormData((prev) => ({ ...prev, lifestyle: event.target.value }))}
+                    className="w-full rounded-lg border border-neutral-200 bg-white px-4 py-3 text-black focus:border-black focus:outline-none focus:ring-2 focus:ring-black/10"
+                  >
+                    {lifestyleOptions.map((option) => (
+                      <option key={option.value || 'blank'} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-neutral-500 mt-2">
+                    Lifestyle insights help us calibrate recommendations for recovery, skin resilience, and energy balance.
+                  </p>
+                  <div className="mt-8 flex items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      onClick={handleBack}
+                      className="flex items-center gap-2 text-sm text-neutral-600 hover:text-black"
+                      disabled={isSubmitting}
+                    >
+                      <ChevronLeft className="w-4 h-4" /> Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLifestyleContinue}
+                      className="btn-glass px-6 py-2 text-sm"
+                      disabled={isSubmitting}
+                    >
+                      Continue
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+
+              {currentStep === 3 && (
+                <motion.div
+                  key="step-goals"
+                  variants={cardVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  transition={{ duration: 0.35 }}
+                >
+                  <label htmlFor="goals" className="flex items-center gap-2 text-sm font-medium text-black mb-3">
+                    <Target className="w-4 h-4 text-neutral-500" /> Health & beauty goals
+                  </label>
+                  <textarea
+                    id="goals"
+                    name="goals"
+                    rows={4}
+                    value={formData.goals}
+                    onChange={(event) => setFormData((prev) => ({ ...prev, goals: event.target.value }))}
+                    placeholder="e.g., Improve skin texture, reduce fine lines, enhance jawline definition, optimize sleep hygiene..."
+                    className="w-full rounded-lg border border-neutral-200 bg-white px-4 py-3 text-sm text-black focus:border-black focus:outline-none focus:ring-2 focus:ring-black/10"
+                  />
+                  <p className="text-xs text-neutral-500 mt-2">
+                    Share as much or as little as you like. Specific goals help the AI prioritize your roadmap.
+                  </p>
+                  <div className="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={handleBack}
+                      className="flex items-center gap-2 text-sm text-neutral-600 hover:text-black"
+                      disabled={isSubmitting}
+                    >
+                      <ChevronLeft className="w-4 h-4" /> Back
+                    </button>
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <button
+                        type="button"
+                        onClick={handleSkipGoals}
+                        className="rounded-lg border border-neutral-300 px-6 py-2 text-sm text-black hover:bg-neutral-50 disabled:opacity-60"
+                        disabled={isSubmitting}
+                      >
+                        Skip for now
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleGoalsSubmit}
+                        className="btn-glass px-6 py-2 text-sm flex items-center gap-2"
+                        disabled={isSubmitting}
+                      >
+                        {isSubmitting ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" /> Saving
+                          </>
+                        ) : (
+                          <>
+                            Complete setup <ArrowRight className="w-4 h-4" />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              {currentStep === 4 && (
+                <motion.div
+                  key="step-complete"
+                  variants={cardVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  transition={{ duration: 0.35 }}
+                  className="text-center"
+                >
+                  <div className="flex flex-col items-center">
+                    <div className="w-16 h-16 rounded-full bg-sage-50 flex items-center justify-center mb-5">
+                      <Sparkles className="w-7 h-7 text-sage-100" />
+                    </div>
+                    <h2 className="text-3xl sm:text-4xl font-normal text-black tracking-tight mb-3">
+                      Welcome to FACE│SCIENT!
+                    </h2>
+                    <p className="text-sm sm:text-base text-neutral-600 max-w-md mx-auto leading-relaxed">
+                      {completed
+                        ? 'Your personalization profile is saved. We have everything we need to provide tailored insights for your next analysis.'
+                        : 'Profile saved. You can revisit and refine your preferences anytime from your profile.'}
+                    </p>
+                    {detectionData && (
+                      <div className="mt-6 glass-card-sage border border-sage-100/60 px-5 py-4 rounded-xl text-sm text-neutral-700">
+                        <p className="font-medium text-black mb-1">
+                          Auto calibration ready
+                        </p>
+                        <p>
+                          {formatEthnicity(detectionData.ethnicity)} • {formatSkinType(detectionData.skinType)}
+                          {detectionData.fitzpatrickType ? ` • ${formatFitzpatrick(detectionData.fitzpatrickType)}` : ''}
+                        </p>
+                      </div>
+                    )}
+                    <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handlePrimaryCompletion}
+                        className="btn-glass px-6 py-2 text-sm flex items-center gap-2"
+                      >
+                        {isEditing ? 'Return to profile' : 'Start your first analysis'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSecondaryCompletion}
+                        className="rounded-lg border border-neutral-300 px-6 py-2 text-sm text-black hover:bg-neutral-50"
+                      >
+                        {isEditing ? 'Go to analysis' : 'Explore later'}
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {showBackButton && (
+            <div className="mt-6 flex justify-start">
               <button
-                type="submit"
-                disabled={loading}
-                className="flex-1 px-8 py-3 btn-glass flex items-center justify-center gap-2"
+                type="button"
+                onClick={handleBack}
+                className="flex items-center gap-2 text-xs uppercase tracking-wider text-neutral-500 hover:text-black"
+                disabled={isSubmitting}
               >
-                {loading ? (
-                  'Saving...'
-                ) : (
-                  <>
-                    <CheckCircle className="w-5 h-5" />
-                    {isEditing ? 'Update Profile' : 'Complete Setup'}
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
+                <ChevronLeft className="w-4 h-4" /> Back
               </button>
             </div>
-          </form>
-        </motion.div>
-
-        {/* Privacy Notice */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.8 }}
-          className="mt-6 text-center"
-        >
-          <p className="text-xs text-neutral-500 max-w-xl mx-auto">
-            🔒 Your information is encrypted and used solely to improve analysis accuracy. We never share your personal data with third parties.
-          </p>
+          )}
         </motion.div>
       </motion.div>
     </div>
   );
 }
+
+export default OnboardingPage;
