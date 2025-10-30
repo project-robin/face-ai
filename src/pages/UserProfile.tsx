@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
-import { reportsService } from '../services/supabaseClient';
+import { reportsService, supabase } from '../services/supabaseClient';
 import { User, LogOut, FileText, Calendar, TrendingUp, Eye, Users, Droplet, Heart, Target, Edit3 } from 'lucide-react';
+import { StreakWidget } from '../components/dashboard/StreakWidget';
+import { NextCheckInCountdown } from '../components/dashboard/NextCheckInCountdown';
+import { CheckInHistory } from '../components/dashboard/CheckInHistory';
+import { ProgressPhotoGallery } from '../components/dashboard/ProgressPhotoGallery';
 
 interface Report {
   id: string;
@@ -15,10 +19,34 @@ interface Report {
   skin_quality?: number;
 }
 
+interface CheckInData {
+  id: string;
+  check_in_date: string;
+  completed_form: boolean;
+  mood_rating: number | null;
+  notes: string | null;
+  photo_url: string | null;
+  week_number: number | null;
+}
+
+interface StreakData {
+  currentStreak: number;
+  bestStreak: number;
+  totalCheckIns: number;
+  lastCheckIn: string | null;
+}
+
 export function UserProfile() {
   const { user, profile, signOut, loading: authLoading } = useAuth();
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
+  const [checkIns, setCheckIns] = useState<CheckInData[]>([]);
+  const [streakData, setStreakData] = useState<StreakData>({
+    currentStreak: 0,
+    bestStreak: 0,
+    totalCheckIns: 0,
+    lastCheckIn: null
+  });
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -40,7 +68,48 @@ export function UserProfile() {
     if (!error && data) {
       setReports(data);
     }
+    
+    // Also load check-in data
+    await loadCheckInData();
+    
     setLoading(false);
+  };
+
+  const loadCheckInData = async () => {
+    if (!user) return;
+
+    try {
+      // Get check-in history
+      const { data: checkInsData, error: checkInsError } = await supabase
+        .from('check_in_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('check_in_type', 'weekly')
+        .order('check_in_date', { ascending: false })
+        .limit(20);
+
+      if (!checkInsError && checkInsData) {
+        setCheckIns(checkInsData);
+      }
+
+      // Get streak data from user profile
+      const { data: profileData, error: profileError } = await supabase
+        .from('user_profiles')
+        .select('weekly_check_in_streak, best_weekly_streak, total_weekly_check_ins, last_weekly_check_in')
+        .eq('id', user.id)
+        .single();
+
+      if (!profileError && profileData) {
+        setStreakData({
+          currentStreak: profileData.weekly_check_in_streak || 0,
+          bestStreak: profileData.best_weekly_streak || 0,
+          totalCheckIns: profileData.total_weekly_check_ins || 0,
+          lastCheckIn: profileData.last_weekly_check_in
+        });
+      }
+    } catch (error) {
+      console.error('[PROFILE] Error loading check-in data:', error);
+    }
   };
 
   const handleSignOut = async () => {
@@ -239,11 +308,40 @@ export function UserProfile() {
           </div>
         </motion.div>
 
+        {/* Weekly Check-In Dashboard */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 mb-8">
+          <StreakWidget
+            currentStreak={streakData.currentStreak}
+            bestStreak={streakData.bestStreak}
+            totalCheckIns={streakData.totalCheckIns}
+            lastCheckIn={streakData.lastCheckIn}
+          />
+          
+          <NextCheckInCountdown reportId={reports[0]?.id || null} />
+        </div>
+
+        {/* Check-In History and Progress Photos */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 mb-8">
+          <CheckInHistory checkIns={checkIns} />
+          
+          <ProgressPhotoGallery 
+            photos={checkIns
+              .filter(c => c.photo_url)
+              .map(c => ({
+                id: c.id,
+                photo_url: c.photo_url!,
+                check_in_date: c.check_in_date,
+                week_number: c.week_number
+              }))
+            }
+          />
+        </div>
+
         {/* Reports Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          transition={{ delay: 0.5 }}
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 md:gap-4 mb-6 md:mb-8">
             <h2 className="text-xl sm:text-2xl md:text-3xl font-normal text-black tracking-tight">Analysis History</h2>
@@ -278,7 +376,7 @@ export function UserProfile() {
                   key={report.id}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 + idx * 0.05 }}
+                  transition={{ delay: 0.6 + idx * 0.05 }}
                   className="glass-card p-4 md:p-6 cursor-pointer group"
                   onClick={() => handleViewReport(report.id)}
                 >
