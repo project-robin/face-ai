@@ -151,7 +151,21 @@ export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
  * @param imageFile - The image file to check
  * @returns Quality check result with validation status and reason
  */
-export async function checkImageQuality(imageFile: File): Promise<{ valid: boolean; reason?: string }> {
+export interface ImageQualityCheckResult {
+  valid: boolean;
+  reason?: string;
+  warnings?: string[];
+  severity?: 'pass' | 'warn' | 'fail';
+  confidence?: number;
+}
+
+interface QualityCheckIssue {
+  type?: string;
+  severity?: 'warning' | 'critical';
+  message?: string;
+}
+
+export async function checkImageQuality(imageFile: File): Promise<ImageQualityCheckResult> {
   try {
     // Use unified validation (returns warnings via utils)
     const validation = await validateImageFileUtil(imageFile);
@@ -197,8 +211,39 @@ export async function checkImageQuality(imageFile: File): Promise<{ valid: boole
       }
     }
     
-    const result = await response.json();
-    return result;
+    const quality = await response.json();
+
+    const severity = quality?.severity ?? (quality?.valid ? 'pass' : 'fail');
+    const issues: QualityCheckIssue[] = Array.isArray(quality?.issues) ? quality.issues : [];
+    const warnings = issues
+      .filter((issue) => issue?.severity === 'warning')
+      .map((issue) => issue?.message || issue?.type)
+      .filter(Boolean);
+    const critical = issues
+      .filter((issue) => issue?.severity === 'critical')
+      .map((issue) => issue?.message || issue?.type)
+      .filter(Boolean);
+
+    const reason = quality?.reason || critical[0] || warnings[0];
+    const confidence = typeof quality?.confidence === 'number' ? quality.confidence : undefined;
+
+    const shouldFail = severity === 'fail' || (!quality?.valid && critical.length > 0);
+
+    if (shouldFail) {
+      return {
+        valid: false,
+        reason: reason || 'Image failed quality checks.',
+        severity,
+        confidence,
+      };
+    }
+
+    return {
+      valid: true,
+      warnings: warnings.length ? warnings : undefined,
+      severity,
+      confidence,
+    };
   } catch (error) {
     console.error('Quality check error:', error);
     

@@ -5,8 +5,13 @@ import { motion } from 'framer-motion';
 import { analyzeImage, checkImageQuality } from '../services/geminiService';
 import { getAnalysisErrorMessage, logError } from '../utils/errorHandler';
 
+interface AnalyzingLocationState {
+  file?: File;
+  qualityWarnings?: string[];
+}
+
 export function AnalyzingPage() {
-  const location = useLocation() as any;
+  const location = useLocation<AnalyzingLocationState>();
   const navigate = useNavigate();
   const file: File | undefined = location.state?.file;
 
@@ -30,6 +35,10 @@ export function AnalyzingPage() {
             });
           }
           return;
+        }
+
+        if (quality.warnings?.length) {
+          console.warn('[AnalyzingPage] Proceeding with quality warnings:', quality.warnings);
         }
 
         // Step 2: Perform analysis

@@ -53,9 +53,18 @@ export const AnalysisResultSchema = z.object({
  * Quality Check Result Schema
  * Image quality validation output
  */
+export const QualityCheckIssueSchema = z.object({
+  type: z.string().describe('Short category label for the issue (e.g., lighting, framing, blur)'),
+  severity: z.enum(['warning', 'critical']).describe('Severity level of the issue'),
+  message: z.string().describe('Human-readable explanation of the issue')
+});
+
 export const QualityCheckResultSchema = z.object({
   valid: z.boolean().describe('Whether the image meets quality requirements'),
-  reason: z.string().optional().describe('Explanation if image is invalid')
+  severity: z.enum(['pass', 'warn', 'fail']).describe('Overall quality status'),
+  confidence: z.number().min(0).max(1).optional().describe('Confidence in the quality assessment'),
+  reason: z.string().optional().describe('Primary explanation, especially when invalid'),
+  issues: z.array(QualityCheckIssueSchema).optional().describe('Detailed list of quality concerns')
 });
 
 /**
