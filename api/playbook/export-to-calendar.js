@@ -1,6 +1,6 @@
 import { google } from 'googleapis';
 import { authenticateUser, supabase } from '../../shared/auth/supabaseAuth.js';
-import { generateCalendarEvents } from '../../shared/utils/calendarEventGenerator.js';
+import { generateWeeklyCheckIn } from '../../shared/utils/calendarEventGenerator.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -130,55 +130,45 @@ export default async function handler(req, res) {
 
     const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
 
-    // Generate calendar events
-    const events = generateCalendarEvents(playbook, startDate, preferences);
+    // Generate weekly check-in event (replaces 50+ cluttered events)
+    const baseUrl = process.env.VITE_API_URL || 'https://face-ai-dev.vercel.app';
+    const checkInEvent = generateWeeklyCheckIn(playbook, startDate, reportId, baseUrl);
     
-    console.log('[CALENDAR-EXPORT] Generated events:', {
+    console.log('[CALENDAR-EXPORT] Generated weekly check-in event:', {
       userId: user.id,
-      eventCount: events.length,
-      startDate
+      reportId,
+      startDate,
+      nextSunday: checkInEvent.start.dateTime
     });
 
-    // Batch insert events
-    const createdEvents = [];
-    const errors = [];
+    // Insert the single weekly check-in event
+    try {
+      const result = await calendar.events.insert({
+        calendarId: tokens.calendar_id || 'primary',
+        requestBody: checkInEvent
+      });
 
-    for (const event of events) {
-      try {
-        const result = await calendar.events.insert({
-          calendarId: tokens.calendar_id || 'primary',
-          requestBody: event
-        });
-        createdEvents.push(result.data);
-      } catch (error) {
-        console.error('[CALENDAR-EXPORT] Event creation failed:', error.message);
-        errors.push({
-          event: event.summary,
-          error: error.message
-        });
-      }
-    }
+      console.log('[CALENDAR-EXPORT] Weekly check-in created successfully:', {
+        userId: user.id,
+        eventId: result.data.id,
+        occurrences: 12 // 12 Sundays
+      });
 
-    if (createdEvents.length === 0) {
+      res.json({
+        success: true,
+        eventsCreated: 1, // One recurring event (12 occurrences)
+        eventsFailed: 0,
+        calendarLink: 'https://calendar.google.com/calendar/r',
+        message: 'Weekly check-in reminder created (12 Sundays @ 11:00 AM)'
+      });
+
+    } catch (error) {
+      console.error('[CALENDAR-EXPORT] Event creation failed:', error.message);
       return res.status(500).json({ 
-        error: 'Failed to create any calendar events',
-        details: errors
+        error: 'Failed to create calendar event',
+        details: error.message
       });
     }
-
-    console.log('[CALENDAR-EXPORT] Export successful:', {
-      userId: user.id,
-      created: createdEvents.length,
-      failed: errors.length
-    });
-
-    res.json({
-      success: true,
-      eventsCreated: createdEvents.length,
-      eventsFailed: errors.length,
-      calendarLink: 'https://calendar.google.com/calendar/r',
-      errors: errors.length > 0 ? errors : undefined
-    });
 
   } catch (error) {
     console.error('[CALENDAR-EXPORT] Error:', error);

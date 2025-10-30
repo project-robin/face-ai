@@ -225,3 +225,156 @@ function getMonthsInPhase(phaseId) {
     transformation: 4
   }[phaseId] || 1;
 }
+
+// ============================================================================
+// WEEKLY CHECK-IN SYSTEM
+// ============================================================================
+
+/**
+ * Get the next Sunday from a given date
+ */
+function getNextSunday(fromDate) {
+  const date = new Date(fromDate);
+  const dayOfWeek = date.getDay();
+  const daysUntilSunday = dayOfWeek === 0 ? 7 : 7 - dayOfWeek; // If Sunday, go to next Sunday
+  date.setDate(date.getDate() + daysUntilSunday);
+  return date;
+}
+
+/**
+ * Extract top 3 high-impact priorities from playbook
+ */
+function extractTopPriorities(playbook) {
+  const allSteps = [];
+  
+  // Collect all steps from all phases
+  playbook.phases.forEach(phase => {
+    phase.steps.forEach(step => {
+      allSteps.push({
+        ...step,
+        phaseId: phase.id,
+        phaseName: phase.name
+      });
+    });
+  });
+  
+  // Sort by impact (desc) and effort priority (high first)
+  const effortPriority = { high: 3, medium: 2, low: 1 };
+  allSteps.sort((a, b) => {
+    // First by impact
+    if (b.impact !== a.impact) return b.impact - a.impact;
+    // Then by effort priority (high impact tasks first)
+    return effortPriority[b.effort] - effortPriority[a.effort];
+  });
+  
+  // Return top 3
+  return allSteps.slice(0, 3);
+}
+
+/**
+ * Format task for calendar description
+ */
+function formatTaskForCalendar(step, index) {
+  const effortLabel = {
+    high: 'High Impact',
+    medium: 'Medium Impact',
+    low: 'Quick Win'
+  }[step.effort] || 'Task';
+  
+  let formatted = `□ ${index + 1}. [${effortLabel}] ${step.title}\n`;
+  
+  // Add sub-tasks or description
+  if (step.description) {
+    const lines = step.description.split('\n').slice(0, 2); // Max 2 lines
+    lines.forEach(line => {
+      if (line.trim()) {
+        formatted += `   • ${line.trim()}\n`;
+      }
+    });
+  }
+  
+  return formatted;
+}
+
+/**
+ * Generate a single weekly check-in calendar event (12 occurrences = 3 months)
+ * This replaces the cluttered 50+ individual task events with one smart reminder.
+ */
+export function generateWeeklyCheckIn(playbook, startDateStr, reportId, baseUrl = 'https://face-ai-dev.vercel.app') {
+  const startDate = new Date(startDateStr);
+  const timeZone = 'America/New_York';
+  
+  // Find next Sunday at 11:00 AM
+  const nextSunday = getNextSunday(startDate);
+  nextSunday.setHours(11, 0, 0, 0);
+  
+  // End time: 30 minutes later
+  const endTime = new Date(nextSunday);
+  endTime.setMinutes(endTime.getMinutes() + 30);
+  
+  // Extract starting score and potential
+  const startingScore = playbook.currentScore || 7.0;
+  const potential = playbook.potentialScore || 8.5;
+  const improvement = potential - startingScore;
+  
+  // Get top 3 priorities
+  const topPriorities = extractTopPriorities(playbook);
+  
+  // Build check-in URL with tracking
+  const checkInUrl = `${baseUrl}/check-in/${reportId}`;
+  const fullPlaybookUrl = `${baseUrl}/report/${reportId}`;
+  
+  // Build description
+  const description = [
+    'YOUR TRANSFORMATION JOURNEY',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    `Starting Score: ${startingScore.toFixed(1)}/10`,
+    `Your Potential: ${potential.toFixed(1)}/10 (+${improvement.toFixed(1)} points)`,
+    '',
+    'QUICK CHECK-IN (2 minutes):',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    '✓ Click below to log this week\'s progress',
+    '✓ Upload optional progress photo',
+    '✓ See your improvement timeline',
+    '',
+    '👉 CHECK IN NOW:',
+    checkInUrl,
+    '',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    'THIS WEEK\'S TOP 3 PRIORITIES:',
+    '',
+    ...topPriorities.map((step, i) => formatTaskForCalendar(step, i)),
+    '',
+    '━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+    'TRACK YOUR PROGRESS:',
+    '✓ Take new selfie in Face AI app',
+    '✓ Compare with previous results',
+    '✓ Log what worked this week',
+    '',
+    `View Full Playbook: ${fullPlaybookUrl}`
+  ].join('\n');
+  
+  // Create event
+  return {
+    summary: '🎯 Face AI: Weekly Progress Check-In',
+    description: description,
+    start: {
+      dateTime: formatDateTimeForGoogle(nextSunday, timeZone),
+      timeZone: timeZone
+    },
+    end: {
+      dateTime: formatDateTimeForGoogle(endTime, timeZone),
+      timeZone: timeZone
+    },
+    recurrence: [
+      'RRULE:FREQ=WEEKLY;BYDAY=SU;COUNT=12' // 12 Sundays = 3 months
+    ],
+    colorId: '9', // Blue for productivity/focus
+    reminders: {
+      useDefault: false,
+      overrides: [
+        { method: 'popup', minutes: 0 } // Reminder at event time
+      ]
+    }
+  };
+}

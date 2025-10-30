@@ -97,12 +97,8 @@ export function CalendarExportModal({ isOpen, onClose, reportId, playbook }: Cal
   };
 
   const estimatedEvents = () => {
-    let count = 0;
-    playbook.phases.forEach(phase => {
-      count += phase.steps.length;
-    });
-    count += playbook.recommendedCheckIns.length;
-    return count;
+    // Weekly check-in system: 1 recurring event (12 Sundays)
+    return 1;
   };
 
   if (!isOpen) return null;
@@ -128,9 +124,9 @@ export function CalendarExportModal({ isOpen, onClose, reportId, playbook }: Cal
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Check className="w-8 h-8 text-green-600" />
               </div>
-              <h2 className="text-2xl font-normal text-black mb-3">Calendar Export Successful!</h2>
+              <h2 className="text-2xl font-normal text-black mb-3">Weekly Check-In Created!</h2>
               <p className="text-neutral-600 mb-6">
-                {eventsCreated} events have been added to your Google Calendar
+                Your weekly progress reminder has been added to Google Calendar. You'll receive a check-in every Sunday at 11:00 AM for the next 3 months (12 weeks).
               </p>
               <div className="flex gap-3 justify-center">
                 <button
@@ -155,8 +151,8 @@ export function CalendarExportModal({ isOpen, onClose, reportId, playbook }: Cal
                   <Calendar className="w-6 h-6 text-sage-700" />
                 </div>
                 <div>
-                  <h2 className="text-2xl font-normal text-black">Export to Google Calendar</h2>
-                  <p className="text-sm text-neutral-600">Sync your playbook for daily reminders</p>
+                  <h2 className="text-2xl font-normal text-black">Weekly Progress Check-In</h2>
+                  <p className="text-sm text-neutral-600">Stay consistent with weekly Sunday reminders</p>
                 </div>
               </div>
 
@@ -232,34 +228,49 @@ export function CalendarExportModal({ isOpen, onClose, reportId, playbook }: Cal
                     </div>
 
                     {/* Preview */}
-                    <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-                      <h3 className="text-sm font-semibold text-black mb-3">Preview</h3>
-                      <div className="space-y-2 text-sm text-neutral-700">
-                        <div className="flex justify-between">
-                          <span>Total recurring events:</span>
-                          <span className="font-semibold">{estimatedEvents()}</span>
+                    <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-6 border border-blue-200">
+                      <h3 className="text-sm font-semibold text-black mb-4 flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-blue-600" />
+                        What You'll Get
+                      </h3>
+                      <div className="space-y-3 text-sm text-neutral-700">
+                        <div className="flex items-start gap-3">
+                          <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-bold">
+                            ✓
+                          </div>
+                          <div>
+                            <p className="font-medium text-black">Weekly Sunday Reminder</p>
+                            <p className="text-xs text-neutral-600">Every Sunday at 11:00 AM for 12 weeks (3 months)</p>
+                          </div>
                         </div>
-                        <div className="flex justify-between">
-                          <span>Foundation Phase (Week 1-2):</span>
-                          <span>{playbook.phases[0]?.steps.length || 0} activities</span>
+                        <div className="flex items-start gap-3">
+                          <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-bold">
+                            ✓
+                          </div>
+                          <div>
+                            <p className="font-medium text-black">Top 3 Weekly Priorities</p>
+                            <p className="text-xs text-neutral-600">Clean checklist of your highest-impact tasks</p>
+                          </div>
                         </div>
-                        <div className="flex justify-between">
-                          <span>Momentum Phase (Month 1-2):</span>
-                          <span>{playbook.phases[1]?.steps.length || 0} activities</span>
+                        <div className="flex items-start gap-3">
+                          <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-bold">
+                            ✓
+                          </div>
+                          <div>
+                            <p className="font-medium text-black">Progress Tracking Link</p>
+                            <p className="text-xs text-neutral-600">Quick check-in to log weekly completion & photos</p>
+                          </div>
                         </div>
-                        <div className="flex justify-between">
-                          <span>Transformation Phase (Month 3-6):</span>
-                          <span>{playbook.phases[2]?.steps.length || 0} activities</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Check-in reminders:</span>
-                          <span>{playbook.recommendedCheckIns.length} types</span>
+                        <div className="flex items-start gap-3">
+                          <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-bold">
+                            ✓
+                          </div>
+                          <div>
+                            <p className="font-medium text-black">No Calendar Clutter</p>
+                            <p className="text-xs text-neutral-600">One recurring event instead of 50+ separate tasks</p>
+                          </div>
                         </div>
                       </div>
-                      <p className="text-xs text-neutral-500 mt-3">
-                        <Clock className="w-3 h-3 inline mr-1" />
-                        Events will use recurring rules to minimize calendar clutter
-                      </p>
                     </div>
                   </div>
 
