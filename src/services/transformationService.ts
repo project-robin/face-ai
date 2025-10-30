@@ -122,7 +122,8 @@ export async function generateTransformation(
  */
 export async function checkTransformationCredits(): Promise<{creditsRemaining: number | null; canGenerate: boolean; creditsUnlimited: boolean}> {
   try {
-    const disableLimits = import.meta.env.VITE_DISABLE_TRANSFORMATION_LIMITS === 'true' || import.meta.env.DEV;
+    const limitsEnabled = import.meta.env.VITE_ENABLE_TRANSFORMATION_LIMITS === 'true' ? true : false;
+    const disableLimits = !limitsEnabled || import.meta.env.DEV;
     if (disableLimits) {
       return { creditsRemaining: null, canGenerate: true, creditsUnlimited: true };
     }

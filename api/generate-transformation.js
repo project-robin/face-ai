@@ -6,7 +6,8 @@ import { generateKieImageTransformation, isKieIntegrationEnabled } from '../shar
 import { buildTransformationPrompt, validateAnalysisForTransformation } from '../shared/utils/imagePromptBuilder.js';
 import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
 
-const disableTransformationLimits = process.env.DISABLE_TRANSFORMATION_LIMITS === 'true' || process.env.NODE_ENV !== 'production';
+const transformationLimitsEnabled = process.env.ENABLE_TRANSFORMATION_LIMITS === 'true';
+const disableTransformationLimits = !transformationLimitsEnabled;
 
 // Simple security event logger for serverless
 function logSecurityEvent(eventType, details, userId) {

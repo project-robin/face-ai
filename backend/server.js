@@ -33,7 +33,8 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 const useKieImage = isKieIntegrationEnabled();
-const disableTransformationLimits = process.env.DISABLE_TRANSFORMATION_LIMITS === 'true' || process.env.NODE_ENV !== 'production';
+const transformationLimitsEnabled = process.env.ENABLE_TRANSFORMATION_LIMITS === 'true';
+const disableTransformationLimits = !transformationLimitsEnabled;
 
 if (useKieImage && !process.env.KIE_API_KEY) {
   console.warn('[CONFIG] USE_KIE_IMAGE is enabled but KIE_API_KEY is not set. KIE integration will fall back to Gemini.');
@@ -45,9 +46,7 @@ if (useKieImage && process.env.KIE_API_KEY) {
   console.warn('[CONFIG] KIE_API_KEY detected but KIE integration disabled (set USE_KIE_IMAGE=true to force enable).');
 }
 
-if (disableTransformationLimits) {
-  console.log('[CONFIG] Transformation credits disabled - unlimited previews active');
-}
+console.log('[CONFIG] Transformation credits mode:', transformationLimitsEnabled ? 'ENABLED (limits enforced)' : 'DISABLED (unlimited previews)');
 
 // Validate required environment variables
 const requiredEnvVars = ['GEMINI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'];
