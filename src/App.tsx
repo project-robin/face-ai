@@ -12,6 +12,9 @@ import { Signup } from './components/Signup';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { User, LogOut } from 'lucide-react';
 import { DirectAnalysisPage } from './pages/DirectAnalysisPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
+import { TermsOfServicePage } from './pages/TermsOfServicePage';
+import { AuthCallbackPage } from './pages/AuthCallbackPage';
 
 function LiveAnnouncer() {
   const location = useLocation();
@@ -23,6 +26,9 @@ function LiveAnnouncer() {
   else if (path === '/profile') msg = 'Profile page loaded.';
   else if (path === '/login') msg = 'Login page loaded.';
   else if (path === '/signup') msg = 'Signup page loaded.';
+  else if (path === '/privacy-policy') msg = 'Privacy policy page loaded.';
+  else if (path === '/terms-of-service') msg = 'Terms of service page loaded.';
+  else if (path === '/auth/callback') msg = 'Completing sign in.';
   return (
     <div aria-live="polite" role="status" className="sr-only" id="route-change-announcer">
       {msg}
@@ -101,6 +107,9 @@ function AppContent() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms-of-service" element={<TermsOfServicePage />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
           <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
           <Route path="/analysis" element={<ProtectedRoute><DirectAnalysisPage /></ProtectedRoute>} />
           <Route path="/analyzing" element={<ProtectedRoute><AnalyzingPage /></ProtectedRoute>} />
@@ -113,10 +122,17 @@ function AppContent() {
 
       {!hideFooter && (
         <footer className="mt-20 py-12 border-t border-gray-300 bg-neutral-100">
-          <div className="container mx-auto px-4 text-center">
-            <p className="text-xs text-neutral-600 font-normal">
-              © 2025 FACE│SCIENT v2
-            </p>
+          <div className="container mx-auto px-4">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              <p className="text-xs text-neutral-600 font-normal">
+                © 2025 FACE│SCIENT v2
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-neutral-600">
+                <Link to="/privacy-policy" className="hover:text-black transition-colors">Privacy Policy</Link>
+                <Link to="/terms-of-service" className="hover:text-black transition-colors">Terms of Service</Link>
+                <a href="mailto:hello@facescient.ai" className="hover:text-black transition-colors">Contact</a>
+              </div>
+            </div>
           </div>
         </footer>
       )}

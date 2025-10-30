@@ -9,6 +9,7 @@ interface AuthContextType {
   loading: boolean;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
+  signInWithGoogle: (redirectPath?: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -128,6 +129,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   };
 
+  const signInWithGoogle = async (redirectPath?: string) => {
+    try {
+      const { data, error } = await authService.signInWithGoogle(redirectPath);
+      if (error) {
+        return { error };
+      }
+
+      if (data?.url) {
+        window.location.assign(data.url);
+      }
+
+      return { error: null };
+    } catch (error) {
+      return { error };
+    }
+  };
+
   const signOut = async () => {
     await authService.signOut();
     setUser(null);
@@ -142,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     signUp,
     signIn,
+     signInWithGoogle,
     signOut,
     refreshProfile,
   };

@@ -47,6 +47,49 @@ export const authService = {
     return { data, error };
   },
 
+  // Begin Google OAuth flow
+  signInWithGoogle: async (redirectPath?: string) => {
+    const redirectTo = redirectPath
+      ? `${window.location.origin}${redirectPath}`
+      : `${window.location.origin}/auth/callback`;
+
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        scopes: 'openid email profile https://www.googleapis.com/auth/userinfo.profile',
+        redirectTo,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
+        },
+      },
+    });
+
+    return { data, error };
+  },
+
+  // Complete OAuth callback
+  handleOAuthCallback: async () => {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const errorDescription = searchParams.get('error_description') || searchParams.get('error');
+      if (errorDescription) {
+        return { data: null, error: new Error(errorDescription) };
+      }
+
+      const authCode = searchParams.get('code');
+      if (!authCode) {
+        return { data: null, error: null };
+      }
+
+      const { data, error } = await supabase.auth.exchangeCodeForSession(authCode);
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return { data, error };
+    } catch (error) {
+      return { data: null, error };
+    }
+  },
+
   // Sign out current user
   signOut: async () => {
     const { error } = await supabase.auth.signOut();

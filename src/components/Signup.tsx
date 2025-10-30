@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
-import { Mail, Lock, User, UserPlus } from 'lucide-react';
+import { Mail, Lock, User, UserPlus, Chrome } from 'lucide-react';
+import { getAuthErrorMessage, logError } from '../utils/errorHandler';
 
 export function Signup() {
   const [email, setEmail] = useState('');
@@ -12,7 +13,8 @@ export function Signup() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const { signUp } = useAuth();
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const { signUp, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,7 +38,8 @@ export function Signup() {
     try {
       const { error } = await signUp(email, password, fullName);
       if (error) {
-        setError(error.message || 'Failed to create account');
+        logError('Signup', error);
+        setError(getAuthErrorMessage(error));
       } else {
         setSuccess(true);
         setTimeout(() => {
@@ -44,7 +47,8 @@ export function Signup() {
         }, 2000);
       }
     } catch (err) {
-      setError('An unexpected error occurred');
+      logError('Signup', err);
+      setError(getAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -92,6 +96,42 @@ export function Signup() {
         </div>
 
         <div className="bg-white border border-neutral-200 rounded-lg p-8 shadow-sm">
+          <button
+            type="button"
+            onClick={async () => {
+              setError(null);
+              setOauthLoading(true);
+              try {
+                const { error } = await signInWithGoogle('/onboarding');
+                if (error) {
+                  logError('Google Signup', error);
+                  setError(getAuthErrorMessage(error));
+                  setOauthLoading(false);
+                }
+              } catch (err) {
+                logError('Google Signup', err);
+                setError(getAuthErrorMessage(err));
+                setOauthLoading(false);
+              }
+            }}
+            disabled={oauthLoading}
+            className="w-full border border-neutral-300 bg-white text-black py-3 rounded-lg font-normal hover:bg-neutral-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            {oauthLoading ? (
+              'Redirecting to Google...'
+            ) : (
+              <>
+                <Chrome className="w-5 h-5" />
+                Sign up with Google
+              </>
+            )}
+          </button>
+
+          <div className="my-6 relative flex items-center justify-center">
+            <span className="bg-white px-4 text-xs uppercase tracking-widest text-neutral-500">or create an account</span>
+            <span className="absolute left-0 right-0 h-px bg-neutral-200" aria-hidden="true"></span>
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-6">
             {error && (
               <motion.div
