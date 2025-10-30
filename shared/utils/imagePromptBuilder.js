@@ -59,6 +59,154 @@ const FEATURE_EDIT_MAPPINGS = {
   'balance': 'create better visual balance across facial features',
 };
 
+const RECOMMENDATION_KEYWORD_MAPPINGS = [
+  {
+    keywords: ['skin', 'complexion', 'glow', 'texture', 'pigmentation', 'spots'],
+    edit: 'improve overall skin clarity, even tone, and natural glow while preserving pores',
+    feature: 'Skin Quality',
+  },
+  {
+    keywords: ['acne', 'blemish', 'breakout', 'pimple'],
+    edit: 'reduce visible blemishes and acne marks without erasing natural skin detail',
+    feature: 'Skin Quality',
+  },
+  {
+    keywords: ['jaw', 'jawline', 'lower third', 'chin'],
+    edit: 'sharpen jawline definition and gently refine chin contour for balanced proportions',
+    feature: 'Jawline & Lower Third',
+  },
+  {
+    keywords: ['cheekbone', 'midface', 'zygo'],
+    edit: 'subtly lift and define cheekbones to improve midface structure',
+    feature: 'Cheekbones & Midface',
+  },
+  {
+    keywords: ['nose', 'nasal', 'septum', 'bridge'],
+    edit: 'refine nose bridge and tip proportions while keeping true anatomy',
+    feature: 'Nasal Aesthetics',
+  },
+  {
+    keywords: ['lip', 'mouth', 'smile'],
+    edit: 'enhance lip symmetry and hydration with natural-looking definition',
+    feature: 'Lip Aesthetics',
+  },
+  {
+    keywords: ['eye', 'eyelid', 'undereye', 'dark circle', 'canthal', 'eyebag'],
+    edit: 'brighten and smooth the eye area, reducing dark circles while preserving eye shape',
+    feature: 'Eye Area',
+  },
+  {
+    keywords: ['brow', 'eyebrow', 'arch'],
+    edit: 'shape and groom eyebrows for clean, flattering framing',
+    feature: 'Eyebrows',
+  },
+  {
+    keywords: ['forehead', 'wrinkle', 'fine line'],
+    edit: 'soften fine lines on the forehead with subtle retouching',
+    feature: 'Forehead',
+  },
+  {
+    keywords: ['hair', 'hairstyle', 'bang', 'fringe', 'volume', 'part'],
+    edit: 'polish hairstyle with added volume, tidy flyaways, and refine the parting for a salon finish',
+    feature: 'Hair Styling',
+  },
+  {
+    keywords: ['makeup', 'eyeliner', 'blush', 'contour', 'highlight', 'mascara'],
+    edit: 'apply refined natural makeup accents focusing on eyes, cheeks, and subtle contour',
+    feature: 'Makeup Enhancement',
+  },
+  {
+    keywords: ['posture', 'neck', 'pose', 'chin up'],
+    edit: 'lift head posture slightly to elongate the neck line and improve camera presence',
+    feature: 'Posture & Presentation',
+  },
+  {
+    keywords: ['hydration', 'moisture', 'plump'],
+    edit: 'increase skin hydration and healthy plumpness for a fresh appearance',
+    feature: 'Skin Hydration',
+  },
+  {
+    keywords: ['glasses', 'lens'],
+    edit: 'remove lens glare and ensure eyewear looks polished',
+    feature: 'Accessories',
+  },
+];
+
+function normaliseText(value) {
+  return (value || '').toString().trim();
+}
+
+function pushDistinct(target, value) {
+  if (!value) return;
+  if (!target.includes(value)) {
+    target.push(value);
+  }
+}
+
+function extractVisualEditsFromRecommendations(analysisResults) {
+  const priorityEdits = [];
+  const supportingEdits = [];
+  const recommendationFeatures = [];
+
+  const addEdit = (bucket, edit, featureLabel) => {
+    if (!edit) return;
+    pushDistinct(bucket, edit);
+    if (featureLabel) {
+      pushDistinct(recommendationFeatures, featureLabel);
+    }
+  };
+
+  const mapTextToEdits = (text, bucket) => {
+    const normalized = normaliseText(text);
+    if (!normalized) return;
+
+    const lower = normalized.toLowerCase();
+    let matched = false;
+
+    for (const mapping of RECOMMENDATION_KEYWORD_MAPPINGS) {
+      if (mapping.keywords.some(keyword => lower.includes(keyword))) {
+        addEdit(bucket, mapping.edit, mapping.feature);
+        matched = true;
+      }
+    }
+
+    if (!matched) {
+      addEdit(bucket, `implement "${normalized}" visibly while keeping the look natural`, 'General Enhancement');
+    }
+  };
+
+  if (Array.isArray(analysisResults?.topActions)) {
+    const topThree = analysisResults.topActions.slice(0, 3);
+    for (const action of topThree) {
+      mapTextToEdits(action?.action, priorityEdits);
+    }
+  }
+
+  if (Array.isArray(analysisResults?.shortTermTweaks)) {
+    for (const tweak of analysisResults.shortTermTweaks) {
+      mapTextToEdits(tweak, priorityEdits);
+    }
+  }
+
+  if (Array.isArray(analysisResults?.longTermTweaks)) {
+    for (const tweak of analysisResults.longTermTweaks) {
+      mapTextToEdits(tweak, supportingEdits);
+    }
+  }
+
+  if (Array.isArray(analysisResults?.features)) {
+    for (const feature of analysisResults.features) {
+      mapTextToEdits(feature?.leverage, supportingEdits);
+    }
+  }
+
+  return {
+    priorityEdits,
+    supportingEdits,
+    recommendationFeatures,
+  };
+}
+
 /**
  * Build editing prompt from analysis results
  * @param {Object} analysisResults - The facial analysis results
@@ -122,39 +270,52 @@ export function buildTransformationPrompt(analysisResults) {
     }
   }
   
-  // Remove duplicates
-  const uniqueImprovements = [...new Set(improvements)];
-  const uniqueFeatures = [...new Set(appliedFeatures)];
-  
-  // If no improvements identified, use generic enhancement
-  if (uniqueImprovements.length === 0) {
-    uniqueImprovements.push(
+  const recommendationSummary = extractVisualEditsFromRecommendations(analysisResults);
+
+  const featureDrivenEdits = [...new Set(improvements)];
+  const recommendationPriority = recommendationSummary.priorityEdits;
+  const recommendationSupporting = recommendationSummary.supportingEdits;
+
+  const criticalEdits = [...new Set([...featureDrivenEdits, ...recommendationPriority])];
+  const supportingEdits = recommendationSupporting.filter(edit => !criticalEdits.includes(edit));
+
+  const allFeatures = [...new Set([...appliedFeatures, ...recommendationSummary.recommendationFeatures])];
+
+  if (criticalEdits.length === 0 && supportingEdits.length === 0) {
+    criticalEdits.push(
       'subtly enhance overall facial harmony',
       'improve skin texture and clarity naturally',
       'optimize facial feature balance'
     );
   }
-  
-  // Construct the master prompt
-  const prompt = `Edit this portrait photo with the following improvements while CRITICALLY maintaining:
-- The person's exact facial identity, unique features, and ethnic characteristics
-- Natural, photorealistic appearance (no cartoon, anime, or artificial effects)
-- Original lighting conditions, shadows, and photo quality
-- Background completely unchanged
-- Photo resolution and framing identical
-- Skin tone and natural coloring preserved exactly
 
-Apply these specific enhancements:
-${uniqueImprovements.map((imp, idx) => `${idx + 1}. ${imp}`).join('\n')}
+  const constraintsSection = `CONSTRAINTS:
+- Preserve the person\'s identity, ethnic characteristics, and natural proportions
+- Keep lighting, clothing, background, framing, and camera angle unchanged
+- Photorealistic finish only; no stylization, glam filters, or over-smoothing
+- Respect skin tone and texture with a maximum change of 15% from the original`;
 
-IMPORTANT: This is a subtle, natural enhancement - the person must still look exactly like themselves, just with optimized features. Think professional retouching, not transformation. Maximum 10-15% change from original.
+  const criticalSection = `CRITICAL EDITS:
+${criticalEdits.map((edit, idx) => `${idx + 1}. ${edit}`).join('\n')}`;
 
-Style: Photorealistic portrait enhancement, subtle professional retouching following natural beauty standards.`;
+  const supportingSection = supportingEdits.length
+    ? `SUPPORTING TOUCHES:
+${supportingEdits.map((edit, idx) => `${idx + 1}. ${edit}`).join('\n')}`
+    : '';
+
+  const outputSection = `OUTPUT REQUIREMENTS:
+- Deliver a single high-resolution portrait in the same format
+- Maintain realistic skin micro-texture and hair detail
+- Do not alter jewelry or add new accessories unless requested above`;
+
+  const promptSections = [constraintsSection, criticalSection, supportingSection, outputSection]
+    .filter(Boolean)
+    .join('\n\n');
 
   return {
-    prompt: prompt.trim(),
-    appliedFeatures: uniqueFeatures,
-    improvementsCount: uniqueImprovements.length
+    prompt: promptSections.trim(),
+    appliedFeatures: allFeatures,
+    improvementsCount: criticalEdits.length + supportingEdits.length
   };
 }
 
