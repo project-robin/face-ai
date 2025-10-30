@@ -121,7 +121,26 @@ Most faces are average. You MUST resist the urge to be "nice" with ratings.
 4. **Long-term Potential** (6-12+ months with full looksmaxing including leanness): Calculate from Base + all realistic improvements
 
 ## OUTPUT FORMAT:
-Return ONLY valid JSON with this exact structure (NO markdown, NO code blocks):
+Return ONLY valid JSON with this exact structure (NO markdown, NO code blocks). Include a new field 'recommendationSummaryXml' that contains a tightly formatted XML snippet summarizing the prioritized actions. The XML MUST use this structure:
+
+<analysisSummary tone="confident">
+  <persona focus="holistic">Single sentence summary of the user-specific improvement philosophy.</persona>
+  <priorityActions>
+    <action priority="critical" feature="Jawline & Lower Third" scoreGain="10">Concise directive tied to measurable improvement.</action>
+    (Provide 2-3 critical actions total.)
+  </priorityActions>
+  <supportingActions>
+    <action priority="supporting" feature="Skin Quality" scoreGain="4">Concise supporting directive.</action>
+    (Provide 2-3 supporting actions total.)
+  </supportingActions>
+  <styleGuidance>
+    <note>Optional personalization cues (grooming, vibe, lifestyle) that influence visual presentation.</note>
+  </styleGuidance>
+</analysisSummary>
+
+Each '<action>' must include 'priority', 'feature', and 'scoreGain' attributes so downstream systems can parse priority level and targeted feature.
+
+Return JSON with this exact structure:
 
 {
   "abs": 50,
@@ -194,7 +213,8 @@ Return ONLY valid JSON with this exact structure (NO markdown, NO code blocks):
     "Farkas (1994) - Anthropometric facial proportions",
     "Johnston & Franklin (1993) - Is beauty in the eye of the beholder (canthal tilt)"
   ],
-  "uncertainty": "±3-5 points due to 2D photo limitations, lighting, and angle variations"
+  "uncertainty": "±3-5 points due to 2D photo limitations, lighting, and angle variations",
+  "recommendationSummaryXml": "<analysisSummary tone=\"confident\"> <persona focus=\"structural refinement\">Prioritize structure definition with disciplined grooming upgrades.</persona> <priorityActions> <action priority=\"critical\" feature=\"Jawline & Lower Third\" scoreGain=\"12\">Cut body fat to 10-12% to reveal mandibular definition and sharpen gonial angle.</action> <action priority=\"critical\" feature=\"Skin Quality\" scoreGain=\"6\">Adopt AM/PM retinoid + niacinamide routine to smooth texture and even tone.</action> <action priority=\"critical\" feature=\"Hair Styling\" scoreGain=\"4\">Schedule professional restyle adding crown volume and tighter fades for proportional thirds.</action> </priorityActions> <supportingActions> <action priority=\"supporting\" feature=\"Eye Area\" scoreGain=\"3\">Use chilled caffeine serum mornings to depuff and brighten periorbital region.</action> <action priority=\"supporting\" feature=\"Lip Aesthetics\" scoreGain=\"2\">Hydrate lips nightly with ceramide balm to maintain even texture.</action> </supportingActions> <styleGuidance> <note>Lean into structured, monochrome outfits with notable collar support to echo jaw definition.</note> </styleGuidance> </analysisSummary>"
 }
 
 ## CRITICAL SCORING RULES:

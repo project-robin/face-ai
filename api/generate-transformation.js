@@ -6,6 +6,8 @@ import { generateKieImageTransformation, isKieIntegrationEnabled } from '../shar
 import { buildTransformationPrompt, validateAnalysisForTransformation } from '../shared/utils/imagePromptBuilder.js';
 import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
 
+const disableTransformationLimits = process.env.DISABLE_TRANSFORMATION_LIMITS === 'true' || process.env.NODE_ENV !== 'production';
+
 // Simple security event logger for serverless
 function logSecurityEvent(eventType, details, userId) {
   console.log(`[SECURITY] ${eventType}:`, {
@@ -83,21 +85,28 @@ export default async function handler(req, res) {
     // Validate image data
     validateImageData(imageData);
     
-    // Check if user has credits remaining
-    const { data: creditCheck, error: creditError } = await supabase
-      .rpc('check_transformation_credits', { p_user_id: user.id });
-    
-    if (creditError) {
-      console.error('[TRANSFORMATION] Credit check error:', creditError);
-      throw new Error('Failed to check transformation credits');
-    }
-    
-    if (!creditCheck || !creditCheck[0] || !creditCheck[0].can_generate) {
-      return res.status(429).json({
-        error: 'Daily transformation limit reached. Upgrade to Premium for more credits.',
-        code: 'CREDITS_EXHAUSTED',
-        creditsRemaining: 0
-      });
+    let creditsRemaining = null;
+    const creditsUnlimited = disableTransformationLimits;
+
+    if (!disableTransformationLimits) {
+      const { data: creditCheck, error: creditError } = await supabase
+        .rpc('check_transformation_credits', { p_user_id: user.id });
+      
+      if (creditError) {
+        console.error('[TRANSFORMATION] Credit check error:', creditError);
+        throw new Error('Failed to check transformation credits');
+      }
+      
+      if (!creditCheck || !creditCheck[0] || !creditCheck[0].can_generate) {
+        return res.status(429).json({
+          error: 'Daily transformation limit reached. Upgrade to Premium for more credits.',
+          code: 'CREDITS_EXHAUSTED',
+          creditsRemaining: 0,
+          creditsUnlimited: false
+        });
+      }
+
+      creditsRemaining = creditCheck?.[0]?.credits_remaining ?? null;
     }
     
     // Validate analysis results for transformation
@@ -216,21 +225,27 @@ export default async function handler(req, res) {
     }
     
     // Increment user's usage counter
-    const { error: incrementError } = await supabase
-      .rpc('increment_transformation_usage', { p_user_id: user.id });
-    
-    if (incrementError) {
-      console.error('[TRANSFORMATION] Failed to increment usage:', incrementError);
+    if (!disableTransformationLimits) {
+      const { error: incrementError } = await supabase
+        .rpc('increment_transformation_usage', { p_user_id: user.id });
+      
+      if (incrementError) {
+        console.error('[TRANSFORMATION] Failed to increment usage:', incrementError);
+      }
     }
     
-    // Get updated credits
-    const { data: updatedCredits } = await supabase
-      .rpc('check_transformation_credits', { p_user_id: user.id });
+    if (!disableTransformationLimits) {
+      const { data: updatedCredits } = await supabase
+        .rpc('check_transformation_credits', { p_user_id: user.id });
+
+      creditsRemaining = updatedCredits?.[0]?.credits_remaining ?? creditsRemaining;
+    }
     
     logSecurityEvent('transformation_generated', {
       appliedFeatures,
       durationMs: generationDuration,
-      creditsRemaining: updatedCredits?.[0]?.credits_remaining || 0,
+      creditsRemaining: creditsRemaining ?? 0,
+      creditsUnlimited,
       modelUsed: modelVersion
     }, user.id);
     
@@ -240,7 +255,8 @@ export default async function handler(req, res) {
       generatedImage: generatedImageBase64,
       appliedImprovements: appliedFeatures,
       generationDuration,
-      creditsRemaining: updatedCredits?.[0]?.credits_remaining || 0,
+      creditsRemaining,
+      creditsUnlimited,
       transformationId: savedTransformation?.id,
       modelVersion
     });

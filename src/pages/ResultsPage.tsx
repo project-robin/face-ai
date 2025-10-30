@@ -75,6 +75,7 @@ export function ResultsPage() {
   const [transformationData, setTransformationData] = useState<any>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [creditsRemaining, setCreditsRemaining] = useState<number | null>(null);
+  const [creditsUnlimited, setCreditsUnlimited] = useState(false);
 
   useEffect(() => {
     // Auto-save results to database if user is logged in
@@ -90,9 +91,19 @@ export function ResultsPage() {
   // Check credits on mount
   useEffect(() => {
     if (user) {
-      checkTransformationCredits().then(({ creditsRemaining }) => {
-        setCreditsRemaining(creditsRemaining);
-      });
+      checkTransformationCredits()
+        .then(({ creditsRemaining, creditsUnlimited }) => {
+          setCreditsRemaining(creditsRemaining);
+          setCreditsUnlimited(creditsUnlimited);
+        })
+        .catch(error => {
+          console.error('Failed to load credits:', error);
+          setCreditsRemaining(0);
+          setCreditsUnlimited(false);
+        });
+    } else {
+      setCreditsRemaining(null);
+      setCreditsUnlimited(false);
     }
   }, [user]);
 
@@ -202,7 +213,8 @@ export function ResultsPage() {
       if (result.success) {
         setTransformationData(result);
         setShowTransformation(true);
-        setCreditsRemaining(result.creditsRemaining);
+        setCreditsRemaining(result.creditsRemaining ?? null);
+        setCreditsUnlimited(Boolean(result.creditsUnlimited));
         console.log('[ResultsPage] Transformation generated and saved with reportId:', savedReportId);
       } else {
         alert(result.error || 'Failed to generate transformation');
@@ -325,7 +337,7 @@ export function ResultsPage() {
               <div className="flex flex-col items-start md:items-end gap-4">
                 <button
                   onClick={handleGenerateTransformation}
-                  disabled={isGenerating || creditsRemaining === 0}
+                  disabled={isGenerating || (!creditsUnlimited && creditsRemaining === 0)}
                   className="px-8 py-3 bg-black hover:bg-neutral-900 text-white font-normal rounded-sm transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-black w-full md:w-auto"
                 >
                   {isGenerating ? (
@@ -336,22 +348,24 @@ export function ResultsPage() {
                       </svg>
                       Generating (10-20s)
                     </span>
-                  ) : creditsRemaining === 0 ? (
+                  ) : !creditsUnlimited && creditsRemaining === 0 ? (
                     'Daily Limit Reached'
                   ) : (
                     `Generate Preview`
                   )}
                 </button>
                 
-                {creditsRemaining !== null && (
-                  <div className="text-sm text-neutral-600">
-                    {creditsRemaining > 0 ? (
+                <div className="text-sm text-neutral-600 min-h-[1.25rem] flex items-center">
+                  {creditsUnlimited ? (
+                    <span>Unlimited development previews enabled</span>
+                  ) : creditsRemaining !== null ? (
+                    creditsRemaining > 0 ? (
                       <span>{creditsRemaining} {creditsRemaining === 1 ? 'credit' : 'credits'} remaining today</span>
                     ) : (
                       <span className="text-neutral-700">Upgrade to Premium for 50/day</span>
-                    )}
-                  </div>
-                )}
+                    )
+                  ) : null}
+                </div>
               </div>
             </div>
           </div>

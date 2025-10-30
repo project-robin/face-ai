@@ -33,6 +33,7 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 const useKieImage = isKieIntegrationEnabled();
+const disableTransformationLimits = process.env.DISABLE_TRANSFORMATION_LIMITS === 'true' || process.env.NODE_ENV !== 'production';
 
 if (useKieImage && !process.env.KIE_API_KEY) {
   console.warn('[CONFIG] USE_KIE_IMAGE is enabled but KIE_API_KEY is not set. KIE integration will fall back to Gemini.');
@@ -42,6 +43,10 @@ if (useKieImage && process.env.KIE_API_KEY) {
   console.log('[CONFIG] KIE image generation enabled via google/nano-banana-edit');
 } else if (!useKieImage && process.env.KIE_API_KEY) {
   console.warn('[CONFIG] KIE_API_KEY detected but KIE integration disabled (set USE_KIE_IMAGE=true to force enable).');
+}
+
+if (disableTransformationLimits) {
+  console.log('[CONFIG] Transformation credits disabled - unlimited previews active');
 }
 
 // Validate required environment variables
@@ -401,21 +406,28 @@ app.post('/api/generate-transformation', authenticateUserMiddleware, transformat
     // Validate image data
     validateImageData(imageData);
     
-    // Check if user has credits remaining
-    const { data: creditCheck, error: creditError } = await supabase
-      .rpc('check_transformation_credits', { p_user_id: req.user.id });
-    
-    if (creditError) {
-      console.error('Credit check error:', creditError);
-      throw new Error('Failed to check transformation credits');
-    }
-    
-    if (!creditCheck || !creditCheck[0] || !creditCheck[0].can_generate) {
-      return res.status(429).json({
-        error: 'Daily transformation limit reached. Upgrade to Premium for more credits.',
-        code: 'CREDITS_EXHAUSTED',
-        creditsRemaining: 0
-      });
+    let creditsRemaining = null;
+    const creditsUnlimited = disableTransformationLimits;
+
+    if (!disableTransformationLimits) {
+      const { data: creditCheck, error: creditError } = await supabase
+        .rpc('check_transformation_credits', { p_user_id: req.user.id });
+      
+      if (creditError) {
+        console.error('Credit check error:', creditError);
+        throw new Error('Failed to check transformation credits');
+      }
+      
+      if (!creditCheck || !creditCheck[0] || !creditCheck[0].can_generate) {
+        return res.status(429).json({
+          error: 'Daily transformation limit reached. Upgrade to Premium for more credits.',
+          code: 'CREDITS_EXHAUSTED',
+          creditsRemaining: 0,
+          creditsUnlimited: false
+        });
+      }
+
+      creditsRemaining = creditCheck?.[0]?.credits_remaining ?? null;
     }
     
     // Validate analysis results for transformation
@@ -514,21 +526,27 @@ app.post('/api/generate-transformation', authenticateUserMiddleware, transformat
     }
     
     // Increment user's usage counter
-    const { error: incrementError } = await supabase
-      .rpc('increment_transformation_usage', { p_user_id: req.user.id });
-    
-    if (incrementError) {
-      console.error('Failed to increment usage:', incrementError);
+    if (!disableTransformationLimits) {
+      const { error: incrementError } = await supabase
+        .rpc('increment_transformation_usage', { p_user_id: req.user.id });
+      
+      if (incrementError) {
+        console.error('Failed to increment usage:', incrementError);
+      }
     }
     
-    // Get updated credits
-    const { data: updatedCredits } = await supabase
-      .rpc('check_transformation_credits', { p_user_id: req.user.id });
+    if (!disableTransformationLimits) {
+      const { data: updatedCredits } = await supabase
+        .rpc('check_transformation_credits', { p_user_id: req.user.id });
+
+      creditsRemaining = updatedCredits?.[0]?.credits_remaining ?? creditsRemaining;
+    }
     
     logSecurityEvent('transformation_generated', {
       appliedFeatures,
       durationMs: generationDuration,
-      creditsRemaining: updatedCredits?.[0]?.credits_remaining || 0
+      creditsRemaining: creditsRemaining ?? 0,
+      creditsUnlimited
     }, req.user.id);
     
     res.json({
@@ -537,7 +555,8 @@ app.post('/api/generate-transformation', authenticateUserMiddleware, transformat
       generatedImage: generatedImageBase64,
       appliedImprovements: appliedFeatures,
       generationDuration,
-      creditsRemaining: updatedCredits?.[0]?.credits_remaining || 0,
+      creditsRemaining,
+      creditsUnlimited,
       transformationId: savedTransformation?.id
     });
     

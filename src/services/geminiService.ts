@@ -8,7 +8,7 @@
 
 import { supabase } from './supabaseClient';
 import { validateImageFile as validateImageFileUtil } from '../utils/fileValidation';
-import { API_URL, getApiUrl } from '../config/api';
+import { API_URL } from '../config/api';
 
 export interface FeatureAnalysis {
   name: string;
@@ -39,6 +39,7 @@ export interface AnalysisResult {
   longTermTweaks: string[];
   citations: string[];
   uncertainty: string;
+  recommendationSummaryXml: string;
 }
 
 /**

@@ -45,7 +45,8 @@ export const AnalysisResultSchema = z.object({
   shortTermTweaks: z.array(z.string()).min(3).max(7).describe('Quick wins achievable in 3-6 months'),
   longTermTweaks: z.array(z.string()).min(3).max(7).describe('Long-term improvements for 6-12+ months'),
   citations: z.array(z.string()).min(3).max(10).describe('Scientific citations and research references'),
-  uncertainty: z.string().describe('Uncertainty disclaimer about 2D photo limitations')
+  uncertainty: z.string().describe('Uncertainty disclaimer about 2D photo limitations'),
+  recommendationSummaryXml: z.string().min(1).describe('XML summary of prioritized actions and personalized recommendations for prompt conditioning')
 });
 
 /**

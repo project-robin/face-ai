@@ -207,6 +207,89 @@ function extractVisualEditsFromRecommendations(analysisResults) {
   };
 }
 
+function parseRecommendationSummaryXml(xmlString) {
+  if (!xmlString) {
+    return {
+      persona: null,
+      personaFocus: null,
+      tone: null,
+      criticalActions: [],
+      supportingActions: [],
+      styleNotes: [],
+      raw: ''
+    };
+  }
+
+  const trimmed = normaliseText(xmlString);
+  if (!trimmed) {
+    return {
+      persona: null,
+      personaFocus: null,
+      tone: null,
+      criticalActions: [],
+      supportingActions: [],
+      styleNotes: [],
+      raw: ''
+    };
+  }
+
+  const toneMatch = trimmed.match(/<analysisSummary[^>]*tone="([^"\n]+)"/i);
+  const personaMatch = trimmed.match(/<persona([^>]*)>([\s\S]*?)<\/persona>/i);
+  const personaText = personaMatch ? normaliseText(personaMatch[2]).replace(/\s+/g, ' ') : null;
+  const personaFocusMatch = personaMatch?.[1]?.match(/focus="([^"\n]+)"/i);
+
+  const criticalActions = [];
+  const supportingActions = [];
+
+  const actionRegex = /<action\b([^>]*)>([\s\S]*?)<\/action>/gi;
+  let actionMatch;
+
+  while ((actionMatch = actionRegex.exec(trimmed)) !== null) {
+    const attributes = actionMatch[1] || '';
+    const text = normaliseText(actionMatch[2]).replace(/\s+/g, ' ');
+    if (!text) continue;
+
+    const priorityAttr = attributes.match(/priority="([^"\n]+)"/i)?.[1]?.toLowerCase() || 'supporting';
+    const featureAttr = attributes.match(/feature="([^"\n]+)"/i)?.[1] || null;
+    const scoreAttr = attributes.match(/scoreGain="([^"\n]+)"/i)?.[1] || null;
+
+    const formattedAction = {
+      text,
+      feature: featureAttr,
+      scoreGain: scoreAttr,
+    };
+
+    if (priorityAttr === 'critical' || priorityAttr === 'high' || priorityAttr === 'primary') {
+      criticalActions.push(formattedAction);
+    } else {
+      supportingActions.push(formattedAction);
+    }
+  }
+
+  const styleNotes = [];
+  const styleSectionMatch = trimmed.match(/<styleGuidance>([\s\S]*?)<\/styleGuidance>/i);
+  if (styleSectionMatch) {
+    const noteRegex = /<note[^>]*>([\s\S]*?)<\/note>/gi;
+    let noteMatch;
+    while ((noteMatch = noteRegex.exec(styleSectionMatch[1])) !== null) {
+      const noteText = normaliseText(noteMatch[1]).replace(/\s+/g, ' ');
+      if (noteText) {
+        styleNotes.push(noteText);
+      }
+    }
+  }
+
+  return {
+    persona: personaText,
+    personaFocus: personaFocusMatch?.[1] || null,
+    tone: toneMatch?.[1] || null,
+    criticalActions,
+    supportingActions,
+    styleNotes,
+    raw: trimmed,
+  };
+}
+
 /**
  * Build editing prompt from analysis results
  * @param {Object} analysisResults - The facial analysis results
@@ -276,10 +359,47 @@ export function buildTransformationPrompt(analysisResults) {
   const recommendationPriority = recommendationSummary.priorityEdits;
   const recommendationSupporting = recommendationSummary.supportingEdits;
 
-  const criticalEdits = [...new Set([...featureDrivenEdits, ...recommendationPriority])];
-  const supportingEdits = recommendationSupporting.filter(edit => !criticalEdits.includes(edit));
+  let criticalEdits = [...new Set([...featureDrivenEdits, ...recommendationPriority])];
+  let supportingEdits = recommendationSupporting.filter(edit => !criticalEdits.includes(edit));
 
-  const allFeatures = [...new Set([...appliedFeatures, ...recommendationSummary.recommendationFeatures])];
+  let allFeatures = [...new Set([...appliedFeatures, ...recommendationSummary.recommendationFeatures])];
+
+  const xmlInsights = parseRecommendationSummaryXml(analysisResults.recommendationSummaryXml);
+
+  const formatActionForPrompt = (action) => {
+    if (!action?.text) return null;
+    const descriptors = [];
+    if (action.feature) {
+      descriptors.push(`target ${action.feature}`);
+    }
+    if (action.scoreGain) {
+      descriptors.push(`expected gain +${action.scoreGain}`);
+    }
+    const descriptor = descriptors.length ? ` (${descriptors.join(', ')})` : '';
+    return `${action.text}${descriptor}`;
+  };
+
+  for (const action of xmlInsights.criticalActions) {
+    const formatted = formatActionForPrompt(action);
+    if (formatted) {
+      pushDistinct(criticalEdits, formatted);
+    }
+    if (action.feature) {
+      pushDistinct(allFeatures, action.feature);
+    }
+  }
+
+  for (const action of xmlInsights.supportingActions) {
+    const formatted = formatActionForPrompt(action);
+    if (formatted) {
+      pushDistinct(supportingEdits, formatted);
+    }
+    if (action.feature) {
+      pushDistinct(allFeatures, action.feature);
+    }
+  }
+
+  supportingEdits = supportingEdits.filter(edit => !criticalEdits.includes(edit));
 
   if (criticalEdits.length === 0 && supportingEdits.length === 0) {
     criticalEdits.push(
@@ -290,10 +410,26 @@ export function buildTransformationPrompt(analysisResults) {
   }
 
   const constraintsSection = `CONSTRAINTS:
-- Preserve the person\'s identity, ethnic characteristics, and natural proportions
-- Keep lighting, clothing, background, framing, and camera angle unchanged
-- Photorealistic finish only; no stylization, glam filters, or over-smoothing
-- Respect skin tone and texture with a maximum change of 15% from the original`;
+ - Preserve the person\'s identity, ethnic characteristics, and natural proportions
+ - Keep lighting, clothing, background, framing, and camera angle unchanged
+ - Photorealistic finish only; no stylization, glam filters, or over-smoothing
+ - Respect skin tone and texture with a maximum change of 15% from the original`;
+
+  const personaLines = [];
+  if (xmlInsights.tone) {
+    personaLines.push(`Tone: ${xmlInsights.tone}`);
+  }
+  if (xmlInsights.personaFocus) {
+    personaLines.push(`Focus: ${xmlInsights.personaFocus}`);
+  }
+  if (xmlInsights.persona) {
+    personaLines.push(`Summary: ${xmlInsights.persona}`);
+  }
+
+  const personaSection = personaLines.length
+    ? `PERSONALIZATION FOCUS:
+${personaLines.map((line, idx) => `${idx + 1}. ${line}`).join('\n')}`
+    : '';
 
   const criticalSection = `CRITICAL EDITS:
 ${criticalEdits.map((edit, idx) => `${idx + 1}. ${edit}`).join('\n')}`;
@@ -303,12 +439,22 @@ ${criticalEdits.map((edit, idx) => `${idx + 1}. ${edit}`).join('\n')}`;
 ${supportingEdits.map((edit, idx) => `${idx + 1}. ${edit}`).join('\n')}`
     : '';
 
+  const styleSection = xmlInsights.styleNotes.length
+    ? `STYLE & VIBE GUIDANCE:
+${xmlInsights.styleNotes.map((note, idx) => `${idx + 1}. ${note}`).join('\n')}`
+    : '';
+
   const outputSection = `OUTPUT REQUIREMENTS:
 - Deliver a single high-resolution portrait in the same format
 - Maintain realistic skin micro-texture and hair detail
 - Do not alter jewelry or add new accessories unless requested above`;
 
-  const promptSections = [constraintsSection, criticalSection, supportingSection, outputSection]
+  const xmlTraceSection = xmlInsights.raw
+    ? `TRACEABLE RECOMMENDATION XML:
+${xmlInsights.raw}`
+    : '';
+
+  const promptSections = [constraintsSection, personaSection, criticalSection, supportingSection, styleSection, outputSection, xmlTraceSection]
     .filter(Boolean)
     .join('\n\n');
 

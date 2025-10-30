@@ -1,6 +1,6 @@
 import { supabase } from './supabaseClient';
 import { AnalysisResult } from './geminiService';
-import { API_URL, getApiUrl } from '../config/api';
+import { API_URL } from '../config/api';
 
 export interface TransformationResult {
   success: boolean;
@@ -8,8 +8,9 @@ export interface TransformationResult {
   generatedImage: string;
   appliedImprovements: string[];
   generationDuration: number;
-  creditsRemaining: number;
+  creditsRemaining: number | null;
   transformationId?: string;
+  creditsUnlimited?: boolean;
   error?: string;
 }
 
@@ -82,7 +83,10 @@ export async function generateTransformation(
     }
     
     const result = await response.json();
-    return result;
+    return {
+      ...result,
+      creditsUnlimited: result.creditsUnlimited ?? (result.creditsRemaining === null)
+    };
     
   } catch (error) {
     console.error('Transformation generation error:', error);
@@ -95,6 +99,7 @@ export async function generateTransformation(
         appliedImprovements: [],
         generationDuration: 0,
         creditsRemaining: 0,
+        creditsUnlimited: false,
         error: error.message
       };
     }
@@ -106,6 +111,7 @@ export async function generateTransformation(
       appliedImprovements: [],
       generationDuration: 0,
       creditsRemaining: 0,
+      creditsUnlimited: false,
       error: 'Failed to generate transformation'
     };
   }
@@ -114,8 +120,13 @@ export async function generateTransformation(
 /**
  * Check user's remaining transformation credits
  */
-export async function checkTransformationCredits(): Promise<{creditsRemaining: number; canGenerate: boolean}> {
+export async function checkTransformationCredits(): Promise<{creditsRemaining: number | null; canGenerate: boolean; creditsUnlimited: boolean}> {
   try {
+    const disableLimits = import.meta.env.VITE_DISABLE_TRANSFORMATION_LIMITS === 'true' || import.meta.env.DEV;
+    if (disableLimits) {
+      return { creditsRemaining: null, canGenerate: true, creditsUnlimited: true };
+    }
+
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error('Not authenticated');
     
@@ -126,10 +137,11 @@ export async function checkTransformationCredits(): Promise<{creditsRemaining: n
     
     return {
       creditsRemaining: data[0].credits_remaining,
-      canGenerate: data[0].can_generate
+      canGenerate: data[0].can_generate,
+      creditsUnlimited: false
     };
   } catch (error) {
     console.error('Failed to check credits:', error);
-    return { creditsRemaining: 0, canGenerate: false };
+    return { creditsRemaining: 0, canGenerate: false, creditsUnlimited: false };
   }
 }
