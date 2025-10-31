@@ -69,21 +69,26 @@ export const authService = {
   },
 
   // Complete OAuth callback
+  // Note: With detectSessionInUrl: true, Supabase automatically handles OAuth callbacks
+  // This function is kept for backward compatibility and error checking
   handleOAuthCallback: async () => {
     try {
       const searchParams = new URLSearchParams(window.location.search);
-      const errorDescription = searchParams.get('error_description') || searchParams.get('error');
+      const hashParams = new URLSearchParams(window.location.hash.substring(1));
+      
+      // Check for errors in URL
+      const errorDescription = searchParams.get('error_description') || 
+                               searchParams.get('error') ||
+                               hashParams.get('error_description') ||
+                               hashParams.get('error');
+      
       if (errorDescription) {
         return { data: null, error: new Error(errorDescription) };
       }
 
-      const authCode = searchParams.get('code');
-      if (!authCode) {
-        return { data: null, error: null };
-      }
-
-      const { data, error } = await supabase.auth.exchangeCodeForSession(authCode);
-      window.history.replaceState({}, document.title, window.location.pathname);
+      // Supabase automatically handles the code exchange with detectSessionInUrl: true
+      // Just return the current session
+      const { data, error } = await supabase.auth.getSession();
       return { data, error };
     } catch (error) {
       return { data: null, error };
