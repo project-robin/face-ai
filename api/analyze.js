@@ -2,8 +2,18 @@
 import { authenticateUser, supabase } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { FACIAL_ANALYSIS_PROMPT } from '../shared/prompts/facialAnalysisPrompt.js';
-import { callGeminiAnalysisSDK } from '../shared/gemini/geminiClientSDK.js';
+import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
+import { callGeminiAnalysisSDK, callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
+import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
+
+const STORAGE_BUCKET = 'analysis-photos';
+
+function getFileExtension(mimeType) {
+  if (mimeType === 'image/png') return 'png';
+  if (mimeType === 'image/webp') return 'webp';
+  return 'jpg';
+}
 
 export default async function handler(req, res) {
   // Enable CORS
@@ -21,6 +31,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  let uploadedStoragePath = null;
+
   try {
     // Authenticate user
     const user = await authenticateUser(req);
@@ -36,6 +48,40 @@ export default async function handler(req, res) {
 
     // Validate image data
     validateImageData(imageData);
+
+    // Sanitize and normalize image data for analysis
+    const processedImage = await processImageForAnalysis(imageData, mimeType);
+    const sanitizedBase64 = processedImage.base64;
+    const sanitizedMimeType = processedImage.mimeType;
+
+    // Upload to Supabase Storage so the report is persisted even if the client disconnects
+    const imageBuffer = Buffer.from(sanitizedBase64, 'base64');
+    const fileExtension = getFileExtension(sanitizedMimeType);
+    const storagePath = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExtension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .upload(storagePath, imageBuffer, {
+        contentType: sanitizedMimeType,
+        cacheControl: '3600',
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error('[API] Failed to upload analysis image:', uploadError);
+      return res.status(500).json({
+        error: 'Failed to process analysis image. Please try again.',
+        code: 'IMAGE_UPLOAD_FAILED',
+      });
+    }
+
+    uploadedStoragePath = storagePath;
+
+    const { data: publicUrlData } = supabase.storage
+      .from(STORAGE_BUCKET)
+      .getPublicUrl(storagePath);
+
+    const imagePublicUrl = publicUrlData?.publicUrl || null;
 
     // Fetch user profile for demographic-specific analysis
     let userProfile = null;
@@ -57,24 +103,95 @@ export default async function handler(req, res) {
     const personalizedPrompt = injectProfileIntoPrompt(FACIAL_ANALYSIS_PROMPT, userProfile);
 
     // Call Gemini API using Vercel AI SDK (type-safe with Zod validation)
-    const result = await callGeminiAnalysisSDK({
+    const analysisResult = await callGeminiAnalysisSDK({
       prompt: personalizedPrompt,
-      imageData,
-      mimeType
+      imageData: sanitizedBase64,
+      mimeType: sanitizedMimeType
     });
-    
-    // CRITICAL DEBUG: Log actual Gemini response
-    console.log('[API] Gemini returned:', JSON.stringify({
-      abs: result.abs,
-      percentile: result.percentile,
-      shortTerm: result.shortTerm,
-      longTerm: result.longTerm,
-      featuresCount: result.features?.length
-    }));
-    
-    res.status(200).json(result);
+
+    let demographics = null;
+    try {
+      demographics = await callGeminiDemographicDetectionSDK({
+        prompt: DEMOGRAPHIC_DETECTION_PROMPT,
+        imageData: sanitizedBase64,
+        mimeType: sanitizedMimeType,
+      });
+    } catch (demographicError) {
+      console.error('[API] Demographic detection failed, continuing without demographics:', demographicError);
+    }
+
+    const enrichedAnalysis = {
+      ...analysisResult,
+      demographics,
+    };
+
+    // Persist report so it exists even if client navigation is interrupted
+    const insertPayload = {
+      user_id: user.id,
+      image_url: imagePublicUrl,
+      overall_score: analysisResult?.abs ?? null,
+      percentile: analysisResult?.percentile ?? null,
+      attractiveness_score: analysisResult?.sexualAppeal ?? null,
+      facial_harmony: analysisResult?.shortTerm ?? null,
+      skin_quality: analysisResult?.longTerm ?? null,
+      analysis_data: enrichedAnalysis,
+      playbook_data: null,
+    };
+
+    const { data: insertedReport, error: insertError } = await supabase
+      .from('analysis_reports')
+      .insert([insertPayload])
+      .select()
+      .single();
+
+    if (insertError) {
+      console.error('[API] Failed to save analysis report:', insertError);
+      // Attempt cleanup of uploaded image to avoid orphaned files
+      try {
+        await supabase.storage.from(STORAGE_BUCKET).remove([storagePath]);
+      } catch (cleanupError) {
+        console.error('[API] Failed to cleanup uploaded image after insert error:', cleanupError);
+      }
+
+      return res.status(500).json({
+        error: 'Failed to save analysis report. Please try again.',
+        code: 'REPORT_SAVE_FAILED',
+      });
+    }
+
+    // Opportunistically update user demographics if we have confident detections
+    if (demographics && (demographics.ethnicity || demographics.skinType)) {
+      try {
+        await supabase
+          .from('user_profiles')
+          .update({
+            ethnicity: demographics.ethnicity ?? null,
+            skin_type: demographics.skinType ?? null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', user.id);
+      } catch (updateError) {
+        console.error('[API] Failed to update profile demographics:', updateError);
+      }
+    }
+
+    uploadedStoragePath = null;
+
+    res.status(200).json({
+      reportId: insertedReport.id,
+      imageUrl: imagePublicUrl,
+      analysis: enrichedAnalysis,
+    });
   } catch (error) {
     console.error('Analysis error:', error);
+
+    if (typeof uploadedStoragePath === 'string') {
+      try {
+        await supabase.storage.from(STORAGE_BUCKET).remove([uploadedStoragePath]);
+      } catch (cleanupError) {
+        console.error('[API] Failed to cleanup uploaded image after error:', cleanupError);
+      }
+    }
     
     if (error.message === 'AUTH_REQUIRED') {
       return res.status(401).json({ 

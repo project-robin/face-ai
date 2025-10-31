@@ -79,7 +79,13 @@ function fileToBase64(file: File): Promise<string> {
  * @param imageFile - The image file to analyze
  * @returns Analysis results
  */
-export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
+export interface AnalyzeImageResponse {
+  reportId: string;
+  imageUrl?: string | null;
+  analysis: AnalysisResult;
+}
+
+export async function analyzeImage(imageFile: File): Promise<AnalyzeImageResponse> {
   try {
     // Unified, comprehensive validation (size, type, magic bytes, dimensions)
     const validation = await validateImageFileUtil(imageFile);
@@ -128,6 +134,12 @@ export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
         if (errorCode === 'ANALYSIS_FAILED') {
           throw new Error('Analysis failed. Please try uploading a clear, well-lit photo with your face directly facing the camera.');
         }
+        if (errorCode === 'IMAGE_UPLOAD_FAILED') {
+          throw new Error('We couldn’t prepare your photo for analysis. Please try again with a sharp, well-lit image.');
+        }
+        if (errorCode === 'REPORT_SAVE_FAILED') {
+          throw new Error('We ran your analysis but couldn’t save the report. Please try again.');
+        }
         throw new Error('Our analysis service encountered an error. Please try again in a moment.');
       } else {
         // Generic error with helpful context
@@ -136,7 +148,16 @@ export async function analyzeImage(imageFile: File): Promise<AnalysisResult> {
     }
     
     const result = await response.json();
-    return result;
+
+    if (!result?.reportId || !result?.analysis) {
+      throw new Error('Invalid response from analysis service.');
+    }
+
+    return {
+      reportId: result.reportId,
+      imageUrl: result.imageUrl,
+      analysis: result.analysis as AnalysisResult,
+    };
   } catch (error) {
     console.error('Analysis error:', error);
     
@@ -220,11 +241,11 @@ export async function checkImageQuality(imageFile: File): Promise<ImageQualityCh
     const warnings = issues
       .filter((issue) => issue?.severity === 'warning')
       .map((issue) => issue?.message || issue?.type)
-      .filter(Boolean);
+      .filter((value): value is string => Boolean(value));
     const critical = issues
       .filter((issue) => issue?.severity === 'critical')
       .map((issue) => issue?.message || issue?.type)
-      .filter(Boolean);
+      .filter((value): value is string => Boolean(value));
 
     const reason = quality?.reason || critical[0] || warnings[0];
     const confidence = typeof quality?.confidence === 'number' ? quality.confidence : undefined;

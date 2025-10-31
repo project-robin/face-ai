@@ -6,20 +6,14 @@ import { useAuth } from '../contexts/AuthContext';
 import { reportsService, profileService } from '../services/supabaseClient';
 import { generateTransformation, checkTransformationCredits } from '../services/transformationService';
 import { TransformationView } from '../components/TransformationView';
-import { TimelineSimulator } from '../components/features/TimelineSimulator';
-import { ProductMarketplace } from '../components/features/ProductMarketplace';
-import { CommunityHub } from '../components/features/CommunityHub';
-import { AgingForecaster } from '../components/features/AgingForecaster';
 import { ImageDisplay } from '../components/ImageDisplay';
-import { uploadAnalysisImage } from '../services/imageStorageService';
 import { motion } from 'framer-motion';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { buildAdaptivePlaybook } from '../utils/playbookBuilder';
 import demographicsService, { DemographicDetection } from '../services/demographicsService';
-import { Sparkles, AlertCircle, ShieldCheck, RefreshCcw, Loader2 } from 'lucide-react';
-
-type DemographicStatus = 'idle' | 'loading' | 'success' | 'error';
+import { Sparkles } from 'lucide-react';
+import { DemographicsSummaryCard, DemographicStatus } from '../components/insights/DemographicsSummaryCard';
 
 async function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -36,43 +30,44 @@ async function readFileAsBase64(file: File): Promise<string> {
 
 type TabType = 'analysis' | 'playbook' | 'timeline' | 'products' | 'community' | 'forecast';
 
+interface ResultsLocationState {
+  results?: AnalysisResult;
+  originalImage?: File;
+  reportId?: string;
+  imageUrl?: string | null;
+}
+
 export function ResultsPage() {
-  const location = useLocation() as any;
+  const location = useLocation();
   const navigate = useNavigate();
   const { user, refreshProfile } = useAuth();
 
-  // CRITICAL: Always prioritize real API data from navigation state
-  const results: AnalysisResult | undefined = location.state?.results;
-  const originalImageFile: File | undefined = location.state?.originalImage;
+  const locationState = (location.state || {}) as ResultsLocationState;
+  const [analysisResults, setAnalysisResults] = useState<AnalysisResult | null>(locationState.results ?? null);
+  const [reportId, setReportId] = useState<string | null>(locationState.reportId ?? null);
+  const [remoteImageUrl, setRemoteImageUrl] = useState<string | null>(locationState.imageUrl ?? null);
+  const originalImageFile: File | undefined = locationState.originalImage;
 
   // CRITICAL: Track if we've already initiated a save to prevent React StrictMode double-saves
   // This useRef persists across re-renders and prevents duplicate database inserts
   const saveInitiatedRef = useRef(false);
 
   // Track previous results to detect when new analysis arrives
-  // We use a ref to store the previous results object reference
-  const previousResultsRef = useRef<AnalysisResult | undefined>(undefined);
+  const previousResultsRef = useRef<AnalysisResult | null>(null);
 
-  // Debug logging to verify data flow
-  useEffect(() => {
-    console.log('[ResultsPage] Received results:', {
-      hasResults: !!results,
-      resultsType: results ? 'real-api-data' : 'no-data',
-      absScore: results?.abs,
-      source: 'location.state.results'
-    });
-  }, [results]);
-
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(Boolean(reportId));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [savedReportId, setSavedReportId] = useState<string | null>(null);
+  const [savedReportId, setSavedReportId] = useState<string | null>(reportId);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const [reportLoadError, setReportLoadError] = useState<string | null>(null);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>('analysis');
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
-  const [demographics, setDemographics] = useState<DemographicDetection | null>(results?.demographics ?? null);
+  const [demographics, setDemographics] = useState<DemographicDetection | null>(analysisResults?.demographics ?? null);
   const [demographicsStatus, setDemographicsStatus] = useState<DemographicStatus>(
-    results?.demographics ? 'success' : 'idle'
+    analysisResults?.demographics ? 'success' : 'idle'
   );
   const [demographicsError, setDemographicsError] = useState<string | null>(null);
   const detectionPromiseRef = useRef<Promise<DemographicDetection | null> | null>(null);
@@ -80,7 +75,89 @@ export function ResultsPage() {
 
   const previewInBeta = true;
 
-  const playbook = useMemo(() => (results ? buildAdaptivePlaybook(results) : null), [results]);
+  const playbook = useMemo(() => (analysisResults ? buildAdaptivePlaybook(analysisResults) : null), [analysisResults]);
+
+  // Debug logging to verify data flow
+  useEffect(() => {
+    console.log('[ResultsPage] Received results:', {
+      hasResults: !!analysisResults,
+      absScore: analysisResults?.abs,
+      reportId,
+    });
+  }, [analysisResults, reportId]);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    if (originalImageFile) {
+      objectUrl = URL.createObjectURL(originalImageFile);
+      setPreviewImageUrl(objectUrl);
+    } else {
+      setPreviewImageUrl(remoteImageUrl ?? null);
+    }
+
+    return () => {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [originalImageFile, remoteImageUrl]);
+
+  useEffect(() => {
+    if (!user || !reportId || analysisResults || loadingReport) {
+      return;
+    }
+
+    let isCancelled = false;
+    setLoadingReport(true);
+    setReportLoadError(null);
+
+    reportsService
+      .getReport(reportId, user.id)
+      .then(async ({ data, error }) => {
+        if (isCancelled) return;
+
+        if (error) {
+          console.error('[ResultsPage] Failed to fetch saved report:', error);
+          setReportLoadError('Failed to load your saved report.');
+          return;
+        }
+
+        if (!data) {
+          setReportLoadError('Report not found.');
+          return;
+        }
+
+        setAnalysisResults(data.analysis_data as AnalysisResult);
+        setSaved(true);
+        setSavedReportId(data.id);
+        setRemoteImageUrl(data.image_url ?? null);
+        setDemographics((data.analysis_data as AnalysisResult)?.demographics ?? null);
+        setDemographicsStatus((data.analysis_data as AnalysisResult)?.demographics ? 'success' : 'idle');
+        setReportId(data.id);
+
+        if ((data.analysis_data as AnalysisResult)?.demographics && user) {
+          try {
+            await refreshProfile();
+          } catch (refreshError) {
+            console.warn('[ResultsPage] Failed to refresh profile after loading report:', refreshError);
+          }
+        }
+      })
+      .catch(error => {
+        if (isCancelled) return;
+        console.error('[ResultsPage] Error fetching report:', error);
+        setReportLoadError('Failed to load your saved report.');
+      })
+      .finally(() => {
+        if (!isCancelled) {
+          setLoadingReport(false);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [user, reportId, analysisResults, loadingReport, refreshProfile]);
 
   const runDemographicDetection = useCallback(
     async (force = false): Promise<DemographicDetection | null> => {
@@ -158,13 +235,13 @@ export function ResultsPage() {
   );
 
   const resultsWithDemographics = useMemo(() => {
-    if (!results) {
+    if (!analysisResults) {
       return null;
     }
-    return demographics ? { ...results, demographics } : results;
-  }, [results, demographics]);
+    return demographics ? { ...analysisResults, demographics } : analysisResults;
+  }, [analysisResults, demographics]);
 
-  const resultsForView = resultsWithDemographics ?? results;
+  const resultsForView = resultsWithDemographics ?? analysisResults;
 
   const handleRetryDemographics = useCallback(() => {
     runDemographicDetection(true).catch(error => {
@@ -177,28 +254,30 @@ export function ResultsPage() {
   // It uses a ref to track previous results, ensuring the flag is only reset once per new analysis
   // The trick: we check if results changed AND if the ref hasn't been updated yet
   useEffect(() => {
-    if (results && previousResultsRef.current !== results) {
-      // New results detected - update ref and reset save state
-      previousResultsRef.current = results;
+    if (analysisResults && previousResultsRef.current !== analysisResults) {
+      previousResultsRef.current = analysisResults;
       saveInitiatedRef.current = false;
-      setSaved(false);
+      setSaved(Boolean(reportId));
       setSaveError(null);
-      setDemographics(results.demographics ?? null);
-      setDemographicsStatus(results.demographics ? 'success' : 'idle');
+      setDemographics(analysisResults.demographics ?? null);
+      setDemographicsStatus(analysisResults.demographics ? 'success' : 'idle');
       setDemographicsError(null);
       detectionPromiseRef.current = null;
       profileUpdateRef.current = false;
-      console.log('[ResultsPage] New results detected - reset save state', { absScore: results.abs });
+      console.log('[ResultsPage] New results detected - reset state', {
+        absScore: analysisResults.abs,
+        reportId,
+      });
     }
-  }, [results]);
+  }, [analysisResults, reportId]);
 
   useEffect(() => {
-    if (results && originalImageFile && demographicsStatus === 'idle') {
+    if (analysisResults && originalImageFile && demographicsStatus === 'idle') {
       runDemographicDetection().catch(error => {
         console.error('[ResultsPage] Demographic detection failed:', error);
       });
     }
-  }, [results, originalImageFile, demographicsStatus, runDemographicDetection]);
+  }, [analysisResults, originalImageFile, demographicsStatus, runDemographicDetection]);
   
   // Transformation state
   const [showTransformation, setShowTransformation] = useState(false);
@@ -212,12 +291,12 @@ export function ResultsPage() {
     // Auto-save results to database if user is logged in
     // CRITICAL: Use saveInitiatedRef to prevent React StrictMode from causing duplicate saves
     // This ensures saveResults() is only called once per unique analysis result
-    if (user && results && !saved && !saving && !saveInitiatedRef.current) {
+    if (user && analysisResults && !saved && !saving && !saveInitiatedRef.current && !reportId) {
       saveInitiatedRef.current = true;
       console.log('[ResultsPage] Initiating save for analysis');
       saveResults();
     }
-  }, [user, results, saved, saving]);
+  }, [user, analysisResults, saved, saving, reportId]);
   
   // Check credits on mount
   useEffect(() => {
@@ -239,59 +318,29 @@ export function ResultsPage() {
   }, [user]);
 
   const saveResults = async () => {
-    if (!user || !results || saved || saving) return;
+    if (!user || !analysisResults || saved || saving) return;
+    if (reportId) {
+      setSaved(true);
+      setSavedReportId(reportId);
+      return;
+    }
 
     setSaving(true);
     setSaveError(null);
     try {
       // Extract scores from results
-      const overallScore = results.abs || 0;
-      const attractivenessScore = results.sexualAppeal || 0;
-      const facialHarmony = results.shortTerm || 0;
-      const skinQuality = results.longTerm || 0;
-      const percentile = results.percentile;
-
-      // Upload image to Supabase Storage (compressed)
-      let imageUrl: string | undefined;
-      if (originalImageFile) {
-        try {
-          console.log('[ResultsPage] Uploading image to Supabase Storage...');
-          const uploadResult = await uploadAnalysisImage(originalImageFile, user.id);
-
-          if (uploadResult.success && uploadResult.publicUrl) {
-            imageUrl = uploadResult.publicUrl;
-            console.log('[ResultsPage] Image uploaded successfully:', {
-              url: imageUrl,
-              path: uploadResult.path,
-            });
-          } else {
-            console.error('[ResultsPage] Image upload failed:', uploadResult.error);
-            // Fallback to base64 if upload fails
-            try {
-              imageUrl = await new Promise<string>((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result as string);
-                reader.onerror = reject;
-                reader.readAsDataURL(originalImageFile);
-              });
-              console.log('[ResultsPage] Fallback: Using base64 storage');
-            } catch (base64Error) {
-              console.error('[ResultsPage] Base64 fallback also failed:', base64Error);
-              // Continue without image - don't fail the save
-            }
-          }
-        } catch (err) {
-          console.error('[ResultsPage] Failed to upload image:', err);
-          // Continue without image - don't fail the save
-        }
-      }
+      const overallScore = analysisResults.abs || 0;
+      const attractivenessScore = analysisResults.sexualAppeal || 0;
+      const facialHarmony = analysisResults.shortTerm || 0;
+      const skinQuality = analysisResults.longTerm || 0;
+      const percentile = analysisResults.percentile;
 
       let detectionPayload: DemographicDetection | null = demographics;
       if (originalImageFile) {
         detectionPayload = await runDemographicDetection();
       }
 
-      const analysisPayload = detectionPayload ? { ...results, demographics: detectionPayload } : results;
+      const analysisPayload = detectionPayload ? { ...analysisResults, demographics: detectionPayload } : analysisResults;
 
       const { data, error: saveError } = await reportsService.saveReport(user.id, {
         overall_score: overallScore,
@@ -301,7 +350,7 @@ export function ResultsPage() {
         skin_quality: skinQuality,
         analysis_data: analysisPayload,
         playbook_data: playbook, // Save adaptive playbook
-        image_url: imageUrl, // Save Supabase Storage URL or base64 fallback
+        image_url: remoteImageUrl ?? undefined,
       });
 
       // CRITICAL: Check for save errors before marking as saved
@@ -313,7 +362,8 @@ export function ResultsPage() {
       setSaved(true);
       if (data?.id) {
         setSavedReportId(data.id);
-        console.log('[ResultsPage] Report saved with ID:', data.id, 'with image:', !!imageUrl);
+        setReportId(data.id);
+        console.log('[ResultsPage] Report saved with ID:', data.id);
       } else {
         console.warn('[ResultsPage] Report saved but no ID returned');
       }
@@ -327,7 +377,7 @@ export function ResultsPage() {
   };
   
   const handleGenerateTransformation = async () => {
-    if (!results || !originalImageFile) {
+    if (!analysisResults || !originalImageFile) {
       alert('Missing required data. Please re-upload your image.');
       return;
     }
@@ -344,7 +394,7 @@ export function ResultsPage() {
       // Pass savedReportId so transformation is linked to the report
       const result = await generateTransformation(
         originalImageFile,
-        results,
+        analysisResults,
         savedReportId
       );
 
@@ -365,12 +415,43 @@ export function ResultsPage() {
     }
   };
 
-  if (!results) {
+  if (!resultsForView) {
+    if (loadingReport) {
+      return (
+        <div className="min-h-screen bg-white flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
+            <p className="text-neutral-600">Loading your analysis...</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (reportLoadError) {
+      return (
+        <div className="max-w-2xl mx-auto bg-red-50 border border-red-200 rounded-2xl p-6">
+          <p className="text-red-900 font-semibold mb-3 text-lg">{reportLoadError}</p>
+          <p className="text-sm text-neutral-700 mb-4">We couldn’t retrieve this report. Try running a new analysis.</p>
+          <button
+            onClick={() => navigate('/analysis')}
+            className="px-4 py-2 bg-black text-white rounded-xl font-semibold shadow-soft-md hover:bg-neutral-900"
+          >
+            New Analysis
+          </button>
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-2xl mx-auto bg-warning-50 border border-warning-200 rounded-2xl p-6">
         <p className="text-warning-900 font-semibold mb-3 text-lg">No results to display</p>
         <p className="text-sm text-neutral-700 mb-4">Start by uploading a photo.</p>
-        <button onClick={() => navigate('/analysis')} className="px-4 py-2 bg-primary-600 text-white rounded-xl font-semibold shadow-soft-md hover:bg-primary-700">New Analysis</button>
+        <button
+          onClick={() => navigate('/analysis')}
+          className="px-4 py-2 bg-primary-600 text-white rounded-xl font-semibold shadow-soft-md hover:bg-primary-700"
+        >
+          New Analysis
+        </button>
       </div>
     );
   }
@@ -416,15 +497,15 @@ export function ResultsPage() {
       )}
 
       {/* Original Image Display */}
-      {originalImageFile && (
+      {previewImageUrl && resultsForView && (
         <div className="max-w-7xl mx-auto px-6 py-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Image Display */}
             <div className="lg:col-span-1">
-              <h3 className="text-lg font-normal text-black mb-4">Your Photo</h3>
+              <h3 className="text-lg font-normal text-black mb-4">Analysis Photo</h3>
               <ImageDisplay
-                imageUrl={URL.createObjectURL(originalImageFile)}
-                alt="Your uploaded photo"
+                imageUrl={previewImageUrl}
+                alt="Analysis photo"
                 showControls={true}
               />
             </div>
@@ -433,22 +514,22 @@ export function ResultsPage() {
             <div className="lg:col-span-2 grid grid-cols-2 gap-4">
               <div className="glass-card p-5">
                 <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Current Score</p>
-                <p className="text-3xl font-normal text-black">{(results.abs / 10).toFixed(1)}/10</p>
-                <p className="text-sm text-neutral-600 mt-1">{results.percentile}th percentile</p>
+                <p className="text-3xl font-normal text-black">{(resultsForView.abs / 10).toFixed(1)}/10</p>
+                <p className="text-sm text-neutral-600 mt-1">{resultsForView.percentile}th percentile</p>
               </div>
               <div className="glass-card p-5">
                 <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Short-Term Potential</p>
-                <p className="text-3xl font-normal text-black">{(results.shortTerm / 10).toFixed(1)}/10</p>
+                <p className="text-3xl font-normal text-black">{(resultsForView.shortTerm / 10).toFixed(1)}/10</p>
                 <p className="text-sm text-neutral-600 mt-1">3-6 months</p>
               </div>
               <div className="glass-card p-5">
                 <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Max Potential</p>
-                <p className="text-3xl font-normal text-black">{(results.longTerm / 10).toFixed(1)}/10</p>
+                <p className="text-3xl font-normal text-black">{(resultsForView.longTerm / 10).toFixed(1)}/10</p>
                 <p className="text-sm text-neutral-600 mt-1">6-12+ months</p>
               </div>
               <div className="glass-card p-5">
                 <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Weak Link</p>
-                <p className="text-lg font-normal text-black">{results.weakLink}</p>
+                <p className="text-lg font-normal text-black">{resultsForView.weakLink}</p>
                 <p className="text-sm text-neutral-600 mt-1">Focus area</p>
               </div>
             </div>
@@ -462,7 +543,7 @@ export function ResultsPage() {
             status={demographicsStatus}
             detection={demographics}
             error={demographicsError}
-            onRetry={handleRetryDemographics}
+            onRetry={originalImageFile ? handleRetryDemographics : undefined}
           />
         </div>
       )}
@@ -546,7 +627,7 @@ export function ResultsPage() {
       {!showTransformation && (
         <>
           {/* Feature Tabs - only show if report is saved */}
-          {results && (
+          {resultsForView && (
             <div className="max-w-7xl mx-auto px-6 mb-8 relative z-10">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
@@ -608,8 +689,8 @@ function TabButton({ active, onClick, children, locked }: TabButtonProps) {
     <button
       onClick={onClick}
       className={`px-4 py-2 rounded-sm text-sm font-normal transition-all flex items-center gap-2 ${
-        active 
-          ? 'bg-black text-white' 
+        active
+          ? 'bg-black text-white'
           : locked
           ? 'bg-transparent text-neutral-400 hover:bg-sage-50 cursor-pointer'
           : 'bg-transparent text-neutral-600 hover:bg-sage-50'
@@ -618,192 +699,5 @@ function TabButton({ active, onClick, children, locked }: TabButtonProps) {
       {children}
       {locked && <span className="text-xs opacity-60">🔒</span>}
     </button>
-  );
-}
-
-const ETHNICITY_LABELS: Record<string, string> = {
-  caucasian: 'Caucasian / European',
-  african: 'African / African American',
-  'east-asian': 'East Asian',
-  'south-asian': 'South Asian',
-  hispanic: 'Hispanic / Latino',
-  'middle-eastern': 'Middle Eastern',
-  mixed: 'Mixed / Multiracial',
-  other: 'Other',
-};
-
-const SKIN_TYPE_LABELS: Record<string, string> = {
-  oily: 'Oily',
-  dry: 'Dry',
-  combination: 'Combination',
-  normal: 'Normal',
-  sensitive: 'Sensitive',
-};
-
-const FACE_SHAPE_LABELS: Record<string, string> = {
-  oval: 'Oval',
-  round: 'Round',
-  square: 'Square',
-  heart: 'Heart',
-  diamond: 'Diamond',
-  rectangular: 'Rectangular',
-  triangle: 'Triangle',
-};
-
-const HAIR_TYPE_LABELS: Record<string, string> = {
-  straight: 'Straight',
-  wavy: 'Wavy',
-  curly: 'Curly',
-  coily: 'Coily',
-  shaved: 'Shaved',
-  bald: 'Bald',
-  covered: 'Covered',
-};
-
-function formatConfidence(value: number | null | undefined) {
-  if (value == null) {
-    return null;
-  }
-  return `${Math.round(value * 100)}% confidence`;
-}
-
-interface DemographicsSummaryCardProps {
-  status: DemographicStatus;
-  detection: DemographicDetection | null;
-  error: string | null;
-  onRetry: () => void;
-}
-
-function DemographicsSummaryCard({ status, detection, error, onRetry }: DemographicsSummaryCardProps) {
-  if (status === 'idle' && !detection) {
-    return null;
-  }
-
-  if (status === 'loading') {
-    return (
-      <div className="glass-card p-6 flex items-center gap-4">
-        <div className="w-10 h-10 rounded-full bg-sage-100 flex items-center justify-center">
-          <Loader2 className="w-5 h-5 text-black animate-spin" />
-        </div>
-        <div>
-          <p className="text-sm font-medium text-black">Analyzing demographic markers…</p>
-          <p className="text-xs text-neutral-600 mt-1">We’re calibrating ethnicity, skin type, face shape, and hair classification from your analysis image.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === 'error') {
-    return (
-      <div className="glass-card border border-red-200 bg-red-50 p-6">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
-            <AlertCircle className="w-5 h-5 text-red-700" />
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-semibold text-red-800">We couldn’t complete demographic detection</p>
-            <p className="text-xs text-red-700 mt-2">{error || 'The AI could not read enough signal from this image. Try a brighter, front-facing photo and rerun the analysis.'}</p>
-            <button
-              onClick={onRetry}
-              className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-red-800 hover:text-red-900"
-            >
-              <RefreshCcw className="w-4 h-4" />
-              Retry detection
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const ethnicityLabel = detection?.ethnicity ? ETHNICITY_LABELS[detection.ethnicity] || detection.ethnicity : 'Not detected';
-  const skinTypeLabel = detection?.skinType ? SKIN_TYPE_LABELS[detection.skinType] || detection.skinType : 'Not detected';
-  const faceShapeLabel = detection?.faceShape ? FACE_SHAPE_LABELS[detection.faceShape] || detection.faceShape : 'Not detected';
-  const hairTypeLabel = detection?.hairType ? HAIR_TYPE_LABELS[detection.hairType] || detection.hairType : 'Not detected';
-  const fitzpatrickLabel = detection?.fitzpatrickType
-    ? `Fitzpatrick ${detection.fitzpatrickType.toUpperCase()}`
-    : null;
-
-  return (
-    <div className="glass-card p-6">
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-sage-100 flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-black" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-black">AI Demographic Insights</p>
-              <p className="text-xs text-neutral-600">Automatically derived from your latest analysis photo</p>
-            </div>
-          </div>
-          {detection?.reviewRecommended && (
-            <span className="text-[11px] uppercase tracking-wide bg-yellow-100 text-yellow-900 px-3 py-1 rounded-full">
-              Manual review suggested
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <DemographicMetric
-            label="Ethnicity"
-            value={ethnicityLabel}
-            confidence={formatConfidence(detection?.ethnicityConfidence)}
-          />
-          <DemographicMetric
-            label="Skin Type"
-            value={skinTypeLabel}
-            confidence={formatConfidence(detection?.skinTypeConfidence)}
-          />
-          <DemographicMetric
-            label="Face Shape"
-            value={faceShapeLabel}
-            confidence={formatConfidence(detection?.faceShapeConfidence)}
-          />
-          <DemographicMetric
-            label="Hair Type"
-            value={hairTypeLabel}
-            confidence={formatConfidence(detection?.hairTypeConfidence)}
-          />
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-3 text-xs text-neutral-600">
-            {fitzpatrickLabel && (
-              <span className="inline-flex items-center gap-2 bg-neutral-100 rounded-full px-3 py-1">
-                <ShieldCheck className="w-4 h-4 text-neutral-700" />
-                {fitzpatrickLabel}
-              </span>
-            )}
-            {detection?.explanation && (
-              <span className="text-neutral-600">{detection.explanation}</span>
-            )}
-          </div>
-          <button
-            onClick={onRetry}
-            className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 hover:text-black"
-          >
-            <RefreshCcw className="w-4 h-4" />
-            Re-run detection
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface DemographicMetricProps {
-  label: string;
-  value: string;
-  confidence: string | null;
-}
-
-function DemographicMetric({ label, value, confidence }: DemographicMetricProps) {
-  return (
-    <div className="p-4 rounded-xl bg-white/70 border border-neutral-100">
-      <p className="text-xs uppercase tracking-wider text-neutral-500 mb-2">{label}</p>
-      <p className="text-base font-semibold text-black">{value}</p>
-      {confidence && <p className="text-[11px] text-neutral-500 mt-1">{confidence}</p>}
-    </div>
   );
 }

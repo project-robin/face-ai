@@ -5,15 +5,13 @@ import { reportsService } from '../services/supabaseClient';
 import { useAuth } from '../contexts/AuthContext';
 import { ArrowLeft, Calendar } from 'lucide-react';
 import { ResultsView } from '../components/ResultsView';
-import { TimelineSimulator } from '../components/features/TimelineSimulator';
-import { ProductMarketplace } from '../components/features/ProductMarketplace';
-import { CommunityHub } from '../components/features/CommunityHub';
-import { AgingForecaster } from '../components/features/AgingForecaster';
 import { ImageDisplay } from '../components/ImageDisplay';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { TransformationView } from '../components/TransformationView';
+import { DemographicsSummaryCard } from '../components/insights/DemographicsSummaryCard';
 import type { AdaptivePlaybook } from '../types/playbook';
+import type { AnalysisResult } from '../services/geminiService';
 
 type TabType = 'analysis' | 'playbook' | 'transformation' | 'timeline' | 'products' | 'community' | 'forecast';
 
@@ -28,11 +26,9 @@ export function ReportDetail() {
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
   const [transformations, setTransformations] = useState<any[]>([]);
-  const [loadingTransformations, setLoadingTransformations] = useState(false);
 
   const loadTransformations = useCallback(async (reportId: string) => {
     try {
-      setLoadingTransformations(true);
       const { data, error } = await reportsService.getTransformationsByReportId(reportId);
 
       if (error) {
@@ -45,8 +41,6 @@ export function ReportDetail() {
     } catch (err) {
       console.error('[ReportDetail] Exception loading transformations:', err);
       // Don't set error state - transformations are optional
-    } finally {
-      setLoadingTransformations(false);
     }
   }, []);
 
@@ -131,8 +125,9 @@ export function ReportDetail() {
   }
 
   // Convert database report to ResultsView format
-  const analysisResults = report.analysis_data;
+  const analysisResults = report.analysis_data as AnalysisResult | null;
   const savedPlaybook: AdaptivePlaybook | null = report.playbook_data;
+  const reportDemographics = analysisResults?.demographics ?? null;
 
   return (
     <div className="min-h-screen bg-liquid">
@@ -173,7 +168,7 @@ export function ReportDetail() {
         </motion.div>
 
         {/* Original Image Display */}
-        {report.image_url && (
+        {analysisResults && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -182,14 +177,16 @@ export function ReportDetail() {
           >
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Image Display */}
-              <div className="lg:col-span-1">
-                <h3 className="text-lg font-normal text-black mb-4">Original Photo</h3>
-                <ImageDisplay
-                  imageUrl={report.image_url}
-                  alt="Analysis photo"
-                  showControls={true}
-                />
-              </div>
+              {report.image_url && (
+                <div className="lg:col-span-1">
+                  <h3 className="text-lg font-normal text-black mb-4">Original Photo</h3>
+                  <ImageDisplay
+                    imageUrl={report.image_url}
+                    alt="Analysis photo"
+                    showControls={true}
+                  />
+                </div>
+              )}
 
               {/* Quick Stats */}
               <div className="lg:col-span-2 grid grid-cols-2 gap-4">
@@ -216,6 +213,12 @@ export function ReportDetail() {
               </div>
             </div>
           </motion.div>
+        )}
+
+        {reportDemographics && (
+          <div className="max-w-7xl mx-auto px-6 pb-8">
+            <DemographicsSummaryCard status="success" detection={reportDemographics} />
+          </div>
         )}
 
         {/* Tab Navigation */}
