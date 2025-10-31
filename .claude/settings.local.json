@@ -9,7 +9,8 @@
       "mcp__chrome-devtools__navigate_page",
       "mcp__chrome-devtools__list_console_messages",
       "mcp__chrome-devtools__click",
-      "Bash(pkill -f \"npm run dev\")"
+      "Bash(pkill -f \"npm run dev\")",
+      "mcp__chrome-devtools__evaluate_script"
     ]
   },
   "enableAllProjectMcpServers": true,

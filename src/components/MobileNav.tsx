@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { Menu, X, Home, User, LogOut, Sparkles, Mail, FileText } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -80,37 +81,41 @@ export function MobileNav() {
         </motion.div>
       </button>
 
-      {/* Mobile Menu Overlay */}
-      <AnimatePresence>
-        {isOpen && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={() => setIsOpen(false)}
-              className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[70] md:hidden"
-            />
+      {/* Mobile Menu Overlay - Render using Portal to body */}
+      {createPortal(
+        <AnimatePresence>
+          {isOpen && (
+            <>
+              {/* Backdrop */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() => setIsOpen(false)}
+                className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[9998] md:hidden"
+                style={{ touchAction: 'none' }}
+              />
 
-            {/* Menu Panel - Glassmorphism */}
-            <motion.div
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              className="fixed top-0 right-0 bottom-0 w-[280px] z-[80] md:hidden"
-            >
-              <div className="h-full glass-card rounded-l-3xl border-l border-white/30 shadow-2xl overflow-hidden">
+              {/* Menu Panel - Glassmorphism */}
+              <motion.div
+                initial={{ x: '100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '100%' }}
+                transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+                className="fixed top-0 right-0 bottom-0 w-[280px] z-[9999] md:hidden"
+                style={{ touchAction: 'auto' }}
+              >
+              <div className="h-full bg-white rounded-l-3xl border-l border-neutral-200 shadow-2xl overflow-y-auto flex flex-col">
                 {/* Header */}
-                <div className="p-6 border-b border-neutral-200/50">
+                <div className="p-6 border-b border-neutral-200 bg-white">
                   <div className="flex items-center justify-between mb-4">
                     <span className="text-lg font-normal text-black">Menu</span>
                     <button
                       onClick={() => setIsOpen(false)}
-                      className="p-2 rounded-full hover:bg-neutral-100 transition-colors focus-ring"
+                      className="p-2 rounded-full hover:bg-neutral-100 active:bg-neutral-200 transition-colors focus-ring z-10"
                       aria-label="Close menu"
+                      type="button"
                     >
                       <X className="w-5 h-5 text-black" />
                     </button>
@@ -134,28 +139,30 @@ export function MobileNav() {
                 </div>
 
                 {/* Navigation Items */}
-                <nav className="p-4 flex-1 overflow-y-auto">
-                  <ul className="space-y-2">
+                <nav className="p-4 flex-1 overflow-y-auto bg-white">
+                  <ul className="space-y-2" role="menu">
                     {navItems.map((item) => {
                       const isActive = location.pathname === item.to;
                       const Icon = item.icon;
                       
                       return (
-                        <li key={item.to}>
+                        <li key={item.to} role="none">
                           <Link
                             to={item.to}
-                            className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 focus-ring ${
+                            role="menuitem"
+                            onClick={() => setIsOpen(false)}
+                            className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 focus-ring relative z-10 ${
                               isActive
-                                ? 'bg-black text-white shadow-soft'
-                                : 'text-neutral-700 hover:bg-neutral-50'
+                                ? 'bg-black text-white shadow-lg'
+                                : 'text-neutral-700 hover:bg-neutral-100 active:bg-neutral-200'
                             }`}
                           >
-                            <Icon className="w-5 h-5" />
-                            <span className="text-sm font-normal">{item.label}</span>
+                            <Icon className="w-5 h-5 flex-shrink-0" />
+                            <span className="text-sm font-normal flex-1">{item.label}</span>
                             {isActive && (
                               <motion.div
                                 layoutId="activeIndicator"
-                                className="ml-auto w-2 h-2 bg-white rounded-full"
+                                className="ml-auto w-2 h-2 bg-white rounded-full flex-shrink-0"
                               />
                             )}
                           </Link>
@@ -169,7 +176,8 @@ export function MobileNav() {
                     <div className="mt-6">
                       <Link
                         to="/signup"
-                        className="block text-center px-6 py-3 bg-black text-white rounded-xl hover:bg-neutral-900 transition-all focus-ring shadow-soft hover:shadow-soft-md"
+                        onClick={() => setIsOpen(false)}
+                        className="block text-center px-6 py-3 bg-black text-white rounded-xl hover:bg-neutral-900 active:bg-neutral-800 transition-all focus-ring shadow-lg hover:shadow-xl relative z-10"
                       >
                         Get Started Free
                       </Link>
@@ -180,22 +188,31 @@ export function MobileNav() {
                   {user && (
                     <button
                       onClick={handleSignOut}
-                      className="w-full mt-6 flex items-center gap-3 px-4 py-3 rounded-xl text-red-600 hover:bg-red-50 transition-all duration-200 focus-ring"
+                      type="button"
+                      className="w-full mt-6 flex items-center gap-3 px-4 py-3 rounded-xl text-red-600 hover:bg-red-50 active:bg-red-100 transition-all duration-200 focus-ring relative z-10"
                     >
-                      <LogOut className="w-5 h-5" />
+                      <LogOut className="w-5 h-5 flex-shrink-0" />
                       <span className="text-sm font-normal">Sign Out</span>
                     </button>
                   )}
                 </nav>
 
                 {/* Footer */}
-                <div className="p-4 border-t border-neutral-200/50">
+                <div className="p-4 border-t border-neutral-200 bg-white mt-auto">
                   <div className="flex items-center justify-center gap-4 text-xs text-neutral-500">
-                    <Link to="/privacy-policy" className="hover:text-black transition-colors">
+                    <Link 
+                      to="/privacy-policy" 
+                      onClick={() => setIsOpen(false)}
+                      className="hover:text-black active:text-neutral-900 transition-colors relative z-10"
+                    >
                       Privacy
                     </Link>
                     <span>•</span>
-                    <Link to="/terms-of-service" className="hover:text-black transition-colors">
+                    <Link 
+                      to="/terms-of-service" 
+                      onClick={() => setIsOpen(false)}
+                      className="hover:text-black active:text-neutral-900 transition-colors relative z-10"
+                    >
                       Terms
                     </Link>
                   </div>
@@ -207,7 +224,9 @@ export function MobileNav() {
             </motion.div>
           </>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+    )}
     </>
   );
 }
