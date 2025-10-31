@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { Shield, TrendingUp, Award, Target, Ruler, Eye, Smile, Activity, ArrowDown, Lock, Sparkles, User } from 'lucide-react';
@@ -9,6 +10,8 @@ export function LandingPage() {
   const { scrollYProgress } = useScroll();
   const opacity = useTransform(scrollYProgress, [0, 0.2], [1, 0]);
   const scale = useTransform(scrollYProgress, [0, 0.2], [1, 0.95]);
+  const heroRef = useRef<HTMLDivElement | null>(null);
+  const [showStickyCta, setShowStickyCta] = useState(false);
 
   const features = [
     { icon: Shield, title: 'Scientific Accuracy', description: 'Based on Farkas (1994), Powell (1984), and Wen et al. (2015) cephalometric standards' },
@@ -24,10 +27,32 @@ export function LandingPage() {
     { icon: Smile, name: 'Features & Harmony', details: 'Nose, lips, cheekbones, symmetry, skin quality, overall balance' },
   ];
 
+  useEffect(() => {
+    const target = heroRef.current;
+    if (!target) {
+      setShowStickyCta(false);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowStickyCta(!entry.isIntersecting);
+      },
+      { threshold: 0.4 }
+    );
+
+    observer.observe(target);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
   return (
     <div className="relative bg-white">
       {/* Full-Screen Hero */}
       <motion.section 
+        ref={heroRef}
         style={{ opacity, scale }}
         className="min-h-screen flex flex-col items-center justify-center relative px-6 py-16 overflow-hidden"
       >
@@ -209,16 +234,18 @@ export function LandingPage() {
       </section>
 
       {/* Sticky CTA Button */}
-      <motion.button
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 1 }}
-        onClick={() => navigate('/analysis')}
-        className="fixed bottom-8 right-8 z-50 px-8 py-4 btn-glass shadow-lg hover:shadow-xl transition-all duration-300 flex items-center gap-3"
-      >
-        <Sparkles className="w-5 h-5 text-white/80" />
-        <span className="text-base font-normal text-white">Start new analysis</span>
-      </motion.button>
+      {showStickyCta && (
+        <motion.button
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          onClick={() => navigate('/analysis')}
+          className="fixed bottom-8 right-8 z-50 px-8 py-4 glass-card-sage shadow-lg hover:shadow-xl transition-all duration-300 flex items-center gap-3 group"
+        >
+          <Sparkles className="w-5 h-5 text-neutral-700 group-hover:text-black transition-colors" />
+          <span className="text-base font-normal text-black">Start Analysis</span>
+        </motion.button>
+      )}
     </div>
   );
 }
