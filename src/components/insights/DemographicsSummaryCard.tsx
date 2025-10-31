@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AlertCircle, Loader2, RefreshCcw, ShieldCheck, Sparkles } from 'lucide-react';
 import type { DemographicDetection } from '../../services/demographicsService';
 
@@ -84,6 +85,8 @@ function formatDetectionValue(value: string | null | undefined, lookup: Record<s
 }
 
 export function DemographicsSummaryCard({ status, detection, error, onRetry }: DemographicsSummaryCardProps) {
+  const [showFullExplanation, setShowFullExplanation] = useState(false);
+
   if (status === 'idle' && !detection) {
     return null;
   }
@@ -140,26 +143,26 @@ export function DemographicsSummaryCard({ status, detection, error, onRetry }: D
     : null;
 
   return (
-    <div className="glass-card p-6">
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-sage-100 flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-black" />
+    <div className="glass-card p-3 sm:p-4 md:p-6">
+      <div className="flex flex-col gap-2 sm:gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-sage-100 flex items-center justify-center flex-shrink-0">
+              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-black" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-black">AI Demographic Insights</p>
-              <p className="text-xs text-neutral-600">Automatically derived from your latest analysis photo</p>
+              <p className="text-xs sm:text-sm font-normal text-black">AI Demographics</p>
+              <p className="text-[10px] sm:text-xs text-neutral-600 hidden sm:block">Auto-detected</p>
             </div>
           </div>
           {detection?.reviewRecommended && (
-            <span className="text-[11px] uppercase tracking-wide bg-yellow-100 text-yellow-900 px-3 py-1 rounded-full">
-              Manual review suggested
+            <span className="text-[9px] sm:text-[10px] uppercase tracking-wide bg-yellow-100 text-yellow-900 px-1.5 py-0.5 rounded-full flex-shrink-0">
+              Review
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <DemographicMetric
             label="Ethnicity"
             value={ethnicityLabel}
@@ -182,25 +185,37 @@ export function DemographicsSummaryCard({ status, detection, error, onRetry }: D
           />
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-600">
-            {fitzpatrickLabel && (
-              <span className="inline-flex items-center gap-2 bg-neutral-100 rounded-full px-3 py-1">
-                <ShieldCheck className="w-4 h-4 text-neutral-700" />
+        <div className="flex flex-col gap-1.5 sm:gap-2">
+          {fitzpatrickLabel && (
+            <div className="flex items-center gap-2 text-xs text-neutral-600">
+              <span className="inline-flex items-center gap-1 bg-neutral-100 rounded-full px-2 py-0.5 text-[10px] sm:text-xs">
+                <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-neutral-700" />
                 {fitzpatrickLabel}
               </span>
-            )}
-            {detection?.explanation && (
-              <span className="text-neutral-600">{detection.explanation}</span>
-            )}
-          </div>
+            </div>
+          )}
+          {detection?.explanation && detection.explanation.length > 0 && (
+            <div className="text-[10px] sm:text-xs text-neutral-600 leading-relaxed">
+              <p className={showFullExplanation ? '' : 'line-clamp-2'}>
+                {detection.explanation}
+              </p>
+              {detection.explanation.length > 120 && (
+                <button
+                  onClick={() => setShowFullExplanation(!showFullExplanation)}
+                  className="text-black font-normal mt-0.5 hover:underline focus-ring rounded text-[10px] sm:text-xs"
+                >
+                  {showFullExplanation ? 'Less' : 'More'}
+                </button>
+              )}
+            </div>
+          )}
           {onRetry && (
             <button
               onClick={onRetry}
-              className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 hover:text-black"
+              className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-normal text-neutral-700 hover:text-black self-start mt-0.5"
             >
-              <RefreshCcw className="w-4 h-4" />
-              Re-run detection
+              <RefreshCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              Re-run
             </button>
           )}
         </div>
@@ -217,10 +232,10 @@ interface DemographicMetricProps {
 
 function DemographicMetric({ label, value, confidence }: DemographicMetricProps) {
   return (
-    <div className="p-4 rounded-xl bg-white/70 border border-neutral-100">
-      <p className="text-xs uppercase tracking-wider text-neutral-500 mb-2">{label}</p>
-      <p className="text-base font-semibold text-black">{value}</p>
-      {confidence && <p className="text-[11px] text-neutral-500 mt-1">{confidence}</p>}
+    <div className="p-2 sm:p-3 rounded-lg bg-white/70 border border-neutral-100">
+      <p className="text-[9px] sm:text-[10px] uppercase tracking-wider text-neutral-500 mb-0.5 sm:mb-1">{label}</p>
+      <p className="text-xs sm:text-sm font-normal text-black truncate">{value}</p>
+      {confidence && <p className="text-[9px] sm:text-[10px] text-neutral-400 mt-0.5">{confidence}</p>}
     </div>
   );
 }

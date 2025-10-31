@@ -144,22 +144,22 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
       <div className="max-w-7xl mx-auto relative z-10" ref={containerRef}>
         {/* Header */}
-        <motion.div 
-          className="glass-card p-6 md:p-10 mb-8"
+        <motion.div
+          className="glass-card p-4 sm:p-6 md:p-8 lg:p-10 mb-6 sm:mb-8"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
         >
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-hero text-black font-normal mb-2">Your Facial Aesthetics Journey</h1>
-              <p className="text-neutral-600 text-base font-normal">Transform Your Appearance & Confidence</p>
+              <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl text-black font-normal mb-1 tracking-tight">Your Facial Aesthetics Journey</h1>
+              <p className="text-neutral-600 text-xs sm:text-sm font-normal">Transform Your Appearance & Confidence</p>
             </div>
           </div>
         </motion.div>
 
         {/* Metric Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
           <MetricCard
             title="CURRENT RATING"
             value={`${displayAbs.toFixed(1)}/10`}
@@ -196,16 +196,16 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
           />
         </div>
 
-        {/* Tabs */}
-        <div className="glass-card mb-8 overflow-hidden">
-          <div className="flex overflow-x-auto scrollbar-hide snap-x snap-mandatory">
+        {/* Tabs - Horizontal Scroll on Mobile */}
+        <div className="glass-card mb-6 sm:mb-8 overflow-hidden">
+          <div className="flex overflow-x-auto scrollbar-hide scroll-smooth snap-x snap-mandatory -mx-px">
             {tabs.map((tab, index) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-shrink-0 min-w-[120px] sm:min-w-0 sm:flex-1 py-3 px-4 sm:px-6 font-normal text-xs uppercase tracking-wider transition-all snap-start ${
-                  activeTab === tab.id 
-                    ? 'bg-black text-white' 
+                className={`flex-shrink-0 min-w-[90px] sm:min-w-[110px] md:flex-1 py-2.5 sm:py-3 px-3 sm:px-4 md:px-6 font-normal text-[10px] sm:text-xs uppercase tracking-wider transition-all snap-start touch-manipulation ${
+                  activeTab === tab.id
+                    ? 'bg-black text-white shadow-sm'
                     : 'bg-white text-neutral-600 hover:bg-sage-50 border-r border-gray-300'
                 } ${index === tabs.length - 1 ? 'border-r-0' : ''}`}
               >

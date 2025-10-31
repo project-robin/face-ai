@@ -131,38 +131,38 @@ export function ReportDetail() {
 
   return (
     <div className="min-h-screen bg-liquid">
-      <div className="max-w-7xl mx-auto px-6 py-12 relative z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 relative z-10">
         {/* Header - Glass */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="glass-card p-8 md:p-10 mb-8"
+          className="glass-card p-4 sm:p-6 md:p-8 lg:p-10 mb-6 sm:mb-8"
         >
           <button
             onClick={() => navigate('/profile')}
-            className="flex items-center gap-2 px-4 py-2 bg-sage-50 text-black rounded-sm hover:bg-sage-100/20 transition-all duration-300 mb-6 font-normal text-sm"
+            className="flex items-center gap-2 px-3 py-2 sm:px-4 bg-sage-50 text-black rounded-sm hover:bg-sage-100/20 transition-all duration-300 mb-4 sm:mb-6 font-normal text-xs sm:text-sm"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
             Back to Profile
           </button>
 
-          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
+          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 sm:gap-6">
             <div className="flex-1">
-              <h1 className="text-3xl sm:text-4xl md:text-5xl font-normal text-black mb-4 tracking-tight leading-tight">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-normal text-black mb-2 sm:mb-4 tracking-tight leading-tight">
                 Analysis Report
               </h1>
               <div className="flex items-center gap-2 text-neutral-600">
-                <Calendar className="w-5 h-5" />
-                <span className="text-base">{formatDate(report.created_at)}</span>
+                <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span className="text-sm sm:text-base">{formatDate(report.created_at)}</span>
               </div>
             </div>
             
             {/* Score display - Glass Sage */}
-            <div className="glass-card-sage p-8 text-center min-w-[160px]">
-              <div className="text-5xl font-normal text-black mb-2">
+            <div className="glass-card-sage p-4 sm:p-6 md:p-8 text-center min-w-[120px] sm:min-w-[140px] md:min-w-[160px]">
+              <div className="text-3xl sm:text-4xl md:text-5xl font-normal text-black mb-1 sm:mb-2">
                 {report.overall_score != null ? (report.overall_score / 10).toFixed(1) : 'N/A'}
               </div>
-              <div className="text-sm text-neutral-600 uppercase tracking-wider">Overall Score</div>
+              <div className="text-xs sm:text-sm text-neutral-600 uppercase tracking-wider">Overall Score</div>
             </div>
           </div>
         </motion.div>
@@ -173,13 +173,13 @@ export function ReportDetail() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="mb-8"
+            className="mb-6 sm:mb-8"
           >
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
               {/* Image Display */}
               {report.image_url && (
                 <div className="lg:col-span-1">
-                  <h3 className="text-lg font-normal text-black mb-4">Original Photo</h3>
+                  <h3 className="text-base sm:text-lg font-normal text-black mb-3 sm:mb-4">Original Photo</h3>
                   <ImageDisplay
                     imageUrl={report.image_url}
                     alt="Analysis photo"
@@ -189,26 +189,26 @@ export function ReportDetail() {
               )}
 
               {/* Quick Stats */}
-              <div className="lg:col-span-2 grid grid-cols-2 gap-4">
-                <div className="glass-card p-5">
-                  <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Overall Score</p>
-                  <p className="text-3xl font-normal text-black">{(report.overall_score / 10).toFixed(1)}/10</p>
-                  <p className="text-sm text-neutral-600 mt-1">{report.percentile}th percentile</p>
+              <div className="lg:col-span-2 grid grid-cols-2 gap-3 sm:gap-4">
+                <div className="glass-card p-3 sm:p-4 md:p-5">
+                  <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Overall Score</p>
+                  <p className="text-2xl sm:text-3xl font-normal text-black">{(report.overall_score / 10).toFixed(1)}/10</p>
+                  <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">{report.percentile}th percentile</p>
                 </div>
-                <div className="glass-card p-5">
-                  <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Attractiveness</p>
-                  <p className="text-3xl font-normal text-black">{(report.attractiveness_score / 10).toFixed(1)}/10</p>
-                  <p className="text-sm text-neutral-600 mt-1">Sexual appeal</p>
+                <div className="glass-card p-3 sm:p-4 md:p-5">
+                  <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Attractiveness</p>
+                  <p className="text-2xl sm:text-3xl font-normal text-black">{(report.attractiveness_score / 10).toFixed(1)}/10</p>
+                  <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">Sexual appeal</p>
                 </div>
-                <div className="glass-card p-5">
-                  <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Facial Harmony</p>
-                  <p className="text-3xl font-normal text-black">{(report.facial_harmony / 10).toFixed(1)}/10</p>
-                  <p className="text-sm text-neutral-600 mt-1">Symmetry & balance</p>
+                <div className="glass-card p-3 sm:p-4 md:p-5">
+                  <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Facial Harmony</p>
+                  <p className="text-2xl sm:text-3xl font-normal text-black">{(report.facial_harmony / 10).toFixed(1)}/10</p>
+                  <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">Symmetry & balance</p>
                 </div>
-                <div className="glass-card p-5">
-                  <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Skin Quality</p>
-                  <p className="text-3xl font-normal text-black">{(report.skin_quality / 10).toFixed(1)}/10</p>
-                  <p className="text-sm text-neutral-600 mt-1">Texture & clarity</p>
+                <div className="glass-card p-3 sm:p-4 md:p-5">
+                  <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Skin Quality</p>
+                  <p className="text-2xl sm:text-3xl font-normal text-black">{(report.skin_quality / 10).toFixed(1)}/10</p>
+                  <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">Texture & clarity</p>
                 </div>
               </div>
             </div>
@@ -216,43 +216,47 @@ export function ReportDetail() {
         )}
 
         {reportDemographics && (
-          <div className="max-w-7xl mx-auto px-6 pb-8">
+          <div className="mb-6 sm:mb-8">
             <DemographicsSummaryCard status="success" detection={reportDemographics} />
           </div>
         )}
 
-        {/* Tab Navigation */}
+        {/* Tab Navigation - Improved Mobile Layout */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="glass-card p-2 flex flex-wrap gap-2 mb-8"
+          className="glass-card p-1.5 sm:p-2 mb-6 sm:mb-8"
         >
-          <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
-            Analysis
-          </TabButton>
-          {savedPlaybook && (
-            <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
-              Adaptive Playbook
+          <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scrollbar-hide scroll-smooth snap-x snap-mandatory pb-1">
+            <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
+              Analysis
             </TabButton>
-          )}
-          {transformations.length > 0 && (
-            <TabButton active={activeTab === 'transformation'} onClick={() => setActiveTab('transformation')}>
-              Transformation
-            </TabButton>
-          )}
-          <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
-            Timeline Simulator
-          </TabButton>
-          <TabButton active={false} onClick={() => { setComingSoonFeature('Product Marketplace'); setShowComingSoon(true); }} locked>
-            Products
-          </TabButton>
-          <TabButton active={false} onClick={() => { setComingSoonFeature('Community Hub'); setShowComingSoon(true); }} locked>
-            Community
-          </TabButton>
-          <TabButton active={false} onClick={() => { setComingSoonFeature('Aging Forecaster'); setShowComingSoon(true); }} locked>
-            Aging Forecast
-          </TabButton>
+            {savedPlaybook && (
+              <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
+                Playbook
+              </TabButton>
+            )}
+            {transformations.length > 0 && (
+              <TabButton active={activeTab === 'transformation'} onClick={() => setActiveTab('transformation')}>
+                Transform
+              </TabButton>
+            )}
+            <div className="hidden md:flex gap-1.5 sm:gap-2">
+              <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
+                Timeline
+              </TabButton>
+              <TabButton active={false} onClick={() => { setComingSoonFeature('Product Marketplace'); setShowComingSoon(true); }} locked>
+                Products
+              </TabButton>
+              <TabButton active={false} onClick={() => { setComingSoonFeature('Community Hub'); setShowComingSoon(true); }} locked>
+                Community
+              </TabButton>
+              <TabButton active={false} onClick={() => { setComingSoonFeature('Aging Forecaster'); setShowComingSoon(true); }} locked>
+                Aging
+              </TabButton>
+            </div>
+          </div>
         </motion.div>
 
         {/* Tab Content */}
@@ -305,16 +309,16 @@ function TabButton({ active, onClick, children, locked }: TabButtonProps) {
   return (
     <button
       onClick={onClick}
-      className={`px-4 py-2 rounded-sm text-sm font-normal transition-all flex items-center gap-2 ${
-        active 
-          ? 'bg-black text-white' 
+      className={`px-3 sm:px-4 md:px-5 py-2 sm:py-2.5 rounded-sm text-[11px] sm:text-xs font-normal transition-all flex items-center gap-1 sm:gap-1.5 whitespace-nowrap flex-shrink-0 snap-start ${
+        active
+          ? 'bg-black text-white shadow-sm'
           : locked
-          ? 'bg-transparent text-neutral-400 hover:bg-sage-50 cursor-pointer'
+          ? 'bg-transparent text-neutral-400 hover:bg-sage-50/50 cursor-pointer'
           : 'bg-transparent text-neutral-600 hover:bg-sage-50'
       }`}
     >
       {children}
-      {locked && <span className="text-xs opacity-60">🔒</span>}
+      {locked && <span className="text-[10px] opacity-60">🔒</span>}
     </button>
   );
 }

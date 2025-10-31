@@ -25,22 +25,22 @@ export function MetricCard({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay, duration: 0.5 }}
-      className="glass-card p-6"
+      className="glass-card p-3 sm:p-4 md:p-6"
     >
-      <div className="flex items-start justify-between mb-3">
+      <div className="flex items-start justify-between mb-2 sm:mb-3">
         <div className="flex-1">
-          <p className="text-neutral-500 text-xs font-normal uppercase tracking-wider">
+          <p className="text-neutral-500 text-[10px] sm:text-xs font-normal uppercase tracking-wider">
             {title}
           </p>
-          <h3 className="text-h2 font-normal mt-2" style={{ color }}>
+          <h3 className="text-xl sm:text-2xl md:text-h2 font-normal mt-1 sm:mt-2" style={{ color }}>
             {value}
           </h3>
-          <p className="text-neutral-600 text-xs mt-1">{subtitle}</p>
+          <p className="text-neutral-600 text-[10px] sm:text-xs mt-0.5 sm:mt-1">{subtitle}</p>
           {trend && (
-            <p className="text-xs text-neutral-500 mt-2">{trend}</p>
+            <p className="text-[10px] sm:text-xs text-neutral-500 mt-1 sm:mt-2">{trend}</p>
           )}
         </div>
-        {Icon && <Icon size={32} style={{ color }} className="opacity-10" />}
+        {Icon && <Icon size={24} style={{ color }} className="opacity-10 sm:w-8 sm:h-8" />}
       </div>
     </motion.div>
   );
