@@ -221,14 +221,14 @@ export function ReportDetail() {
           </div>
         )}
 
-        {/* Tab Navigation - Improved Mobile Layout */}
+        {/* Tab Navigation - Mobile & Desktop Visible */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
           className="glass-card p-1.5 sm:p-2 mb-6 sm:mb-8"
         >
-          <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scrollbar-hide scroll-smooth snap-x snap-mandatory pb-1">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2">
             <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
               Analysis
             </TabButton>
@@ -242,20 +242,18 @@ export function ReportDetail() {
                 Transform
               </TabButton>
             )}
-            <div className="hidden md:flex gap-1.5 sm:gap-2">
-              <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
-                Timeline
-              </TabButton>
-              <TabButton active={false} onClick={() => { setComingSoonFeature('Product Marketplace'); setShowComingSoon(true); }} locked>
-                Products
-              </TabButton>
-              <TabButton active={false} onClick={() => { setComingSoonFeature('Community Hub'); setShowComingSoon(true); }} locked>
-                Community
-              </TabButton>
-              <TabButton active={false} onClick={() => { setComingSoonFeature('Aging Forecaster'); setShowComingSoon(true); }} locked>
-                Aging
-              </TabButton>
-            </div>
+            <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
+              Timeline
+            </TabButton>
+            <TabButton active={false} onClick={() => { setComingSoonFeature('Product Marketplace'); setShowComingSoon(true); }} locked>
+              Products
+            </TabButton>
+            <TabButton active={false} onClick={() => { setComingSoonFeature('Community Hub'); setShowComingSoon(true); }} locked>
+              Community
+            </TabButton>
+            <TabButton active={false} onClick={() => { setComingSoonFeature('Aging Forecaster'); setShowComingSoon(true); }} locked>
+              Aging
+            </TabButton>
           </div>
         </motion.div>
 
