@@ -78,6 +78,8 @@ export function ResultsPage() {
   const detectionPromiseRef = useRef<Promise<DemographicDetection | null> | null>(null);
   const profileUpdateRef = useRef(false);
 
+  const previewInBeta = true;
+
   const playbook = useMemo(() => (results ? buildAdaptivePlaybook(results) : null), [results]);
 
   const runDemographicDetection = useCallback(
@@ -204,6 +206,7 @@ export function ResultsPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [creditsRemaining, setCreditsRemaining] = useState<number | null>(null);
   const [creditsUnlimited, setCreditsUnlimited] = useState(false);
+  const previewDisabled = previewInBeta || isGenerating || (!creditsUnlimited && creditsRemaining === 0);
 
   useEffect(() => {
     // Auto-save results to database if user is logged in
@@ -482,27 +485,37 @@ export function ResultsPage() {
               
               <div className="flex flex-col items-start md:items-end gap-4">
                 <button
-                  onClick={handleGenerateTransformation}
-                  disabled={isGenerating || (!creditsUnlimited && creditsRemaining === 0)}
-                  className="px-8 py-3 bg-black hover:bg-neutral-900 text-white font-normal rounded-sm transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-black w-full md:w-auto"
+                  onClick={previewInBeta ? undefined : handleGenerateTransformation}
+                  disabled={previewDisabled}
+                  title={previewInBeta ? 'Preview rendering is in limited release' : undefined}
+                  className={`px-8 py-3 bg-black hover:bg-neutral-900 text-white font-normal rounded-sm transition-all duration-300 w-full md:w-auto ${previewDisabled ? 'opacity-60 cursor-not-allowed hover:bg-black' : ''}`}
                 >
-                  {isGenerating ? (
-                    <span className="flex items-center justify-center gap-2">
-                      <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Generating (10-20s)
-                    </span>
-                  ) : !creditsUnlimited && creditsRemaining === 0 ? (
-                    'Daily Limit Reached'
-                  ) : (
-                    `Generate Preview`
-                  )}
+                  {previewInBeta
+                    ? 'Preview in private beta'
+                    : isGenerating
+                      ? (
+                        <span className="flex items-center justify-center gap-2">
+                          <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                          Generating (10-20s)
+                        </span>
+                      )
+                      : !creditsUnlimited && creditsRemaining === 0
+                        ? 'Daily Limit Reached'
+                        : 'Generate Preview'}
                 </button>
                 
-                <div className="text-sm text-neutral-600 min-h-[1.25rem] flex items-center">
-                  {creditsUnlimited ? (
+                <div className="text-sm text-neutral-600 min-h-[1.25rem] flex items-center text-left">
+                  {previewInBeta ? (
+                    <span className="flex items-start gap-2 text-neutral-600">
+                      <Sparkles className="w-4 h-4 text-neutral-500 mt-0.5" />
+                      <span>
+                        We’re polishing this experience with a small pilot group. Thank you for your patience while we get it ready for you.
+                      </span>
+                    </span>
+                  ) : creditsUnlimited ? (
                     <span>Unlimited development previews enabled</span>
                   ) : creditsRemaining !== null ? (
                     creditsRemaining > 0 ? (

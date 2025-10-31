@@ -30,6 +30,8 @@ const formatMetricValue = (value: number, unit: AdaptivePlaybook['metrics'][numb
 };
 
 export function AdaptivePlaybookPanel({ playbook, reportId }: AdaptivePlaybookPanelProps) {
+  const calendarInPilot = true;
+
   const [progressMap, setProgressMap] = useState<Record<string, boolean>>({});
   const [streakStats, setStreakStats] = useState({ bestStreak: 0, currentStreak: 0, totalCompleted: 0 });
   const [showCalendarModal, setShowCalendarModal] = useState(false);
@@ -209,14 +211,18 @@ export function AdaptivePlaybookPanel({ playbook, reportId }: AdaptivePlaybookPa
               Consistency compounds results. Use these prompts to stay accountable and capture content for social sharing or your coach.
             </p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-col md:items-end gap-2">
             <button 
-              onClick={() => setShowCalendarModal(true)}
-              disabled={!reportId}
-              className="btn-muse px-4 py-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={calendarInPilot ? undefined : () => setShowCalendarModal(true)}
+              disabled
+              title="Calendar sync is in friendly testing"
+              className="btn-muse px-4 py-2 text-sm opacity-60 cursor-not-allowed"
             >
-              Sync calendar
+              Calendar sync in pilot
             </button>
+            <p className="text-xs text-neutral-600 max-w-xs md:text-right">
+              We’re finishing touches on automated reminders. You’ll be able to sync sessions straight to Google Calendar very soon.
+            </p>
             {streakStats.totalCompleted > 0 && (
               <div className="px-4 py-2 text-sm bg-emerald-50 text-emerald-800 rounded-sm">
                 ✓ {streakStats.totalCompleted} completed
@@ -237,7 +243,7 @@ export function AdaptivePlaybookPanel({ playbook, reportId }: AdaptivePlaybookPa
         </div>
       </motion.div>
 
-      {reportId && (
+      {reportId && !calendarInPilot && (
         <CalendarExportModal
           isOpen={showCalendarModal}
           onClose={() => setShowCalendarModal(false)}

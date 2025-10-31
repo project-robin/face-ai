@@ -130,7 +130,7 @@ export function DirectAnalysisPage() {
                   <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-medium text-red-900">Analysis Limit Reached</p>
-                    <p className="text-sm text-red-700 mt-1">You have reached your limit of {quotaStatus.limit} analyses. Please delete old analyses to create new ones.</p>
+                    <p className="text-sm text-red-700 mt-1">Each account can keep two active analyses while we tune the experience. Please archive an existing report to start another.</p>
                   </div>
                 </div>
               )}
@@ -140,7 +140,7 @@ export function DirectAnalysisPage() {
                   <AlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-medium text-yellow-900">Limited Analyses Remaining</p>
-                    <p className="text-sm text-yellow-700 mt-1">You have {quotaStatus.remaining} of {quotaStatus.limit} analyses remaining.</p>
+                    <p className="text-sm text-yellow-700 mt-1">You have {quotaStatus.remaining} of {quotaStatus.limit} analyses available. We’ll expand limits once internal testing wraps up.</p>
                   </div>
                 </div>
               )}
