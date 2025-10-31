@@ -81,15 +81,15 @@ export function LandingPage() {
           </motion.div>
 
           {/* Hero Heading */}
-          <motion.h1 
+          <motion.h1
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, delay: 0.4 }}
-            className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-normal text-sage-100 leading-tight tracking-tight"
+            className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-normal text-black leading-tight tracking-tight"
           >
             The Future
             <br />
-            <span className="text-black">of</span>
+            <span className="text-neutral-700">of</span>
             <br />
             Facial Analysis
           </motion.h1>
@@ -181,7 +181,7 @@ export function LandingPage() {
       </motion.section>
 
       {/* Features Section */}
-      <section className="py-26 px-6 bg-white">
+      <section className="py-16 px-6 bg-white">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <p className="text-xs uppercase tracking-wider text-neutral-600 mb-4">Features</p>
@@ -195,18 +195,27 @@ export function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {features.map((feature, idx) => (
-              <div key={idx} className="card-muse p-8">
-                <feature.icon className="w-12 h-12 text-black mb-4" />
-                <h3 className="text-h3 font-normal text-black mb-3">{feature.title}</h3>
-                <p className="text-base text-neutral-600 leading-relaxed">{feature.description}</p>
-              </div>
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: idx * 0.1 }}
+                className="group"
+              >
+                <div className="bg-white border border-neutral-200 rounded-2xl p-8 hover:border-neutral-300 transition-all duration-300 hover:shadow-soft-lg">
+                  <feature.icon className="w-12 h-12 text-neutral-800 mb-4 group-hover:scale-110 transition-transform duration-300" />
+                  <h3 className="text-xl sm:text-2xl font-normal text-black mb-4 tracking-tight">{feature.title}</h3>
+                  <p className="text-base text-neutral-600 leading-relaxed">{feature.description}</p>
+                </div>
+              </motion.div>
             ))}
           </div>
         </div>
       </section>
 
       {/* Metrics Section */}
-      <section className="py-26 px-6 bg-neutral-50">
+      <section className="py-16 px-6 bg-neutral-50">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl sm:text-5xl font-normal text-black mb-6 tracking-tight">
@@ -219,15 +228,22 @@ export function LandingPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {metrics.map((metric, idx) => (
-              <div key={idx} className="text-center space-y-4">
-                <div className="inline-flex items-center justify-center w-16 h-16 bg-white rounded-sm border border-gray-300">
-                  <metric.icon className="w-8 h-8 text-black" />
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.5, delay: idx * 0.1 }}
+                className="group text-center space-y-4"
+              >
+                <div className="inline-flex items-center justify-center w-20 h-20 bg-white border-2 border-neutral-200 rounded-2xl group-hover:border-neutral-300 transition-all duration-300 group-hover:shadow-soft group-hover:-translate-y-1">
+                  <metric.icon className="w-10 h-10 text-neutral-800 group-hover:scale-110 transition-transform duration-300" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-normal text-black mb-2">{metric.name}</h3>
+                  <h3 className="text-lg font-normal text-black mb-3 tracking-tight">{metric.name}</h3>
                   <p className="text-sm text-neutral-600 leading-relaxed">{metric.details}</p>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -240,10 +256,10 @@ export function LandingPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
           onClick={() => navigate('/analysis')}
-          className="fixed bottom-8 right-8 z-50 px-8 py-4 glass-card-sage shadow-lg hover:shadow-xl transition-all duration-300 flex items-center gap-3 group"
+          className="fixed bottom-8 right-8 z-50 px-8 py-4 bg-black text-white rounded-xl hover:bg-neutral-800 transition-all duration-300 flex items-center gap-3 group hover:-translate-y-1 focus-ring shadow-soft-lg"
         >
-          <Sparkles className="w-5 h-5 text-neutral-700 group-hover:text-black transition-colors" />
-          <span className="text-base font-normal text-black">Start Analysis</span>
+          <Sparkles className="w-5 h-5 text-white group-hover:text-neutral-200 transition-colors" />
+          <span className="text-base font-normal text-white">Start Analysis</span>
         </motion.button>
       )}
     </div>

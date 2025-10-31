@@ -10,6 +10,7 @@ import { WeeklyCheckIn } from './pages/WeeklyCheckIn';
 import { Login } from './components/Login';
 import { Signup } from './components/Signup';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { MobileNav } from './components/MobileNav';
 import { User, LogOut } from 'lucide-react';
 import { DirectAnalysisPage } from './pages/DirectAnalysisPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
@@ -53,27 +54,29 @@ function Navigation() {
   }
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-300" role="navigation">
+    <nav className="fixed top-0 left-0 right-0 z-[60] bg-white/80 backdrop-blur-xl border-b border-neutral-200 shadow-soft" role="navigation">
       <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-        <Link to="/" className="text-base font-normal text-black hover:text-sage-100 transition-colors">
+        <Link to="/" className="text-base font-normal text-black hover:text-neutral-700 transition-colors focus-ring rounded-lg px-2 py-1">
           FACE│SCIENT
         </Link>
-        <div className="flex items-center gap-8">
+
+        {/* Desktop Navigation */}
+        <div className="hidden md:flex items-center gap-1">
           {user ? (
             <>
-              <Link to="/analysis" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+              <Link to="/analysis" className="text-sm font-normal text-neutral-700 hover:text-black transition-colors focus-ring rounded-lg px-3 py-2">
                 Analyze
               </Link>
-              <Link to="/profile" className="text-sm font-normal text-black hover:text-sage-100 transition-colors flex items-center gap-2">
+              <Link to="/profile" className="text-sm font-normal text-neutral-700 hover:text-black transition-colors flex items-center gap-2 focus-ring rounded-lg px-3 py-2">
                 <User className="w-4 h-4" />
                 Profile
               </Link>
-              <Link to="/contact" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+              <Link to="/contact" className="text-sm font-normal text-neutral-700 hover:text-black transition-colors focus-ring rounded-lg px-3 py-2">
                 Contact
               </Link>
               <button
                 onClick={handleSignOut}
-                className="text-sm font-normal text-black hover:text-sage-100 transition-colors flex items-center gap-2"
+                className="text-sm font-normal text-neutral-700 hover:text-black transition-colors flex items-center gap-2 focus-ring rounded-lg px-3 py-2"
               >
                 <LogOut className="w-4 h-4" />
                 Sign Out
@@ -81,21 +84,24 @@ function Navigation() {
             </>
           ) : (
             <>
-              <Link to="/" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+              <Link to="/" className="text-sm font-normal text-neutral-700 hover:text-black transition-colors focus-ring rounded-lg px-3 py-2">
                 Home
               </Link>
-              <Link to="/contact" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+              <Link to="/contact" className="text-sm font-normal text-neutral-700 hover:text-black transition-colors focus-ring rounded-lg px-3 py-2">
                 Contact
               </Link>
-              <Link to="/login" className="text-sm font-normal text-black hover:text-sage-100 transition-colors">
+              <Link to="/login" className="text-sm font-normal text-neutral-700 hover:text-black transition-colors focus-ring rounded-lg px-3 py-2">
                 Sign In
               </Link>
-              <Link to="/signup" className="px-6 py-2 bg-black text-white text-sm font-normal rounded-sm hover:bg-neutral-900 transition-colors">
+              <Link to="/signup" className="px-6 py-2 bg-black text-white text-sm font-normal rounded-lg hover:bg-neutral-800 transition-all focus-ring shadow-soft hover:shadow-soft-md">
                 Sign Up
               </Link>
             </>
           )}
         </div>
+
+        {/* Mobile Navigation */}
+        <MobileNav />
       </div>
     </nav>
   );

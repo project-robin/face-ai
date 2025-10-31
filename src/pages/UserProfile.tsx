@@ -3,11 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { reportsService, supabase } from '../services/supabaseClient';
-import { User, LogOut, FileText, Calendar, TrendingUp, Eye, Users, Droplet, Heart, Target, Edit3 } from 'lucide-react';
+import { User, LogOut, FileText, Calendar, TrendingUp, Eye, Users, Droplet, Heart, Target, Edit3, Flame, Clock, History, Camera } from 'lucide-react';
 import { StreakWidget } from '../components/dashboard/StreakWidget';
 import { NextCheckInCountdown } from '../components/dashboard/NextCheckInCountdown';
 import { CheckInHistory } from '../components/dashboard/CheckInHistory';
 import { ProgressPhotoGallery } from '../components/dashboard/ProgressPhotoGallery';
+import { CollapsibleWidgetSection } from '../components/dashboard/CollapsibleWidgetSection';
 
 interface Report {
   id: string;
@@ -308,33 +309,83 @@ export function UserProfile() {
           </div>
         </motion.div>
 
-        {/* Weekly Check-In Dashboard */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 mb-8">
-          <StreakWidget
-            currentStreak={streakData.currentStreak}
-            bestStreak={streakData.bestStreak}
-            totalCheckIns={streakData.totalCheckIns}
-            lastCheckIn={streakData.lastCheckIn}
-          />
-          
-          <NextCheckInCountdown reportId={reports[0]?.id || null} />
-        </div>
-
-        {/* Check-In History and Progress Photos */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8 mb-8">
-          <CheckInHistory checkIns={checkIns} />
-          
-          <ProgressPhotoGallery 
-            photos={checkIns
-              .filter(c => c.photo_url)
-              .map(c => ({
-                id: c.id,
-                photo_url: c.photo_url!,
-                check_in_date: c.check_in_date,
-                week_number: c.week_number
-              }))
+        {/* Weekly Check-In Dashboard - Collapsible */}
+        <div className="space-y-4 mb-8">
+          {/* Streak Widget - Collapsible */}
+          <CollapsibleWidgetSection
+            title="Weekly Check-In Streak"
+            icon={<Flame className="w-5 h-5 md:w-6 md:h-6 text-orange-500" />}
+            preview={
+              <span>
+                {streakData.currentStreak > 0 
+                  ? `🔥 ${streakData.currentStreak} week${streakData.currentStreak > 1 ? 's' : ''} streak`
+                  : 'Start your consistency journey'}
+              </span>
             }
-          />
+            badge={streakData.currentStreak > 0 ? `${streakData.currentStreak}🔥` : undefined}
+            defaultExpanded={false}
+          >
+            <StreakWidget
+              currentStreak={streakData.currentStreak}
+              bestStreak={streakData.bestStreak}
+              totalCheckIns={streakData.totalCheckIns}
+              lastCheckIn={streakData.lastCheckIn}
+            />
+          </CollapsibleWidgetSection>
+
+          {/* Next Check-In - Collapsible */}
+          <CollapsibleWidgetSection
+            title="Next Check-In"
+            icon={<Clock className="w-5 h-5 md:w-6 md:h-6 text-blue-600" />}
+            preview={<span>📅 Every Sunday at 11:00 AM</span>}
+            defaultExpanded={false}
+          >
+            <NextCheckInCountdown reportId={reports[0]?.id || null} />
+          </CollapsibleWidgetSection>
+
+          {/* Check-In History - Collapsible */}
+          <CollapsibleWidgetSection
+            title="Check-In History"
+            icon={<History className="w-5 h-5 md:w-6 md:h-6 text-purple-600" />}
+            preview={
+              <span>
+                {checkIns.length > 0 
+                  ? `${checkIns.length} check-in${checkIns.length > 1 ? 's' : ''} completed`
+                  : 'No check-ins yet'}
+              </span>
+            }
+            badge={checkIns.length > 0 ? `${checkIns.length}` : undefined}
+            defaultExpanded={false}
+          >
+            <CheckInHistory checkIns={checkIns} />
+          </CollapsibleWidgetSection>
+
+          {/* Progress Photos - Collapsible */}
+          <CollapsibleWidgetSection
+            title="Progress Gallery"
+            icon={<Camera className="w-5 h-5 md:w-6 md:h-6 text-green-600" />}
+            preview={
+              <span>
+                {checkIns.filter(c => c.photo_url).length > 0
+                  ? `📸 ${checkIns.filter(c => c.photo_url).length} photo${checkIns.filter(c => c.photo_url).length > 1 ? 's' : ''}`
+                  : 'No photos yet'}
+              </span>
+            }
+            badge={checkIns.filter(c => c.photo_url).length > 0 ? `${checkIns.filter(c => c.photo_url).length}` : undefined}
+            defaultExpanded={false}
+          >
+            <ProgressPhotoGallery 
+              photos={checkIns
+                .filter(c => c.photo_url)
+                .map(c => ({
+                  id: c.id,
+                  photo_url: c.photo_url!,
+                  check_in_date: c.check_in_date,
+                  week_number: c.week_number
+                }))
+              }
+            />
+          </CollapsibleWidgetSection>
         </div>
 
         {/* Reports Section */}

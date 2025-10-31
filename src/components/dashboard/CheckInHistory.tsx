@@ -47,7 +47,7 @@ export function CheckInHistory({ checkIns }: CheckInHistoryProps) {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3 }}
-        className="glass-card p-8 text-center"
+        className="p-8 text-center rounded-xl bg-neutral-50"
       >
         <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <Calendar className="w-8 h-8 text-neutral-400" />
@@ -65,7 +65,7 @@ export function CheckInHistory({ checkIns }: CheckInHistoryProps) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.3 }}
-      className="glass-card p-6 md:p-8"
+      className="p-6 md:p-8"
     >
       <h2 className="text-xl md:text-2xl font-normal text-black mb-6 tracking-tight">
         Check-In History
