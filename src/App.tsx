@@ -17,6 +17,7 @@ import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsOfServicePage } from './pages/TermsOfServicePage';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
 import { ContactPage } from './pages/ContactPage';
+import { usePageTracking, useErrorTracking, usePerformanceTracking } from './hooks/useAnalytics';
 
 function LiveAnnouncer() {
   const location = useLocation();
@@ -116,6 +117,11 @@ function Navigation() {
 function AppContent() {
   const location = useLocation();
   const hideFooter = ['/login', '/signup', '/profile', '/onboarding'].includes(location.pathname) || location.pathname.startsWith('/report/') || location.pathname.startsWith('/check-in/');
+
+  // Initialize analytics tracking
+  usePageTracking();
+  useErrorTracking();
+  usePerformanceTracking();
 
   return (
     <div className="min-h-screen bg-white">
