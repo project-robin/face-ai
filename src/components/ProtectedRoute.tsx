@@ -6,16 +6,18 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, sessionEstablishing } = useAuth();
   const location = useLocation();
 
-  // Show loading state while checking authentication
-  if (loading) {
+  // Show loading state while checking authentication OR establishing session from OAuth
+  if (loading || sessionEstablishing) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-neutral-600">Loading...</p>
+          <p className="text-neutral-600">
+            {sessionEstablishing ? 'Completing sign in...' : 'Loading...'}
+          </p>
         </div>
       </div>
     );

@@ -7,6 +7,7 @@ interface AuthContextType {
   session: Session | null;
   profile: any | null;
   loading: boolean;
+  sessionEstablishing: boolean;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signInWithGoogle: (redirectPath?: string) => Promise<{ error: any }>;
@@ -21,16 +22,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionEstablishing, setSessionEstablishing] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     
     const initAuth = async () => {
       try {
-        // Race between session check and timeout (3 seconds max)
+        // Check if this is an OAuth callback URL
+        const isOAuthCallback = window.location.pathname === '/auth/callback' &&
+          (window.location.search.includes('code=') || window.location.hash.includes('access_token'));
+        
+        if (isOAuthCallback) {
+          setSessionEstablishing(true);
+          console.log('[Auth] OAuth callback detected, establishing session...');
+        }
+        
+        // Race between session check and timeout (10 seconds for OAuth, allows more time)
         const sessionPromise = authService.getSession();
         const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Auth timeout')), 3000)
+          setTimeout(() => reject(new Error('Auth timeout')), 10000)
         );
         
         const { data } = await Promise.race([sessionPromise, timeoutPromise]) as any;
@@ -58,7 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Listen for auth changes
     const { data: { subscription } } = authService.onAuthStateChange(
       async (event, session) => {
-        console.log('Auth state changed:', event, session?.user?.email || 'no user');
+        console.log('[Auth] State changed:', event, session?.user?.email || 'no user');
+        
+        if (event === 'SIGNED_IN') {
+          setSessionEstablishing(false);
+          console.log('[Auth] Session established successfully');
+        }
+        
         setSession(session);
         setUser(session?.user ?? null);
         
@@ -159,9 +176,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     profile,
     loading,
+    sessionEstablishing,
     signUp,
     signIn,
-     signInWithGoogle,
+    signInWithGoogle,
     signOut,
     refreshProfile,
   };
