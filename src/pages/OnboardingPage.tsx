@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import { profileService } from '../services/supabaseClient';
-import useDemographicsDetection from '../hooks/useDemographicsDetection';
 import {
   User,
   Calendar,
@@ -13,58 +12,16 @@ import {
   ArrowRight,
   Sparkles,
   Loader2,
-  AlertCircle,
-  ShieldCheck,
   ChevronLeft,
 } from 'lucide-react';
 
 const STEPS = ['gender', 'age', 'lifestyle', 'goals', 'complete'] as const;
-
-const ETHNICITY_LABELS: Record<string, string> = {
-  caucasian: 'Caucasian / European',
-  african: 'African / African American',
-  'east-asian': 'East Asian',
-  'south-asian': 'South Asian',
-  hispanic: 'Hispanic / Latino',
-  'middle-eastern': 'Middle Eastern',
-  mixed: 'Mixed / Multiracial',
-  other: 'Other',
-  'prefer-not-to-say': 'Prefer not to say',
-};
-
-const SKIN_TYPE_LABELS: Record<string, string> = {
-  oily: 'Oily',
-  dry: 'Dry',
-  combination: 'Combination',
-  normal: 'Normal',
-  sensitive: 'Sensitive',
-};
 
 const cardVariants = {
   initial: { opacity: 0, y: 24 },
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -20 },
 };
-
-function formatEthnicity(value?: string | null) {
-  if (!value) return 'Not detected yet';
-  return ETHNICITY_LABELS[value] || value.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-function formatSkinType(value?: string | null) {
-  if (!value) return 'Not detected yet';
-  return SKIN_TYPE_LABELS[value] || value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function formatFitzpatrick(value?: string | null) {
-  if (!value) return null;
-  return `Fitzpatrick ${value.toUpperCase()}`;
-}
-
-function formatConfidence(value?: number | null) {
-  if (value == null) return null;
-  return `${Math.round(value * 100)}%`;
-}
 
 export function OnboardingPage() {
   const { user, profile, refreshProfile } = useAuth();
@@ -80,7 +37,6 @@ export function OnboardingPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completed, setCompleted] = useState(false);
-  const [persistedDetectionKey, setPersistedDetectionKey] = useState<string | null>(null);
 
   const isEditing = Boolean(profile?.onboarding_completed);
 
@@ -94,67 +50,6 @@ export function OnboardingPage() {
       goals: profile.health_goals ?? '',
     });
   }, [profile]);
-
-  const {
-    status: detectionStatus,
-    detection: detectionData,
-    message: detectionMessage,
-    error: detectionError,
-    isLoading: detectionLoading,
-    retry: retryDetection,
-  } = useDemographicsDetection({
-    enabled: Boolean(user),
-    imageUrl: profile?.avatar_url ?? undefined,
-    initialEthnicity: profile?.ethnicity,
-    initialSkinType: profile?.skin_type,
-  });
-
-  useEffect(() => {
-    if (!user || detectionStatus !== 'success' || !detectionData) {
-      return;
-    }
-
-    const key = `${detectionData.ethnicity ?? 'null'}|${detectionData.skinType ?? 'null'}`;
-    if (!detectionData.ethnicity && !detectionData.skinType) {
-      return;
-    }
-
-    if (persistedDetectionKey === key) {
-      return;
-    }
-
-    const profileKey = `${profile?.ethnicity ?? 'null'}|${profile?.skin_type ?? 'null'}`;
-    if (profileKey === key) {
-      setPersistedDetectionKey(key);
-      return;
-    }
-
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const { error: updateError } = await profileService.updateDemographics(user.id, {
-          ethnicity: detectionData.ethnicity ?? null,
-          skin_type: detectionData.skinType ?? null,
-        });
-
-        if (updateError) {
-          throw updateError;
-        }
-
-        if (!cancelled) {
-          setPersistedDetectionKey(key);
-          await refreshProfile();
-        }
-      } catch (err) {
-        console.error('[DEMOGRAPHICS] Auto-save failed:', err);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [detectionData, detectionStatus, persistedDetectionKey, profile?.ethnicity, profile?.skin_type, refreshProfile, user]);
 
   const stepsWithoutComplete = STEPS.length - 1;
   const progressIndex = Math.min(currentStep, stepsWithoutComplete);
@@ -246,8 +141,6 @@ export function OnboardingPage() {
         gender: payload.gender,
         lifestyle_factors: payload.lifestyle || null,
         health_goals: payload.goals || null,
-        ethnicity: detectionData?.ethnicity ?? profile?.ethnicity ?? null,
-        skin_type: detectionData?.skinType ?? profile?.skin_type ?? null,
         onboarding_completed: true,
       });
 
@@ -284,102 +177,6 @@ export function OnboardingPage() {
   const handleSecondaryCompletion = () => {
     const target = isEditing ? '/analysis' : '/';
     navigate(target);
-  };
-
-  const resolvedDetectionStatus = detectionStatus === 'idle' && detectionLoading ? 'detecting' : detectionStatus;
-
-  const detectionBanner = () => {
-    if (currentStep === STEPS.length - 1) {
-      return null;
-    }
-
-    if (resolvedDetectionStatus === 'success' && detectionData) {
-      const summaryParts = [
-        detectionData.ethnicity ? formatEthnicity(detectionData.ethnicity) : null,
-        detectionData.skinType ? `${formatSkinType(detectionData.skinType)} skin` : null,
-      ].filter(Boolean);
-
-      const confidenceParts = [
-        detectionData.ethnicityConfidence != null ? `Ethnicity ${formatConfidence(detectionData.ethnicityConfidence)}` : null,
-        detectionData.skinTypeConfidence != null ? `Skin ${formatConfidence(detectionData.skinTypeConfidence)}` : null,
-        formatFitzpatrick(detectionData.fitzpatrickType),
-      ].filter(Boolean);
-
-      return (
-        <div className="glass-card-sage border border-sage-100/50 rounded-xl p-4 sm:p-5">
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-full bg-sage-50 flex items-center justify-center flex-shrink-0">
-                <ShieldCheck className="w-4 h-4 text-sage-100" />
-              </div>
-              <div>
-                <p className="text-sm text-black font-medium tracking-tight">
-                  Auto-detected: {summaryParts.length > 0 ? summaryParts.join(' • ') : 'Calibrating...'}
-                </p>
-                {confidenceParts.length > 0 && (
-                  <p className="text-xs text-neutral-600 mt-1">{confidenceParts.join(' • ')}</p>
-                )}
-                {detectionData.explanation && (
-                  <p className="text-xs text-neutral-500 mt-2 leading-relaxed">
-                    {detectionData.explanation}
-                  </p>
-                )}
-              </div>
-            </div>
-            {detectionData.reviewRecommended && (
-              <span className="text-xs text-neutral-600 bg-white/70 border border-neutral-200 px-3 py-1 rounded-full">
-                Manual review recommended
-              </span>
-            )}
-          </div>
-        </div>
-      );
-    }
-
-    if (resolvedDetectionStatus === 'pending') {
-      return (
-        <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-neutral-500" />
-            <span>{detectionMessage || 'Upload a clear, front-facing photo to enable automatic detection.'}</span>
-          </div>
-          <button
-            type="button"
-            onClick={retryDetection}
-            className="text-sm font-medium text-black underline-offset-4 hover:underline"
-            disabled={detectionLoading}
-          >
-            Retry detection
-          </button>
-        </div>
-      );
-    }
-
-    if (resolvedDetectionStatus === 'error') {
-      return (
-        <div className="rounded-xl border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4" />
-            <span>{detectionError || 'We could not detect your demographics automatically.'}</span>
-          </div>
-          <button
-            type="button"
-            onClick={retryDetection}
-            className="text-sm font-medium underline-offset-4 hover:underline"
-            disabled={detectionLoading}
-          >
-            Try again
-          </button>
-        </div>
-      );
-    }
-
-    return (
-      <div className="rounded-xl border border-neutral-200 bg-white/70 px-4 py-3 text-sm text-neutral-600 flex items-center gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-neutral-500" />
-        <span>Detecting your skin type and ethnic background...</span>
-      </div>
-    );
   };
 
   const showBackButton = currentStep > 0 && currentStep < STEPS.length - 1;
@@ -440,8 +237,6 @@ export function OnboardingPage() {
               {error}
             </motion.div>
           )}
-
-          {detectionBanner()}
 
           <div className="mt-6">
             <AnimatePresence mode="wait">
@@ -676,17 +471,6 @@ export function OnboardingPage() {
                         ? 'Your personalization profile is saved. We have everything we need to provide tailored insights for your next analysis.'
                         : 'Profile saved. You can revisit and refine your preferences anytime from your profile.'}
                     </p>
-                    {detectionData && (
-                      <div className="mt-6 glass-card-sage border border-sage-100/60 px-5 py-4 rounded-xl text-sm text-neutral-700">
-                        <p className="font-medium text-black mb-1">
-                          Auto calibration ready
-                        </p>
-                        <p>
-                          {formatEthnicity(detectionData.ethnicity)} • {formatSkinType(detectionData.skinType)}
-                          {detectionData.fitzpatrickType ? ` • ${formatFitzpatrick(detectionData.fitzpatrickType)}` : ''}
-                        </p>
-                      </div>
-                    )}
                     <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
                       <button
                         type="button"

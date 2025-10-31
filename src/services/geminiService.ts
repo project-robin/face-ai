@@ -9,6 +9,7 @@
 import { supabase } from './supabaseClient';
 import { validateImageFile as validateImageFileUtil } from '../utils/fileValidation';
 import { API_URL } from '../config/api';
+import { DemographicDetection } from './demographicsService';
 
 export interface FeatureAnalysis {
   name: string;
@@ -40,6 +41,7 @@ export interface AnalysisResult {
   citations: string[];
   uncertainty: string;
   recommendationSummaryXml: string;
+  demographics?: DemographicDetection | null;
 }
 
 /**

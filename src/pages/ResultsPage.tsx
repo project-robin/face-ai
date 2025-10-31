@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ResultsView } from '../components/ResultsView';
 import { AnalysisResult } from '../services/geminiService';
 import { useAuth } from '../contexts/AuthContext';
-import { reportsService } from '../services/supabaseClient';
+import { reportsService, profileService } from '../services/supabaseClient';
 import { generateTransformation, checkTransformationCredits } from '../services/transformationService';
 import { TransformationView } from '../components/TransformationView';
 import { TimelineSimulator } from '../components/features/TimelineSimulator';
@@ -16,13 +16,30 @@ import { motion } from 'framer-motion';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { buildAdaptivePlaybook } from '../utils/playbookBuilder';
+import demographicsService, { DemographicDetection } from '../services/demographicsService';
+import { Sparkles, AlertCircle, ShieldCheck, RefreshCcw, Loader2 } from 'lucide-react';
+
+type DemographicStatus = 'idle' | 'loading' | 'success' | 'error';
+
+async function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve(base64);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to read image file.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 type TabType = 'analysis' | 'playbook' | 'timeline' | 'products' | 'community' | 'forecast';
 
 export function ResultsPage() {
   const location = useLocation() as any;
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
 
   // CRITICAL: Always prioritize real API data from navigation state
   const results: AnalysisResult | undefined = location.state?.results;
@@ -46,6 +63,113 @@ export function ResultsPage() {
     });
   }, [results]);
 
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedReportId, setSavedReportId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TabType>('analysis');
+  const [showComingSoon, setShowComingSoon] = useState(false);
+  const [comingSoonFeature, setComingSoonFeature] = useState('');
+  const [demographics, setDemographics] = useState<DemographicDetection | null>(results?.demographics ?? null);
+  const [demographicsStatus, setDemographicsStatus] = useState<DemographicStatus>(
+    results?.demographics ? 'success' : 'idle'
+  );
+  const [demographicsError, setDemographicsError] = useState<string | null>(null);
+  const detectionPromiseRef = useRef<Promise<DemographicDetection | null> | null>(null);
+  const profileUpdateRef = useRef(false);
+
+  const playbook = useMemo(() => (results ? buildAdaptivePlaybook(results) : null), [results]);
+
+  const runDemographicDetection = useCallback(
+    async (force = false): Promise<DemographicDetection | null> => {
+      if (!originalImageFile) {
+        return demographics ?? null;
+      }
+
+      if (!force && demographics && demographicsStatus === 'success') {
+        return demographics;
+      }
+
+      if (!force && detectionPromiseRef.current) {
+        return detectionPromiseRef.current;
+      }
+
+      if (force) {
+        profileUpdateRef.current = false;
+      }
+
+      const detectionTask = (async () => {
+        setDemographicsStatus('loading');
+        setDemographicsError(null);
+
+        try {
+          const base64 = await readFileAsBase64(originalImageFile);
+          const result = await demographicsService.detectDemographics({
+            imageData: base64,
+            mimeType: originalImageFile.type,
+          });
+
+          if (result.status === 'invalid-image') {
+            setDemographicsStatus('error');
+            setDemographicsError(result.error);
+            return null;
+          }
+
+          const detection = result.detection;
+          setDemographics(detection);
+          setDemographicsStatus('success');
+          setDemographicsError(null);
+
+          if (
+            user &&
+            !profileUpdateRef.current &&
+            (detection.ethnicity || detection.skinType)
+          ) {
+            try {
+              await profileService.updateDemographics(user.id, {
+                ethnicity: detection.ethnicity ?? null,
+                skin_type: detection.skinType ?? null,
+              });
+              profileUpdateRef.current = true;
+              await refreshProfile();
+            } catch (updateError) {
+              console.error('[ResultsPage] Failed to persist demographics to profile:', updateError);
+            }
+          }
+
+          return detection;
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'Failed to detect demographics. Please try again.';
+          setDemographicsStatus('error');
+          setDemographicsError(message);
+          return null;
+        } finally {
+          detectionPromiseRef.current = null;
+        }
+      })();
+
+      detectionPromiseRef.current = detectionTask;
+      return detectionTask;
+    },
+    [originalImageFile, demographics, demographicsStatus, user, refreshProfile]
+  );
+
+  const resultsWithDemographics = useMemo(() => {
+    if (!results) {
+      return null;
+    }
+    return demographics ? { ...results, demographics } : results;
+  }, [results, demographics]);
+
+  const resultsForView = resultsWithDemographics ?? results;
+
+  const handleRetryDemographics = useCallback(() => {
+    runDemographicDetection(true).catch(error => {
+      console.error('[ResultsPage] Retry demographic detection failed:', error);
+    });
+  }, [runDemographicDetection]);
+
   // Reset save tracking when results change (new analysis)
   // CRITICAL: This effect detects when NEW results arrive and resets the save flag
   // It uses a ref to track previous results, ensuring the flag is only reset once per new analysis
@@ -57,18 +181,22 @@ export function ResultsPage() {
       saveInitiatedRef.current = false;
       setSaved(false);
       setSaveError(null);
+      setDemographics(results.demographics ?? null);
+      setDemographicsStatus(results.demographics ? 'success' : 'idle');
+      setDemographicsError(null);
+      detectionPromiseRef.current = null;
+      profileUpdateRef.current = false;
       console.log('[ResultsPage] New results detected - reset save state', { absScore: results.abs });
     }
   }, [results]);
 
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [savedReportId, setSavedReportId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TabType>('analysis');
-  const [showComingSoon, setShowComingSoon] = useState(false);
-  const [comingSoonFeature, setComingSoonFeature] = useState('');
-  const playbook = useMemo(() => (results ? buildAdaptivePlaybook(results) : null), [results]);
+  useEffect(() => {
+    if (results && originalImageFile && demographicsStatus === 'idle') {
+      runDemographicDetection().catch(error => {
+        console.error('[ResultsPage] Demographic detection failed:', error);
+      });
+    }
+  }, [results, originalImageFile, demographicsStatus, runDemographicDetection]);
   
   // Transformation state
   const [showTransformation, setShowTransformation] = useState(false);
@@ -155,13 +283,20 @@ export function ResultsPage() {
         }
       }
 
+      let detectionPayload: DemographicDetection | null = demographics;
+      if (originalImageFile) {
+        detectionPayload = await runDemographicDetection();
+      }
+
+      const analysisPayload = detectionPayload ? { ...results, demographics: detectionPayload } : results;
+
       const { data, error: saveError } = await reportsService.saveReport(user.id, {
         overall_score: overallScore,
         percentile,
         attractiveness_score: attractivenessScore,
         facial_harmony: facialHarmony,
         skin_quality: skinQuality,
-        analysis_data: results,
+        analysis_data: analysisPayload,
         playbook_data: playbook, // Save adaptive playbook
         image_url: imageUrl, // Save Supabase Storage URL or base64 fallback
       });
@@ -318,6 +453,17 @@ export function ResultsPage() {
         </div>
       )}
 
+      {resultsForView && (demographicsStatus !== 'idle' || demographics) && (
+        <div className="max-w-7xl mx-auto px-6 pb-6">
+          <DemographicsSummaryCard
+            status={demographicsStatus}
+            detection={demographics}
+            error={demographicsError}
+            onRetry={handleRetryDemographics}
+          />
+        </div>
+      )}
+
       {!showTransformation && originalImageFile && (
         <div className="max-w-7xl mx-auto px-6 py-6 relative z-10">
           <div className="glass-card-sage p-8 mb-6">
@@ -417,7 +563,9 @@ export function ResultsPage() {
           )}
 
           {/* Tab Content */}
-          {activeTab === 'analysis' && <ResultsView results={results} onReset={() => navigate('/analysis')} />}
+          {activeTab === 'analysis' && resultsForView && (
+            <ResultsView results={resultsForView} onReset={() => navigate('/analysis')} />
+          )}
           {activeTab === 'playbook' && playbook && (
             <div className="max-w-7xl mx-auto px-6 pb-12">
               <AdaptivePlaybookPanel playbook={playbook} reportId={savedReportId || undefined} />
@@ -457,5 +605,192 @@ function TabButton({ active, onClick, children, locked }: TabButtonProps) {
       {children}
       {locked && <span className="text-xs opacity-60">🔒</span>}
     </button>
+  );
+}
+
+const ETHNICITY_LABELS: Record<string, string> = {
+  caucasian: 'Caucasian / European',
+  african: 'African / African American',
+  'east-asian': 'East Asian',
+  'south-asian': 'South Asian',
+  hispanic: 'Hispanic / Latino',
+  'middle-eastern': 'Middle Eastern',
+  mixed: 'Mixed / Multiracial',
+  other: 'Other',
+};
+
+const SKIN_TYPE_LABELS: Record<string, string> = {
+  oily: 'Oily',
+  dry: 'Dry',
+  combination: 'Combination',
+  normal: 'Normal',
+  sensitive: 'Sensitive',
+};
+
+const FACE_SHAPE_LABELS: Record<string, string> = {
+  oval: 'Oval',
+  round: 'Round',
+  square: 'Square',
+  heart: 'Heart',
+  diamond: 'Diamond',
+  rectangular: 'Rectangular',
+  triangle: 'Triangle',
+};
+
+const HAIR_TYPE_LABELS: Record<string, string> = {
+  straight: 'Straight',
+  wavy: 'Wavy',
+  curly: 'Curly',
+  coily: 'Coily',
+  shaved: 'Shaved',
+  bald: 'Bald',
+  covered: 'Covered',
+};
+
+function formatConfidence(value: number | null | undefined) {
+  if (value == null) {
+    return null;
+  }
+  return `${Math.round(value * 100)}% confidence`;
+}
+
+interface DemographicsSummaryCardProps {
+  status: DemographicStatus;
+  detection: DemographicDetection | null;
+  error: string | null;
+  onRetry: () => void;
+}
+
+function DemographicsSummaryCard({ status, detection, error, onRetry }: DemographicsSummaryCardProps) {
+  if (status === 'idle' && !detection) {
+    return null;
+  }
+
+  if (status === 'loading') {
+    return (
+      <div className="glass-card p-6 flex items-center gap-4">
+        <div className="w-10 h-10 rounded-full bg-sage-100 flex items-center justify-center">
+          <Loader2 className="w-5 h-5 text-black animate-spin" />
+        </div>
+        <div>
+          <p className="text-sm font-medium text-black">Analyzing demographic markers…</p>
+          <p className="text-xs text-neutral-600 mt-1">We’re calibrating ethnicity, skin type, face shape, and hair classification from your analysis image.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <div className="glass-card border border-red-200 bg-red-50 p-6">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+            <AlertCircle className="w-5 h-5 text-red-700" />
+          </div>
+          <div className="flex-1">
+            <p className="text-sm font-semibold text-red-800">We couldn’t complete demographic detection</p>
+            <p className="text-xs text-red-700 mt-2">{error || 'The AI could not read enough signal from this image. Try a brighter, front-facing photo and rerun the analysis.'}</p>
+            <button
+              onClick={onRetry}
+              className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-red-800 hover:text-red-900"
+            >
+              <RefreshCcw className="w-4 h-4" />
+              Retry detection
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const ethnicityLabel = detection?.ethnicity ? ETHNICITY_LABELS[detection.ethnicity] || detection.ethnicity : 'Not detected';
+  const skinTypeLabel = detection?.skinType ? SKIN_TYPE_LABELS[detection.skinType] || detection.skinType : 'Not detected';
+  const faceShapeLabel = detection?.faceShape ? FACE_SHAPE_LABELS[detection.faceShape] || detection.faceShape : 'Not detected';
+  const hairTypeLabel = detection?.hairType ? HAIR_TYPE_LABELS[detection.hairType] || detection.hairType : 'Not detected';
+  const fitzpatrickLabel = detection?.fitzpatrickType
+    ? `Fitzpatrick ${detection.fitzpatrickType.toUpperCase()}`
+    : null;
+
+  return (
+    <div className="glass-card p-6">
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-sage-100 flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-black" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-black">AI Demographic Insights</p>
+              <p className="text-xs text-neutral-600">Automatically derived from your latest analysis photo</p>
+            </div>
+          </div>
+          {detection?.reviewRecommended && (
+            <span className="text-[11px] uppercase tracking-wide bg-yellow-100 text-yellow-900 px-3 py-1 rounded-full">
+              Manual review suggested
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <DemographicMetric
+            label="Ethnicity"
+            value={ethnicityLabel}
+            confidence={formatConfidence(detection?.ethnicityConfidence)}
+          />
+          <DemographicMetric
+            label="Skin Type"
+            value={skinTypeLabel}
+            confidence={formatConfidence(detection?.skinTypeConfidence)}
+          />
+          <DemographicMetric
+            label="Face Shape"
+            value={faceShapeLabel}
+            confidence={formatConfidence(detection?.faceShapeConfidence)}
+          />
+          <DemographicMetric
+            label="Hair Type"
+            value={hairTypeLabel}
+            confidence={formatConfidence(detection?.hairTypeConfidence)}
+          />
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3 text-xs text-neutral-600">
+            {fitzpatrickLabel && (
+              <span className="inline-flex items-center gap-2 bg-neutral-100 rounded-full px-3 py-1">
+                <ShieldCheck className="w-4 h-4 text-neutral-700" />
+                {fitzpatrickLabel}
+              </span>
+            )}
+            {detection?.explanation && (
+              <span className="text-neutral-600">{detection.explanation}</span>
+            )}
+          </div>
+          <button
+            onClick={onRetry}
+            className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 hover:text-black"
+          >
+            <RefreshCcw className="w-4 h-4" />
+            Re-run detection
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface DemographicMetricProps {
+  label: string;
+  value: string;
+  confidence: string | null;
+}
+
+function DemographicMetric({ label, value, confidence }: DemographicMetricProps) {
+  return (
+    <div className="p-4 rounded-xl bg-white/70 border border-neutral-100">
+      <p className="text-xs uppercase tracking-wider text-neutral-500 mb-2">{label}</p>
+      <p className="text-base font-semibold text-black">{value}</p>
+      {confidence && <p className="text-[11px] text-neutral-500 mt-1">{confidence}</p>}
+    </div>
   );
 }

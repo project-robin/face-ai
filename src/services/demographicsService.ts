@@ -7,13 +7,16 @@ export interface DemographicDetection {
   skinType: string | null;
   skinTypeConfidence: number | null;
   fitzpatrickType: string | null;
+  faceShape: string | null;
+  faceShapeConfidence: number | null;
+  hairType: string | null;
+  hairTypeConfidence: number | null;
   explanation?: string | null;
   reviewRecommended?: boolean;
 }
 
 export type DemographicDetectionResult =
   | { status: 'success'; detection: DemographicDetection }
-  | { status: 'pending'; message?: string }
   | { status: 'invalid-image'; error: string };
 
 async function getAuthToken(): Promise<string> {
@@ -27,9 +30,22 @@ async function getAuthToken(): Promise<string> {
 }
 
 export interface DetectDemographicsPayload {
-  imageUrl?: string;
+  imageFile?: File;
   imageData?: string;
   mimeType?: string;
+}
+
+async function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve(base64);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to read image file.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 async function detectDemographicsRequest(
@@ -38,25 +54,33 @@ async function detectDemographicsRequest(
 ): Promise<DemographicDetectionResult> {
   const token = await getAuthToken();
 
+  let base64Data = payload.imageData;
+  let mimeType = payload.mimeType;
+
+  if (payload.imageFile) {
+    base64Data = await fileToBase64(payload.imageFile);
+    mimeType = payload.imageFile.type || 'image/jpeg';
+  }
+
+  if (!base64Data || !mimeType) {
+    throw new Error('A reference image is required for demographic detection.');
+  }
+
   const response = await fetch(getApiUrl('/api/detect-demographics'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      imageData: base64Data,
+      mimeType,
+    }),
     signal,
   });
 
   const text = await response.text();
   const data = text ? JSON.parse(text) : {};
-
-  if (response.status === 202) {
-    return {
-      status: 'pending',
-      message: data?.message || 'Detection pending. Provide a clear reference image to continue.',
-    };
-  }
 
   if (response.status === 400) {
     return {
@@ -81,6 +105,10 @@ async function detectDemographicsRequest(
       skinType: data?.detection?.skinType ?? null,
       skinTypeConfidence: data?.detection?.skinTypeConfidence ?? null,
       fitzpatrickType: data?.detection?.fitzpatrickType ?? null,
+      faceShape: data?.detection?.faceShape ?? null,
+      faceShapeConfidence: data?.detection?.faceShapeConfidence ?? null,
+      hairType: data?.detection?.hairType ?? null,
+      hairTypeConfidence: data?.detection?.hairTypeConfidence ?? null,
       explanation: data?.detection?.explanation ?? null,
       reviewRecommended: data?.detection?.reviewRecommended ?? false,
     },

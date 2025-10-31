@@ -140,6 +140,10 @@ export const DemographicDetectionSchema = z.object({
   fitzpatrickType: z.enum([
     'i', 'ii', 'iii', 'iv', 'v', 'vi'
   ]).nullable().describe('Optional Fitzpatrick phototype classification (i-vi)'),
+  faceShape: z.string().nullable().describe('Predicted face shape slug (oval, square, round, heart, diamond, rectangular)'),
+  faceShapeConfidence: z.number().min(0).max(1).nullable().describe('Confidence score for face shape prediction (0-1)'),
+  hairType: z.string().nullable().describe('Predicted hair type (straight, wavy, curly, coily, shaved, bald)'),
+  hairTypeConfidence: z.number().min(0).max(1).nullable().describe('Confidence score for hair type prediction (0-1)'),
   explanation: z.string().optional().describe('Brief explanation of the AI inference for transparency'),
   reviewRecommended: z.boolean().optional().default(false).describe('Whether manual review is recommended due to uncertainty')
 });
