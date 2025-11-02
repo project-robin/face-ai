@@ -5,15 +5,44 @@ import { reportsService } from '../services/supabaseClient';
 import { useAuth } from '../contexts/AuthContext';
 import { ArrowLeft, Calendar } from 'lucide-react';
 import { ResultsView } from '../components/ResultsView';
+import { SignatureResultsView } from '../components/SignatureResults';
 import { ImageDisplay } from '../components/ImageDisplay';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { TransformationView } from '../components/TransformationView';
 import { DemographicsSummaryCard } from '../components/insights/DemographicsSummaryCard';
+import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
+import { PlaybookPreview } from '../components/insights/PlaybookPreview';
 import type { AdaptivePlaybook } from '../types/playbook';
 import type { AnalysisResult } from '../services/geminiService';
+import type { SignatureAnalysis } from '../types/signature';
 
 type TabType = 'analysis' | 'playbook' | 'transformation' | 'timeline' | 'products' | 'community' | 'forecast';
+
+// Type guards for combined/signature/legacy analysis
+function isCombinedAnalysis(analysis: any): boolean {
+  return analysis && typeof analysis === 'object' && 
+    'legacy' in analysis && 'signature' in analysis;
+}
+
+function isSignatureAnalysis(analysis: any): analysis is SignatureAnalysis {
+  return analysis && typeof analysis === 'object' && 
+    'aestheticArchetype' in analysis && 
+    'signatureTraits' in analysis;
+}
+
+function extractAnalysisFormat(analysis: any): { 
+  legacy: AnalysisResult | null; 
+  signature: SignatureAnalysis | null 
+} {
+  if (isCombinedAnalysis(analysis)) {
+    return { legacy: analysis.legacy, signature: analysis.signature };
+  }
+  if (isSignatureAnalysis(analysis)) {
+    return { legacy: null, signature: analysis };
+  }
+  return { legacy: analysis as AnalysisResult, signature: null };
+}
 
 export function ReportDetail() {
   const { reportId } = useParams<{ reportId: string }>();
@@ -258,12 +287,50 @@ export function ReportDetail() {
         </motion.div>
 
         {/* Tab Content */}
-        {activeTab === 'analysis' && analysisResults && (
-          <ResultsView
-            results={analysisResults}
-            onReset={() => navigate('/analysis')}
-          />
-        )}
+        {activeTab === 'analysis' && analysisResults && (() => {
+          const { legacy, signature } = extractAnalysisFormat(analysisResults);
+          
+          if (legacy) {
+            return (
+              <div className="space-y-8">
+                <ResultsView
+                  results={legacy}
+                  onReset={() => navigate('/analysis')}
+                />
+                
+                {/* Aesthetic Journey Section */}
+                <AestheticJourneySection
+                  results={legacy}
+                  signatureAnalysis={signature}
+                />
+                
+                {/* Playbook Preview (shown for legacy analysis) */}
+                {savedPlaybook && (
+                  <PlaybookPreview
+                    playbook={savedPlaybook}
+                    onViewFullPlaybook={() => setActiveTab('playbook')}
+                  />
+                )}
+              </div>
+            );
+          } else if (signature) {
+            return (
+              <div className="space-y-8">
+                <SignatureResultsView 
+                  analysis={signature} 
+                  userImage={report.image_url || ''}
+                />
+                
+                {/* Aesthetic Journey Section for Signature Analysis */}
+                <AestheticJourneySection
+                  results={null}
+                  signatureAnalysis={signature}
+                />
+              </div>
+            );
+          }
+          return null;
+        })()}
         {activeTab === 'playbook' && savedPlaybook && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
