@@ -22,7 +22,8 @@
       "Bash(git log --all --full-history --source --pretty=format:\"%h %s\" -- \"**/Playbook*.tsx\" \"**/Roadmap*.tsx\" \"**/Journey*.tsx\" \"**/Angular*.tsx\")",
       "Bash(npm run build)",
       "mcp__sequential-thinking__sequentialthinking",
-      "mcp__chrome-devtools__wait_for"
+      "mcp__chrome-devtools__wait_for",
+      "WebFetch(domain:face-ai-dev.vercel.app)"
     ]
   },
   "enableAllProjectMcpServers": true,

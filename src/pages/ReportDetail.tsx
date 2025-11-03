@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { reportsService } from '../services/supabaseClient';
@@ -12,6 +12,7 @@ import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { TransformationView } from '../components/TransformationView';
 import { DemographicsSummaryCard } from '../components/insights/DemographicsSummaryCard';
 import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
+import { StyleIntelligenceHeader } from '../components/insights/StyleIntelligenceHeader';
 import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
 import type { AdaptivePlaybook } from '../types/playbook';
 import type { AnalysisResult } from '../services/geminiService';
@@ -55,6 +56,7 @@ export function ReportDetail() {
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
   const [transformations, setTransformations] = useState<any[]>([]);
+  const hasSetInitialTab = useRef(false);
 
   const loadTransformations = useCallback(async (reportId: string) => {
     try {
@@ -126,15 +128,16 @@ export function ReportDetail() {
   const savedPlaybook: AdaptivePlaybook | null = report?.playbook_data;
   const reportDemographics = analysisResults?.demographics ?? null;
 
-  // Smart default: Show Glow Signature tab by default when it exists
+  // Smart default: Show Glow Signature tab by default when it exists (only on initial load)
   useEffect(() => {
-    if (report && analysisResults && activeTab === 'analysis') {
+    if (report && analysisResults && !hasSetInitialTab.current) {
       const { signature } = extractAnalysisFormat(analysisResults);
       if (signature) {
         setActiveTab('signature');
       }
+      hasSetInitialTab.current = true;
     }
-  }, [report, analysisResults, activeTab]);
+  }, [report, analysisResults]);
 
   // Build playbook dynamically if not saved in database (for old reports)
   // MUST BE BEFORE CONDITIONAL RETURNS TO AVOID HOOKS VIOLATION
@@ -262,28 +265,47 @@ export function ReportDetail() {
                 </div>
               )}
 
-              {/* Quick Stats */}
-              <div className="lg:col-span-2 grid grid-cols-2 gap-3 sm:gap-4">
-                <div className="glass-card p-3 sm:p-4 md:p-5">
-                  <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Overall Score</p>
-                  <p className="text-2xl sm:text-3xl font-normal text-black">{(report.overall_score / 10).toFixed(1)}/10</p>
-                  <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">{report.percentile}th percentile</p>
-                </div>
-                <div className="glass-card p-3 sm:p-4 md:p-5">
-                  <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Attractiveness</p>
-                  <p className="text-2xl sm:text-3xl font-normal text-black">{(report.attractiveness_score / 10).toFixed(1)}/10</p>
-                  <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">Sexual appeal</p>
-                </div>
-                <div className="glass-card p-3 sm:p-4 md:p-5">
-                  <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Facial Harmony</p>
-                  <p className="text-2xl sm:text-3xl font-normal text-black">{(report.facial_harmony / 10).toFixed(1)}/10</p>
-                  <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">Symmetry & balance</p>
-                </div>
-                <div className="glass-card p-3 sm:p-4 md:p-5">
-                  <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Skin Quality</p>
-                  <p className="text-2xl sm:text-3xl font-normal text-black">{(report.skin_quality / 10).toFixed(1)}/10</p>
-                  <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">Texture & clarity</p>
-                </div>
+              {/* Style Intelligence or Quick Stats */}
+              <div className="lg:col-span-2">
+                {(() => {
+                  const { signature } = extractAnalysisFormat(analysisResults);
+                  
+                  if (signature) {
+                    // Show Style Intelligence Header for signature analysis
+                    return (
+                      <StyleIntelligenceHeader
+                        signature={signature}
+                        demographics={reportDemographics}
+                      />
+                    );
+                  }
+                  
+                  // Fallback to traditional score cards for legacy reports
+                  return (
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                      <div className="glass-card p-3 sm:p-4 md:p-5">
+                        <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Overall Score</p>
+                        <p className="text-2xl sm:text-3xl font-normal text-black">{(report.overall_score / 10).toFixed(1)}/10</p>
+                        <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">{report.percentile}th percentile</p>
+                      </div>
+                      <div className="glass-card p-3 sm:p-4 md:p-5">
+                        <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Attractiveness</p>
+                        <p className="text-2xl sm:text-3xl font-normal text-black">{(report.attractiveness_score / 10).toFixed(1)}/10</p>
+                        <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">Sexual appeal</p>
+                      </div>
+                      <div className="glass-card p-3 sm:p-4 md:p-5">
+                        <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Facial Harmony</p>
+                        <p className="text-2xl sm:text-3xl font-normal text-black">{(report.facial_harmony / 10).toFixed(1)}/10</p>
+                        <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">Symmetry & balance</p>
+                      </div>
+                      <div className="glass-card p-3 sm:p-4 md:p-5">
+                        <p className="text-[10px] sm:text-xs text-neutral-500 uppercase tracking-wider mb-1 sm:mb-2">Skin Quality</p>
+                        <p className="text-2xl sm:text-3xl font-normal text-black">{(report.skin_quality / 10).toFixed(1)}/10</p>
+                        <p className="text-xs sm:text-sm text-neutral-600 mt-0.5 sm:mt-1">Texture & clarity</p>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </motion.div>

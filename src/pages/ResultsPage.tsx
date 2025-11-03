@@ -17,6 +17,7 @@ import demographicsService, { DemographicDetection } from '../services/demograph
 import { Sparkles } from 'lucide-react';
 import { DemographicsSummaryCard, DemographicStatus } from '../components/insights/DemographicsSummaryCard';
 import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
+import { StyleIntelligenceHeader } from '../components/insights/StyleIntelligenceHeader';
 
 // Type guard to check if analysis is signature analysis (Glow) or legacy analysis
 function isSignatureAnalysis(analysis: any): analysis is SignatureAnalysis {
@@ -601,14 +602,25 @@ export function ResultsPage() {
               />
             </div>
 
-            {/* Quick Stats - Show for both legacy and signature analysis */}
-            <div className="lg:col-span-2 grid grid-cols-2 gap-4">
+            {/* Style Intelligence or Quick Stats */}
+            <div className="lg:col-span-2">
               {(() => {
                 const { legacy, signature } = extractAnalysisFormat(resultsForView);
                 
+                if (signature) {
+                  // Show Style Intelligence Header for signature analysis
+                  return (
+                    <StyleIntelligenceHeader
+                      signature={signature}
+                      demographics={demographics}
+                    />
+                  );
+                }
+                
+                // Fallback to traditional score cards for legacy reports
                 if (legacy) {
                   return (
-                    <>
+                    <div className="grid grid-cols-2 gap-4">
                       <div className="glass-card p-5">
                         <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Current Score</p>
                         <p className="text-3xl font-normal text-black">{(legacy.abs / 10).toFixed(1)}/10</p>
@@ -629,34 +641,10 @@ export function ResultsPage() {
                         <p className="text-lg font-normal text-black">{legacy.weakLink}</p>
                         <p className="text-sm text-neutral-600 mt-1">Focus area</p>
                       </div>
-                    </>
-                  );
-                } else if (signature) {
-                  return (
-                    <>
-                      <div className="glass-card p-5">
-                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Aesthetic Archetype</p>
-                        <p className="text-2xl font-normal text-black">{signature.aestheticArchetype}</p>
-                        <p className="text-sm text-neutral-600 mt-1">Your signature style</p>
-                      </div>
-                      <div className="glass-card p-5">
-                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Signature Traits</p>
-                        <p className="text-3xl font-normal text-black">{signature.signatureTraits?.length || 0}</p>
-                        <p className="text-sm text-neutral-600 mt-1">Unique features</p>
-                      </div>
-                      <div className="glass-card p-5">
-                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Color Palette</p>
-                        <p className="text-2xl font-normal text-black capitalize">{signature.colorPalette?.seasonalPalette}</p>
-                        <p className="text-sm text-neutral-600 mt-1">{signature.colorPalette?.skinUndertone} undertone</p>
-                      </div>
-                      <div className="glass-card p-5">
-                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Style Inspirations</p>
-                        <p className="text-lg font-normal text-black">{signature.celebInspirations?.[0] || 'N/A'}</p>
-                        <p className="text-sm text-neutral-600 mt-1">And {(signature.celebInspirations?.length || 1) - 1} more</p>
-                      </div>
-                    </>
+                    </div>
                   );
                 }
+                
                 return null;
               })()}
             </div>
