@@ -99,7 +99,7 @@ export function ContactPage() {
         >
           <header className="space-y-4 mb-8">
             <p className="text-xs uppercase tracking-widest text-neutral-500">We are here to help</p>
-            <h1 className="text-4xl sm:text-5xl font-normal text-black tracking-tight">Contact FACE│SCIENT</h1>
+            <h1 className="text-4xl sm:text-5xl font-normal text-black tracking-tight">Contact Glow</h1>
             <p className="text-base text-neutral-600">
               Share feedback, partnership inquiries, or support questions. We respond to most requests within one business day.
             </p>
@@ -240,7 +240,7 @@ export function ContactPage() {
           <div className="border border-neutral-200 rounded-xl p-8">
             <h2 className="text-2xl font-normal text-black mb-4">Security & Privacy</h2>
             <p className="text-sm text-neutral-600 leading-relaxed">
-              FACE│SCIENT follows rigorous privacy practices. Avoid sharing sensitive health or financial data in your message. Visit our
+              Glow follows rigorous privacy practices. Avoid sharing sensitive health or financial data in your message. Visit our
               {' '}<Link to="/privacy-policy" className="text-black hover:text-sage-100 transition-colors">Privacy Policy</Link> for details.
             </p>
           </div>

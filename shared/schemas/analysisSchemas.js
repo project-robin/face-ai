@@ -148,3 +148,84 @@ export const DemographicDetectionSchema = z.object({
   reviewRecommended: z.boolean().optional().default(false).describe('Whether manual review is recommended due to uncertainty')
 });
 
+/**
+ * PROJECT PHOENIX: Signature Analysis Schema
+ * Celebratory facial analysis for Glow
+ */
+
+export const SignatureTraitSchema = z.object({
+  feature: z.string().describe('Feature name (e.g., "Eyes", "Jawline")'),
+  description: z.string().describe('Detailed, celebratory description of the feature'),
+  vibe: z.string().describe('Fashion/style vibe (e.g., "90s supermodel energy")'),
+  rarity: z.enum(['common', 'unique', 'rare']).describe('How unique this feature is'),
+  celebMatches: z.array(z.string()).describe('Celebrity comparisons (2-3 names)'),
+  styleImpact: z.string().describe('How this feature should impact styling choices')
+});
+
+export const ColorSchema = z.object({
+  name: z.string().describe('Color name'),
+  hex: z.string().regex(/^#[0-9A-F]{6}$/i).describe('Hex color code'),
+  category: z.string().describe('Color category (warm, cool, neutral)')
+});
+
+export const ColorPaletteSchema = z.object({
+  skinUndertone: z.enum(['warm', 'cool', 'neutral']).describe('Skin undertone type'),
+  seasonalPalette: z.enum(['spring', 'summer', 'autumn', 'winter']).describe('Seasonal color palette'),
+  bestColors: z.array(ColorSchema).describe('6-8 colors that work best'),
+  avoidColors: z.array(ColorSchema).describe('3-4 colors to avoid'),
+  metallics: z.enum(['gold', 'silver', 'both']).describe('Which metallics work best')
+});
+
+export const EnhancementActionSchema = z.object({
+  action: z.string().describe('Specific actionable step'),
+  impact: z.enum(['subtle', 'moderate', 'significant']).describe('Expected impact level'),
+  timeframe: z.string().describe('Timeline to see results')
+});
+
+export const EnhancementSchema = z.object({
+  area: z.string().describe('Feature area to enhance'),
+  currentState: z.string().describe('Current state without judgment'),
+  opportunity: z.string().describe('Opportunity for enhancement'),
+  actions: z.array(EnhancementActionSchema).describe('Steps to unlock potential'),
+  expectedImpact: z.enum(['subtle', 'moderate', 'significant']).describe('Overall impact'),
+  timeframe: z.string().describe('Overall timeframe')
+});
+
+export const StyleRecommendationsSchema = z.object({
+  hairstyles: z.array(z.object({
+    name: z.string(),
+    reason: z.string()
+  })).describe('Recommended hairstyles'),
+  grooming: z.array(z.string()).describe('Grooming tips'),
+  clothingStyles: z.object({
+    necklines: z.array(z.string()),
+    patterns: z.array(z.string())
+  }).describe('Clothing style recommendations'),
+  accessories: z.array(z.object({
+    type: z.string(),
+    recommendation: z.string(),
+    icon: z.string()
+  })).describe('Accessory recommendations')
+});
+
+export const SignatureAnalysisSchema = z.object({
+  signatureTraits: z.array(SignatureTraitSchema).min(3).max(5).describe('3-5 standout features'),
+  aestheticArchetype: z.string().describe('Style archetype (e.g., "Classic Elegance")'),
+  archetypeDescription: z.string().describe('Description of the archetype'),
+  colorPalette: ColorPaletteSchema.describe('Personal color palette analysis'),
+  enhancementOpportunities: z.array(EnhancementSchema).describe('Opportunities to unlock potential'),
+  styleRecommendations: StyleRecommendationsSchema.describe('Fashion and grooming guidance'),
+  celebInspirations: z.array(z.string()).describe('Celebrity style inspirations'),
+  confidenceBoost: z.string().describe('Personalized affirmation message')
+});
+
+/**
+ * Combined Analysis Schema
+ * Returns BOTH Legacy (clinical) and Signature (celebratory) analysis
+ * Solves data structure mismatch - ensures InteractiveDashboard gets features/topActions
+ */
+export const CombinedAnalysisSchema = z.object({
+  legacy: AnalysisResultSchema.describe('Clinical analysis with scores, features, and topActions'),
+  signature: SignatureAnalysisSchema.describe('Celebratory style analysis with archetype and recommendations')
+});
+

@@ -1,9 +1,9 @@
 {
-  "name": "face-ai-analysis",
+  "name": "glow-app",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "AI-powered facial analysis app with Supabase authentication",
+  "description": "Celebrate what makes you unique. AI-powered signature style discovery.",
   "repository": {
     "type": "git",
     "url": "https://github.com/project-robin/face-ai.git"

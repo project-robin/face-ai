@@ -27,7 +27,9 @@ import {
   ProductRecommendationSchema,
   ModerationResultSchema,
   AgingForecastFullSchema,
-  DemographicDetectionSchema
+  DemographicDetectionSchema,
+  SignatureAnalysisSchema,
+  CombinedAnalysisSchema
 } from '../schemas/analysisSchemas.js';
 import { generateImageTransformation } from './geminiImageClientREST.js';
 
@@ -386,6 +388,128 @@ export async function callGeminiAgingForecastFullSDK({ prompt }) {
   } catch (error) {
     console.error('Vercel AI SDK Full Aging Forecast error:', error);
     throw new Error(`Full aging forecast failed: ${error.message}`);
+  }
+}
+
+/**
+ * PROJECT PHOENIX: Call Gemini API for signature discovery analysis
+ * Celebratory analysis for Glow platform
+ * @param {Object} params - Parameters
+ * @param {string} params.prompt - Signature discovery prompt
+ * @param {string} params.imageData - Base64 encoded image data
+ * @param {string} params.mimeType - MIME type of the image
+ * @returns {Promise<Object>} Validated signature analysis result
+ */
+export async function callGeminiSignatureAnalysisSDK({ prompt, imageData, mimeType }) {
+  try {
+    const model = google('gemini-2.5-flash', {
+      apiKey: getGeminiApiKey(),
+    });
+
+    const result = await generateObject({
+      model: model,
+      schema: SignatureAnalysisSchema,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            {
+              type: 'file',
+              data: imageData,
+              mediaType: mimeType,
+            },
+          ],
+        },
+      ],
+      temperature: 0.5,
+      topK: 32,
+      topP: 1,
+      maxTokens: 4096,
+    });
+
+    return result.object;
+  } catch (error) {
+    console.error('Vercel AI SDK Signature Analysis error:', error);
+    
+    if (error.message?.includes('API key')) {
+      throw new Error('Invalid Gemini API key');
+    }
+    
+    if (error.message?.includes('quota')) {
+      throw new Error('Gemini API quota exceeded');
+    }
+    
+    if (error.message?.includes('schema')) {
+      throw new Error('Invalid response format from Gemini API');
+    }
+    
+    throw new Error(`Signature analysis failed: ${error.message}`);
+  }
+}
+
+/**
+ * Call Gemini API for COMBINED analysis (Legacy + Signature)
+ * Returns BOTH clinical analysis and celebratory style analysis in single response
+ * This solves data structure mismatch - ensures InteractiveDashboard gets features/topActions
+ * @param {Object} params - Parameters
+ * @param {string} params.prompt - Combined analysis prompt
+ * @param {string} params.imageData - Base64 encoded image data
+ * @param {string} params.mimeType - MIME type of the image
+ * @returns {Promise<Object>} Validated combined analysis with both legacy and signature data
+ */
+export async function callGeminiCombinedAnalysisSDK({ prompt, imageData, mimeType }) {
+  try {
+    const model = google('gemini-2.5-flash', {
+      apiKey: getGeminiApiKey(),
+    });
+
+    console.log('[COMBINED ANALYSIS] Starting combined analysis with both Legacy + Signature formats');
+
+    const result = await generateObject({
+      model: model,
+      schema: CombinedAnalysisSchema,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            {
+              type: 'file',
+              data: imageData,
+              mediaType: mimeType,
+            },
+          ],
+        },
+      ],
+      temperature: 0.4,
+      topK: 32,
+      topP: 1,
+      maxTokens: 8192, // Increased for combined output
+    });
+
+    console.log('[COMBINED ANALYSIS] Successfully received both legacy and signature data');
+    console.log('[COMBINED ANALYSIS] Legacy score:', result.object.legacy?.abs);
+    console.log('[COMBINED ANALYSIS] Features count:', result.object.legacy?.features?.length);
+    console.log('[COMBINED ANALYSIS] Signature archetype:', result.object.signature?.aestheticArchetype);
+
+    return result.object;
+  } catch (error) {
+    console.error('Vercel AI SDK Combined Analysis error:', error);
+    
+    if (error.message?.includes('API key')) {
+      throw new Error('Invalid Gemini API key');
+    }
+    
+    if (error.message?.includes('quota')) {
+      throw new Error('Gemini API quota exceeded');
+    }
+    
+    if (error.message?.includes('schema')) {
+      throw new Error('Invalid response format from Gemini API - expected both legacy and signature data');
+    }
+    
+    throw new Error(`Combined analysis failed: ${error.message}`);
   }
 }
 

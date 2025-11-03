@@ -10,11 +10,25 @@
       "mcp__chrome-devtools__list_console_messages",
       "mcp__chrome-devtools__click",
       "Bash(pkill -f \"npm run dev\")",
-      "mcp__chrome-devtools__evaluate_script"
+      "mcp__chrome-devtools__evaluate_script",
+      "Bash(find src -type f ( -name \"*face*\" -o -name \"*analysis*\" -o -name \"*result*\" -o -name \"*report*\" ))",
+      "Bash(cat tailwind.config.js)",
+      "Bash(cat src/pages/LandingPage.tsx)",
+      "Bash(grep -l FACE|SCIENT|FaceSenate src/pages/*.tsx src/components/*.tsx)",
+      "Bash(cat src/pages/OnboardingPage.tsx)",
+      "Bash(grep -n FACE|SCIENT src/pages/OnboardingPage.tsx src/pages/ContactPage.tsx src/pages/PrivacyPolicyPage.tsx src/pages/TermsOfServicePage.tsx src/pages/UploadPage.tsx)",
+      "Bash(cat setup-database.sql)",
+      "Bash(git log --all --full-history --diff-filter=D --summary)",
+      "Bash(git log --all --full-history --source --pretty=format:\"%h %s\" -- \"**/Playbook*.tsx\" \"**/Roadmap*.tsx\" \"**/Journey*.tsx\" \"**/Angular*.tsx\")",
+      "Bash(npm run build)",
+      "mcp__sequential-thinking__sequentialthinking",
+      "mcp__chrome-devtools__wait_for"
     ]
   },
   "enableAllProjectMcpServers": true,
   "enabledMcpjsonServers": [
-    "shadcn"
+    "shadcn",
+    "chrome-devtools",
+    "sequential-thinking"
   ]
 }

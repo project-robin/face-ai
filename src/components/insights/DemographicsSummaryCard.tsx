@@ -43,7 +43,7 @@ const SKIN_TYPE_LABELS: Record<string, string> = {
   uncertain: 'Not detected',
 };
 
-const FACE_SHAPE_LABELS: Record<string, string> = {
+const SIGNATURE_LABELS: Record<string, string> = {
   oval: 'Oval',
   round: 'Round',
   square: 'Square',
@@ -136,7 +136,7 @@ export function DemographicsSummaryCard({ status, detection, error, onRetry }: D
 
   const ethnicityLabel = formatDetectionValue(detection?.ethnicity, ETHNICITY_LABELS);
   const skinTypeLabel = formatDetectionValue(detection?.skinType, SKIN_TYPE_LABELS);
-  const faceShapeLabel = formatDetectionValue(detection?.faceShape, FACE_SHAPE_LABELS);
+  const faceShapeLabel = formatDetectionValue(detection?.faceShape, SIGNATURE_LABELS);
   const hairTypeLabel = formatDetectionValue(detection?.hairType, HAIR_TYPE_LABELS);
   const fitzpatrickLabel = detection?.fitzpatrickType
     ? `Fitzpatrick ${detection.fitzpatrickType.toUpperCase()}`

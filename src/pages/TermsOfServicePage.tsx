@@ -5,11 +5,11 @@ export function TermsOfServicePage() {
   const sections = [
     {
       title: '1. Acceptance of Terms',
-      body: 'By accessing FACE│SCIENT you agree to these Terms of Service and our Privacy Policy. If you do not agree, you must stop using the application. We may update these terms periodically; continued use constitutes acceptance of updates.'
+      body: 'By accessing Glow you agree to these Terms of Service and our Privacy Policy. If you do not agree, you must stop using the application. We may update these terms periodically; continued use constitutes acceptance of updates.'
     },
     {
       title: '2. Service Description',
-      body: 'FACE│SCIENT analyzes facial imagery to produce aesthetic metrics, insights, and recommendations. The service is informational and should not be used as a medical or diagnostic tool. We reserve the right to modify features, suspend access, or discontinue the service with reasonable notice.'
+      body: 'Glow analyzes facial imagery to produce aesthetic metrics, insights, and recommendations. The service is informational and should not be used as a medical or diagnostic tool. We reserve the right to modify features, suspend access, or discontinue the service with reasonable notice.'
     },
     {
       title: '3. Eligibility & Account Security',
@@ -21,7 +21,7 @@ export function TermsOfServicePage() {
     },
     {
       title: '5. Intellectual Property',
-      body: 'All FACE│SCIENT content, trademarks, and technology are protected by intellectual property laws. You receive a limited, non-transferable license to use the service. Generated reports remain part of your account but the underlying models and analytics remain our property.'
+      body: 'All Glow content, trademarks, and technology are protected by intellectual property laws. You receive a limited, non-transferable license to use the service. Generated reports remain part of your account but the underlying models and analytics remain our property.'
     },
     {
       title: '6. Subscription & Payment',
@@ -29,11 +29,11 @@ export function TermsOfServicePage() {
     },
     {
       title: '7. Disclaimer & Limitation of Liability',
-      body: 'The service is provided “as is” without warranties. To the fullest extent permitted by law, FACE│SCIENT is not liable for indirect, incidental, or consequential damages arising from use of the application.'
+      body: 'The service is provided “as is” without warranties. To the fullest extent permitted by law, Glow is not liable for indirect, incidental, or consequential damages arising from use of the application.'
     },
     {
       title: '8. Indemnification',
-      body: 'You agree to indemnify and hold FACE│SCIENT harmless from claims arising out of your content, misuse of the service, or violation of these terms.'
+      body: 'You agree to indemnify and hold Glow harmless from claims arising out of your content, misuse of the service, or violation of these terms.'
     },
     {
       title: '9. Governing Law & Dispute Resolution',
@@ -41,7 +41,7 @@ export function TermsOfServicePage() {
     },
     {
       title: '10. Contact',
-      body: `Questions about these terms can be sent to ${CONTACT_EMAIL} or by mail to FACE│SCIENT Legal, 2100 Market Street, Suite 1200, San Francisco, CA 94114.`
+      body: `Questions about these terms can be sent to ${CONTACT_EMAIL} or by mail to Glow Legal, 2100 Market Street, Suite 1200, San Francisco, CA 94114.`
     }
   ];
 
@@ -52,7 +52,7 @@ export function TermsOfServicePage() {
           <p className="text-xs uppercase tracking-widest text-neutral-500">Last Updated: October 30, 2025</p>
           <h1 className="text-4xl sm:text-5xl font-normal text-black tracking-tight">Terms of Service</h1>
           <p className="text-base text-neutral-600 max-w-2xl mx-auto">
-            These terms govern your access to and use of FACE│SCIENT. Please read them carefully before creating an account or uploading content.
+            These terms govern your access to and use of Glow. Please read them carefully before creating an account or uploading content.
           </p>
         </header>
 
@@ -67,7 +67,7 @@ export function TermsOfServicePage() {
 
         <footer className="pt-8 border-t border-neutral-200">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-sm text-neutral-600">
-            <span>© 2025 FACE│SCIENT. All rights reserved.</span>
+            <span>© 2025 Glow. All rights reserved.</span>
             <div className="flex gap-4">
               <Link to="/privacy-policy" className="hover:text-black transition-colors">Privacy Policy</Link>
               <Link to="/" className="hover:text-black transition-colors">Home</Link>

@@ -199,7 +199,7 @@ export function OnboardingPage() {
             <User className="w-8 h-8 text-sage-100" />
           </motion.div>
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-normal text-black mb-4 tracking-tight">
-            {isEditing ? 'Refresh Your Profile' : 'Welcome to FACE│SCIENT'}
+            {isEditing ? 'Refresh Your Profile' : 'Welcome to Glow'}
           </h1>
           <p className="text-base sm:text-lg text-neutral-600 max-w-2xl mx-auto leading-relaxed">
             {isEditing
@@ -464,7 +464,7 @@ export function OnboardingPage() {
                       <Sparkles className="w-7 h-7 text-sage-100" />
                     </div>
                     <h2 className="text-3xl sm:text-4xl font-normal text-black tracking-tight mb-3">
-                      Welcome to FACE│SCIENT!
+                      Welcome to Glow!
                     </h2>
                     <p className="text-sm sm:text-base text-neutral-600 max-w-md mx-auto leading-relaxed">
                       {completed

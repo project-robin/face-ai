@@ -16,12 +16,13 @@ import { buildTransformationPrompt, validateAnalysisForTransformation } from '..
 // Shared modules
 import { supabase, authenticateUserMiddleware } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
-import { FACIAL_ANALYSIS_PROMPT } from '../shared/prompts/facialAnalysisPrompt.js';
+import { COMBINED_ANALYSIS_PROMPT } from '../shared/prompts/combinedAnalysisPrompt.js';
 import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
 import { QUALITY_CHECK_PROMPT } from '../shared/prompts/qualityCheckPrompt.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
 import {
-  callGeminiAnalysisSDK,
+  callGeminiSignatureAnalysisSDK,
+  callGeminiCombinedAnalysisSDK,
   callGeminiQualityCheckSDK,
   callGeminiTransformationSDK,
   callGeminiAgingForecastSDK,
@@ -564,32 +565,101 @@ app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req
     }
 
     // Inject user profile into prompt for personalized analysis
-    const personalizedPrompt = injectProfileIntoPrompt(FACIAL_ANALYSIS_PROMPT, userProfile);
+    const personalizedPrompt = injectProfileIntoPrompt(COMBINED_ANALYSIS_PROMPT, userProfile);
+
+    // PROJECT PHOENIX: Upload image to Supabase Storage first
+    const imageBuffer = Buffer.from(sanitizedImageData, 'base64');
+    const fileExtension = sanitizedMimeType === 'image/png' ? 'png' : sanitizedMimeType === 'image/webp' ? 'webp' : 'jpg';
+    const storagePath = `${req.user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExtension}`;
+    const STORAGE_BUCKET = 'analysis-photos';
+
+    const { error: uploadError } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .upload(storagePath, imageBuffer, {
+        contentType: sanitizedMimeType,
+        cacheControl: '3600',
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error('[BACKEND] Failed to upload analysis image:', uploadError);
+      return res.status(500).json({
+        error: 'Failed to process analysis image. Please try again.',
+        code: 'IMAGE_UPLOAD_FAILED',
+      });
+    }
+
+    const { data: publicUrlData } = supabase.storage
+      .from(STORAGE_BUCKET)
+      .getPublicUrl(storagePath);
+
+    const imagePublicUrl = publicUrlData?.publicUrl || null;
 
     // Call Gemini API using Vercel AI SDK (type-safe with Zod validation)
-    const result = await callGeminiAnalysisSDK({
+    // COMBINED ANALYSIS: Returns BOTH Legacy (clinical) + Signature (celebratory) in one call
+    const result = await callGeminiCombinedAnalysisSDK({
       prompt: personalizedPrompt,
       imageData: sanitizedImageData,
       mimeType: sanitizedMimeType
     });
     
     // CRITICAL DEBUG: Log actual Gemini response
-    console.log('[BACKEND] Gemini API returned:', {
-      abs: result.abs,
-      percentile: result.percentile,
-      shortTerm: result.shortTerm,
-      longTerm: result.longTerm,
-      sexualAppeal: result.sexualAppeal,
-      weakLink: result.weakLink,
-      featuresCount: result.features?.length,
-      topActionsCount: result.topActions?.length
+    console.log('[BACKEND] Gemini Combined Analysis returned:', {
+      legacyScore: result.legacy?.abs,
+      legacyPercentile: result.legacy?.percentile,
+      legacyFeaturesCount: result.legacy?.features?.length,
+      legacyTopActionsCount: result.legacy?.topActions?.length,
+      signatureArchetype: result.signature?.aestheticArchetype,
+      signatureTraitsCount: result.signature?.signatureTraits?.length,
+      hasBothFormats: !!(result.legacy && result.signature)
     });
+
+    // Persist report to database
+    // Extract scores from legacy analysis for database columns
+    const insertPayload = {
+      user_id: req.user.id,
+      image_url: imagePublicUrl,
+      overall_score: result.legacy?.abs || 0,           // From legacy.abs
+      percentile: result.legacy?.percentile || null,     // From legacy.percentile
+      attractiveness_score: result.legacy?.sexualAppeal || 0,  // From legacy.sexualAppeal
+      facial_harmony: result.legacy?.shortTerm || 0,     // From legacy.shortTerm
+      skin_quality: result.legacy?.longTerm || 0,        // From legacy.longTerm
+      analysis_data: result,  // Save BOTH legacy + signature in analysis_data JSON
+      playbook_data: null,
+    };
+
+    const { data: insertedReport, error: insertError } = await supabase
+      .from('analysis_reports')
+      .insert([insertPayload])
+      .select()
+      .single();
+
+    if (insertError) {
+      console.error('[BACKEND] Failed to save analysis report:', insertError);
+      // Cleanup uploaded image
+      try {
+        await supabase.storage.from(STORAGE_BUCKET).remove([storagePath]);
+      } catch (cleanupError) {
+        console.error('[BACKEND] Failed to cleanup uploaded image:', cleanupError);
+      }
+
+      return res.status(500).json({
+        error: 'Failed to save analysis report. Please try again.',
+        code: 'REPORT_SAVE_FAILED',
+      });
+    }
     
-    logSecurityEvent('analysis_completed', {
-      abs_score: result.abs,
+    logSecurityEvent('signature_analysis_completed', {
+      archetype: result.aestheticArchetype,
+      reportId: insertedReport.id,
     }, req.user.id);
     
-    res.json(result);
+    // Return formatted response for frontend
+    res.json({
+      reportId: insertedReport.id,
+      imageUrl: imagePublicUrl,
+      analysis: result
+    });
   } catch (error) {
     console.error('Analysis error:', error);
     logSecurityEvent('analysis_failed', {

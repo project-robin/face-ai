@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ResultsView } from '../components/ResultsView';
+import { SignatureResultsView } from '../components/SignatureResults';
 import { AnalysisResult } from '../services/geminiService';
+import { SignatureAnalysis } from '../types/signature';
 import { useAuth } from '../contexts/AuthContext';
 import { reportsService, profileService } from '../services/supabaseClient';
 import { generateTransformation, checkTransformationCredits } from '../services/transformationService';
@@ -10,10 +12,56 @@ import { ImageDisplay } from '../components/ImageDisplay';
 import { motion } from 'framer-motion';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
-import { buildAdaptivePlaybook } from '../utils/playbookBuilder';
+import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
 import demographicsService, { DemographicDetection } from '../services/demographicsService';
 import { Sparkles } from 'lucide-react';
 import { DemographicsSummaryCard, DemographicStatus } from '../components/insights/DemographicsSummaryCard';
+import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
+
+// Type guard to check if analysis is signature analysis (Glow) or legacy analysis
+function isSignatureAnalysis(analysis: any): analysis is SignatureAnalysis {
+  return analysis && typeof analysis === 'object' && 
+    'aestheticArchetype' in analysis && 
+    'signatureTraits' in analysis &&
+    'colorPalette' in analysis &&
+    'enhancementOpportunities' in analysis;
+}
+
+// Type guard to check if response has combined format (both legacy + signature)
+function isCombinedAnalysis(analysis: any): boolean {
+  return analysis && 
+    typeof analysis === 'object' && 
+    'legacy' in analysis && 
+    'signature' in analysis;
+}
+
+// Extract legacy and signature from combined or single-format response
+function extractAnalysisFormat(analysis: any): { 
+  legacy: AnalysisResult | null; 
+  signature: SignatureAnalysis | null 
+} {
+  // Check if it's combined format (new)
+  if (isCombinedAnalysis(analysis)) {
+    return {
+      legacy: analysis.legacy as AnalysisResult,
+      signature: analysis.signature as SignatureAnalysis,
+    };
+  }
+  
+  // Check if it's pure signature (backward compatibility)
+  if (isSignatureAnalysis(analysis)) {
+    return {
+      legacy: null,
+      signature: analysis,
+    };
+  }
+  
+  // Otherwise it's pure legacy (backward compatibility)
+  return {
+    legacy: analysis as AnalysisResult,
+    signature: null,
+  };
+}
 
 async function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -75,7 +123,34 @@ export function ResultsPage() {
 
   const previewInBeta = true;
 
-  const playbook = useMemo(() => (analysisResults ? buildAdaptivePlaybook(analysisResults) : null), [analysisResults]);
+  // Build playbook for both legacy and signature analysis
+  const playbook = useMemo(() => {
+    if (!analysisResults) return null;
+
+    // Handle combined analysis
+    if (isCombinedAnalysis(analysisResults)) {
+      const combined = analysisResults as { legacy: AnalysisResult; signature: SignatureAnalysis };
+      if (combined.legacy) {
+        return buildAdaptivePlaybook(combined.legacy);
+      }
+      if (combined.signature) {
+        return buildAdaptivePlaybookFromSignature(combined.signature);
+      }
+      return null;
+    }
+
+    // Check if it's legacy analysis (has abs, topActions, etc.)
+    if ('abs' in analysisResults && 'topActions' in analysisResults) {
+      return buildAdaptivePlaybook(analysisResults as AnalysisResult);
+    }
+
+    // Check if it's signature analysis
+    if ('aestheticArchetype' in analysisResults) {
+      return buildAdaptivePlaybookFromSignature(analysisResults as SignatureAnalysis);
+    }
+
+    return null;
+  }, [analysisResults]);
 
   // Debug logging to verify data flow
   useEffect(() => {
@@ -243,6 +318,16 @@ export function ResultsPage() {
 
   const resultsForView = resultsWithDemographics ?? analysisResults;
 
+  // Smart default: Show Glow Signature tab by default when it exists
+  useEffect(() => {
+    if (resultsForView && activeTab === 'analysis') {
+      const { signature } = extractAnalysisFormat(resultsForView);
+      if (signature) {
+        setActiveTab('signature');
+      }
+    }
+  }, [resultsForView, activeTab]);
+
   const handleRetryDemographics = useCallback(() => {
     runDemographicDetection(true).catch(error => {
       console.error('[ResultsPage] Retry demographic detection failed:', error);
@@ -337,7 +422,13 @@ export function ResultsPage() {
 
       let detectionPayload: DemographicDetection | null = demographics;
       if (originalImageFile) {
-        detectionPayload = await runDemographicDetection();
+        // If we don't have demographics yet, ensure detection completes before saving
+        if (!detectionPayload || demographicsStatus === 'idle') {
+          detectionPayload = await runDemographicDetection(true);
+        } else if (detectionPromiseRef.current) {
+          // Wait for ongoing detection to complete
+          detectionPayload = await detectionPromiseRef.current;
+        }
       }
 
       const analysisPayload = detectionPayload ? { ...analysisResults, demographics: detectionPayload } : analysisResults;
@@ -510,28 +601,64 @@ export function ResultsPage() {
               />
             </div>
 
-            {/* Quick Stats */}
+            {/* Quick Stats - Show for both legacy and signature analysis */}
             <div className="lg:col-span-2 grid grid-cols-2 gap-4">
-              <div className="glass-card p-5">
-                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Current Score</p>
-                <p className="text-3xl font-normal text-black">{(resultsForView.abs / 10).toFixed(1)}/10</p>
-                <p className="text-sm text-neutral-600 mt-1">{resultsForView.percentile}th percentile</p>
-              </div>
-              <div className="glass-card p-5">
-                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Short-Term Potential</p>
-                <p className="text-3xl font-normal text-black">{(resultsForView.shortTerm / 10).toFixed(1)}/10</p>
-                <p className="text-sm text-neutral-600 mt-1">3-6 months</p>
-              </div>
-              <div className="glass-card p-5">
-                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Max Potential</p>
-                <p className="text-3xl font-normal text-black">{(resultsForView.longTerm / 10).toFixed(1)}/10</p>
-                <p className="text-sm text-neutral-600 mt-1">6-12+ months</p>
-              </div>
-              <div className="glass-card p-5">
-                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Weak Link</p>
-                <p className="text-lg font-normal text-black">{resultsForView.weakLink}</p>
-                <p className="text-sm text-neutral-600 mt-1">Focus area</p>
-              </div>
+              {(() => {
+                const { legacy, signature } = extractAnalysisFormat(resultsForView);
+                
+                if (legacy) {
+                  return (
+                    <>
+                      <div className="glass-card p-5">
+                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Current Score</p>
+                        <p className="text-3xl font-normal text-black">{(legacy.abs / 10).toFixed(1)}/10</p>
+                        <p className="text-sm text-neutral-600 mt-1">{legacy.percentile}th percentile</p>
+                      </div>
+                      <div className="glass-card p-5">
+                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Short-Term Potential</p>
+                        <p className="text-3xl font-normal text-black">{(legacy.shortTerm / 10).toFixed(1)}/10</p>
+                        <p className="text-sm text-neutral-600 mt-1">3-6 months</p>
+                      </div>
+                      <div className="glass-card p-5">
+                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Max Potential</p>
+                        <p className="text-3xl font-normal text-black">{(legacy.longTerm / 10).toFixed(1)}/10</p>
+                        <p className="text-sm text-neutral-600 mt-1">6-12+ months</p>
+                      </div>
+                      <div className="glass-card p-5">
+                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Weak Link</p>
+                        <p className="text-lg font-normal text-black">{legacy.weakLink}</p>
+                        <p className="text-sm text-neutral-600 mt-1">Focus area</p>
+                      </div>
+                    </>
+                  );
+                } else if (signature) {
+                  return (
+                    <>
+                      <div className="glass-card p-5">
+                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Aesthetic Archetype</p>
+                        <p className="text-2xl font-normal text-black">{signature.aestheticArchetype}</p>
+                        <p className="text-sm text-neutral-600 mt-1">Your signature style</p>
+                      </div>
+                      <div className="glass-card p-5">
+                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Signature Traits</p>
+                        <p className="text-3xl font-normal text-black">{signature.signatureTraits?.length || 0}</p>
+                        <p className="text-sm text-neutral-600 mt-1">Unique features</p>
+                      </div>
+                      <div className="glass-card p-5">
+                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Color Palette</p>
+                        <p className="text-2xl font-normal text-black capitalize">{signature.colorPalette?.seasonalPalette}</p>
+                        <p className="text-sm text-neutral-600 mt-1">{signature.colorPalette?.skinUndertone} undertone</p>
+                      </div>
+                      <div className="glass-card p-5">
+                        <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Style Inspirations</p>
+                        <p className="text-lg font-normal text-black">{signature.celebInspirations?.[0] || 'N/A'}</p>
+                        <p className="text-sm text-neutral-600 mt-1">And {(signature.celebInspirations?.length || 1) - 1} more</p>
+                      </div>
+                    </>
+                  );
+                }
+                return null;
+              })()}
             </div>
           </div>
         </div>
@@ -548,7 +675,20 @@ export function ResultsPage() {
         </div>
       )}
 
-      {!showTransformation && originalImageFile && (
+      {/* Facial Aesthetic Journey Section */}
+      {resultsForView && (() => {
+        const { legacy, signature } = extractAnalysisFormat(resultsForView);
+        return (
+          <AestheticJourneySection
+            results={legacy}
+            signatureAnalysis={signature}
+          />
+        );
+      })()}
+
+      {!showTransformation && originalImageFile && resultsForView && (() => {
+        const { legacy } = extractAnalysisFormat(resultsForView);
+        return legacy ? (
         <div className="max-w-7xl mx-auto px-6 py-6 relative z-10">
           <div className="glass-card-sage p-8 mb-6">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -610,7 +750,8 @@ export function ResultsPage() {
             </div>
           </div>
         </div>
-      )}
+        ) : null;
+      })()}
       
       {showTransformation && transformationData && (
         <TransformationView
@@ -626,7 +767,7 @@ export function ResultsPage() {
       
       {!showTransformation && (
         <>
-          {/* Feature Tabs - only show if report is saved */}
+          {/* Feature Tabs */}
           {resultsForView && (
             <div className="max-w-7xl mx-auto px-6 mb-8 relative z-10">
               <motion.div
@@ -634,12 +775,26 @@ export function ResultsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 className="glass-card p-2 flex flex-wrap gap-2"
               >
+                {(() => {
+                  const { signature } = extractAnalysisFormat(resultsForView);
+                  return signature ? (
+                    <TabButton active={activeTab === 'signature'} onClick={() => setActiveTab('signature')}>
+                      Glow Signature
+                    </TabButton>
+                  ) : null;
+                })()}
                 <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
                   Analysis
                 </TabButton>
-                <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
-                  Adaptive Playbook
-                </TabButton>
+                {/* Adaptive Playbook - Show for both legacy and signature analysis */}
+                {(() => {
+                  const { legacy, signature } = extractAnalysisFormat(resultsForView);
+                  return (legacy || signature) ? (
+                    <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
+                      Adaptive Playbook
+                    </TabButton>
+                  ) : null;
+                })()}
                 <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
                   Timeline Simulator
                 </TabButton>
@@ -657,14 +812,53 @@ export function ResultsPage() {
           )}
 
           {/* Tab Content */}
-          {activeTab === 'analysis' && resultsForView && (
-            <ResultsView results={resultsForView} onReset={() => navigate('/analysis')} />
-          )}
-          {activeTab === 'playbook' && playbook && (
-            <div className="max-w-7xl mx-auto px-6 pb-12">
-              <AdaptivePlaybookPanel playbook={playbook} reportId={savedReportId || undefined} />
-            </div>
-          )}
+          {activeTab === 'analysis' && resultsForView && (() => {
+            const { legacy, signature } = extractAnalysisFormat(resultsForView);
+            
+            if (legacy) {
+              // Show InteractiveDashboard with all tabs (Overview/Roadmap/Analysis/Features)
+              return <ResultsView results={legacy} onReset={() => navigate('/analysis')} />;
+            } else if (signature) {
+              // Fallback: If only signature data, show redirect message
+              return (
+                <div className="max-w-7xl mx-auto px-6 pb-12">
+                  <div className="glass-card p-8">
+                    <p className="text-center text-neutral-600">
+                      View your signature analysis in the <button onClick={() => setActiveTab('signature')} className="text-black underline">Glow Signature</button> tab.
+                    </p>
+                  </div>
+                </div>
+              );
+            }
+            return null;
+          })()}
+          
+          {activeTab === 'signature' && resultsForView && (() => {
+            const { signature } = extractAnalysisFormat(resultsForView);
+            
+            if (signature) {
+              return (
+                <SignatureResultsView 
+                  analysis={signature} 
+                  userImage={previewImageUrl || ''}
+                />
+              );
+            }
+            return null;
+          })()}
+          
+          {activeTab === 'playbook' && playbook && resultsForView && (() => {
+            const { legacy, signature } = extractAnalysisFormat(resultsForView);
+
+            if (legacy || signature) {
+              return (
+                <div className="max-w-7xl mx-auto px-6 pb-12">
+                  <AdaptivePlaybookPanel playbook={playbook} reportId={savedReportId || undefined} />
+                </div>
+              );
+            }
+            return null;
+          })()}
         </>
       )}
 

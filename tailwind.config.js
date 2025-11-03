@@ -4,7 +4,22 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Muse signature sage palette
+        // PROJECT PHOENIX: Glow Brand Palette
+        // Primary Palette
+        'glow-gold': '#F59E0B',
+        'glow-coral': '#FB7185',
+        'glow-sage': '#10B981',
+
+        // Neutral Palette
+        'glow-cream': '#FEF3C7',
+        'glow-stone': '#78716C',
+        'glow-charcoal': '#292524',
+
+        // Accent Palette
+        'glow-lavender': '#C084FC',
+        'glow-teal': '#14B8A6',
+
+        // Legacy Muse signature sage palette (keeping for backwards compatibility)
         sage: {
           50: '#E4E5DF',
           100: '#989990',

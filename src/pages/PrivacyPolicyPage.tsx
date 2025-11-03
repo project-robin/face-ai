@@ -5,7 +5,7 @@ export function PrivacyPolicyPage() {
   const sections = [
     {
       title: '1. Overview',
-      body: 'FACE│SCIENT provides AI-assisted facial analysis to help users understand aesthetic metrics. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use the FACE│SCIENT web application and related services.'
+      body: 'Glow provides AI-assisted facial analysis to help users understand aesthetic metrics. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use the Glow web application and related services.'
     },
     {
       title: '2. Information We Collect',
@@ -33,7 +33,7 @@ export function PrivacyPolicyPage() {
     },
     {
       title: '8. Children’s Privacy',
-      body: 'FACE│SCIENT is not directed to individuals under 16. We do not knowingly collect data from minors. If we learn that data has been provided by a minor without guardian consent, we will remove it promptly.'
+      body: 'Glow is not directed to individuals under 16. We do not knowingly collect data from minors. If we learn that data has been provided by a minor without guardian consent, we will remove it promptly.'
     },
     {
       title: '9. Updates to This Policy',
@@ -41,7 +41,7 @@ export function PrivacyPolicyPage() {
     },
     {
       title: '10. Contact',
-      body: `For privacy inquiries, data subject requests, or security concerns, email ${CONTACT_EMAIL} or write to FACE│SCIENT Privacy, 2100 Market Street, Suite 1200, San Francisco, CA 94114.`
+      body: `For privacy inquiries, data subject requests, or security concerns, email ${CONTACT_EMAIL} or write to Glow Privacy, 2100 Market Street, Suite 1200, San Francisco, CA 94114.`
     }
   ];
 
@@ -52,7 +52,7 @@ export function PrivacyPolicyPage() {
           <p className="text-xs uppercase tracking-widest text-neutral-500">Last Updated: October 30, 2025</p>
           <h1 className="text-4xl sm:text-5xl font-normal text-black tracking-tight">Privacy Policy</h1>
           <p className="text-base text-neutral-600 max-w-2xl mx-auto">
-            Your privacy matters. This statement details how FACE│SCIENT handles personal data across authentication, analysis, and reporting workflows.
+            Your privacy matters. This statement details how Glow handles personal data across authentication, analysis, and reporting workflows.
           </p>
         </header>
 
@@ -67,7 +67,7 @@ export function PrivacyPolicyPage() {
 
         <footer className="pt-8 border-t border-neutral-200">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 text-sm text-neutral-600">
-            <span>© 2025 FACE│SCIENT. All rights reserved.</span>
+            <span>© 2025 Glow. All rights reserved.</span>
             <div className="flex gap-4">
               <Link to="/terms-of-service" className="hover:text-black transition-colors">Terms of Service</Link>
               <Link to="/" className="hover:text-black transition-colors">Home</Link>

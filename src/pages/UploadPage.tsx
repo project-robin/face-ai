@@ -209,7 +209,7 @@ export function UploadPage() {
               Built With Museums,<br />for Museums.
             </h2>
             <p className="text-base sm:text-lg text-neutral-600 max-w-2xl mx-auto">
-              Let FACE│SCIENT handle the operations—so you can focus on what matters.
+              Let Glow handle the operations—so you can focus on what matters.
             </p>
           </div>
 
@@ -266,7 +266,7 @@ export function UploadPage() {
           <p className="text-xs uppercase tracking-wider text-neutral-600">Testimonial</p>
           
           <blockquote className="text-3xl sm:text-4xl md:text-5xl font-normal text-black leading-tight tracking-tight">
-            “We turned to FACE│SCIENT to modernize systems, streamline operations, and maximize accuracy through one unified platform.”
+            “We turned to Glow to modernize systems, streamline operations, and maximize accuracy through one unified platform.”
           </blockquote>
           
           <div className="space-y-2">
@@ -294,7 +294,7 @@ export function UploadPage() {
         </div>
       </section>
 
-      {/* Why Use FACE│SCIENT Section - Muse Comparison Style */}
+      {/* Why Use Glow Section - Muse Comparison Style */}
       <section className="fade-in-section py-32 px-6 bg-white relative overflow-hidden">
         <div className="max-w-6xl mx-auto relative z-10">
           {/* Header - Muse Style with underline emphasis */}
@@ -305,7 +305,7 @@ export function UploadPage() {
               <span className="text-black relative inline-block">
                 Moving to 
                 <span className="relative">
-                  <span className="relative z-10">FACE│SCIENT</span>
+                  <span className="relative z-10">Glow</span>
                   <span className="absolute bottom-1 left-0 right-0 h-0.5 bg-black" aria-hidden="true"></span>
                 </span>
               </span>
@@ -313,7 +313,7 @@ export function UploadPage() {
             <p className="text-base sm:text-lg text-black max-w-2xl mx-auto leading-relaxed mt-8">
               Old systems keep your analysis stuck in the past.
               <br />
-              FACE│SCIENT moves you forward.
+              Glow moves you forward.
             </p>
           </div>
 
@@ -372,12 +372,12 @@ export function UploadPage() {
               </div>
             </div>
 
-            {/* Right Column - FACE│SCIENT Solutions (Highlighted) */}
+            {/* Right Column - Glow Solutions (Highlighted) */}
             <div className="space-y-8">
               <div className="space-y-6">
                 <h3 className="text-2xl sm:text-3xl font-normal text-black mb-12 tracking-tight relative inline-block">
                   <span className="relative">
-                    FACE│SCIENT
+                    Glow
                     <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-black" aria-hidden="true"></span>
                   </span>
                 </h3>
@@ -432,7 +432,7 @@ export function UploadPage() {
           {/* Bottom CTA Text - Muse Style */}
           <div className="mt-20 text-center max-w-3xl mx-auto">
             <p className="text-base sm:text-lg text-neutral-600 leading-relaxed">
-              Whether you're considering aesthetic improvements, tracking progress, or simply curious about your facial proportions, FACE│SCIENT provides the scientific foundation you need to make informed decisions.
+              Whether you're considering aesthetic improvements, tracking progress, or simply curious about your facial proportions, Glow provides the scientific foundation you need to make informed decisions.
             </p>
           </div>
         </div>
@@ -447,7 +447,7 @@ export function UploadPage() {
               Ready to See
               <br />
               <span className="relative inline-block">
-                <span className="relative z-10">FACE│SCIENT in Action?</span>
+                <span className="relative z-10">Glow in Action?</span>
                 <span className="absolute bottom-1 left-0 right-0 h-0.5 bg-black" aria-hidden="true"></span>
               </span>
             </h2>

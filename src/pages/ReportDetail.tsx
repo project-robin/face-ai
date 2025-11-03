@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { reportsService } from '../services/supabaseClient';
@@ -12,12 +12,12 @@ import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { TransformationView } from '../components/TransformationView';
 import { DemographicsSummaryCard } from '../components/insights/DemographicsSummaryCard';
 import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
-import { PlaybookPreview } from '../components/insights/PlaybookPreview';
+import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
 import type { AdaptivePlaybook } from '../types/playbook';
 import type { AnalysisResult } from '../services/geminiService';
 import type { SignatureAnalysis } from '../types/signature';
 
-type TabType = 'analysis' | 'playbook' | 'transformation' | 'timeline' | 'products' | 'community' | 'forecast';
+type TabType = 'analysis' | 'signature' | 'playbook' | 'transformation' | 'timeline' | 'products' | 'community' | 'forecast';
 
 // Type guards for combined/signature/legacy analysis
 function isCombinedAnalysis(analysis: any): boolean {
@@ -121,6 +121,56 @@ export function ReportDetail() {
     });
   };
 
+  // Convert database report to ResultsView format - MUST BE BEFORE CONDITIONAL RETURNS
+  const analysisResults = report?.analysis_data as AnalysisResult | null;
+  const savedPlaybook: AdaptivePlaybook | null = report?.playbook_data;
+  const reportDemographics = analysisResults?.demographics ?? null;
+
+  // Smart default: Show Glow Signature tab by default when it exists
+  useEffect(() => {
+    if (report && analysisResults && activeTab === 'analysis') {
+      const { signature } = extractAnalysisFormat(analysisResults);
+      if (signature) {
+        setActiveTab('signature');
+      }
+    }
+  }, [report, analysisResults, activeTab]);
+
+  // Build playbook dynamically if not saved in database (for old reports)
+  // MUST BE BEFORE CONDITIONAL RETURNS TO AVOID HOOKS VIOLATION
+  const playbook = useMemo(() => {
+    // Use saved playbook if available
+    if (savedPlaybook) return savedPlaybook;
+
+    // Otherwise build from analysis data
+    if (!analysisResults) return null;
+
+    // Handle combined analysis
+    if (isCombinedAnalysis(analysisResults)) {
+      const combined = analysisResults as { legacy: AnalysisResult; signature: SignatureAnalysis };
+      if (combined.legacy) {
+        return buildAdaptivePlaybook(combined.legacy);
+      }
+      if (combined.signature) {
+        return buildAdaptivePlaybookFromSignature(combined.signature);
+      }
+      return null;
+    }
+
+    // Check if it's legacy analysis (has abs, topActions, etc.)
+    if ('abs' in analysisResults && 'topActions' in analysisResults) {
+      return buildAdaptivePlaybook(analysisResults as AnalysisResult);
+    }
+
+    // Check if it's signature analysis
+    if ('aestheticArchetype' in analysisResults) {
+      return buildAdaptivePlaybookFromSignature(analysisResults as SignatureAnalysis);
+    }
+
+    return null;
+  }, [savedPlaybook, analysisResults]);
+
+  // CONDITIONAL RETURNS MUST BE AFTER ALL HOOKS
   if (loading) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
@@ -152,11 +202,6 @@ export function ReportDetail() {
       </div>
     );
   }
-
-  // Convert database report to ResultsView format
-  const analysisResults = report.analysis_data as AnalysisResult | null;
-  const savedPlaybook: AdaptivePlaybook | null = report.playbook_data;
-  const reportDemographics = analysisResults?.demographics ?? null;
 
   return (
     <div className="min-h-screen bg-liquid">
@@ -250,6 +295,23 @@ export function ReportDetail() {
           </div>
         )}
 
+        {/* Your Aesthetic Journey - Standalone Section */}
+        {analysisResults && (() => {
+          const { legacy, signature } = extractAnalysisFormat(analysisResults);
+          return (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.25 }}
+            >
+              <AestheticJourneySection
+                results={legacy}
+                signatureAnalysis={signature}
+              />
+            </motion.div>
+          );
+        })()}
+
         {/* Tab Navigation - Mobile & Desktop Visible */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -258,10 +320,18 @@ export function ReportDetail() {
           className="glass-card p-1.5 sm:p-2 mb-6 sm:mb-8"
         >
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
+            {(() => {
+              const { signature } = extractAnalysisFormat(analysisResults);
+              return signature ? (
+                <TabButton active={activeTab === 'signature'} onClick={() => setActiveTab('signature')}>
+                  Glow Signature
+                </TabButton>
+              ) : null;
+            })()}
             <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
               Analysis
             </TabButton>
-            {savedPlaybook && (
+            {playbook && (
               <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
                 Playbook
               </TabButton>
@@ -292,52 +362,67 @@ export function ReportDetail() {
           
           if (legacy) {
             return (
-              <div className="space-y-8">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+              >
                 <ResultsView
                   results={legacy}
                   onReset={() => navigate('/analysis')}
                 />
-                
-                {/* Aesthetic Journey Section */}
-                <AestheticJourneySection
-                  results={legacy}
-                  signatureAnalysis={signature}
-                />
-                
-                {/* Playbook Preview (shown for legacy analysis) */}
-                {savedPlaybook && (
-                  <PlaybookPreview
-                    playbook={savedPlaybook}
-                    onViewFullPlaybook={() => setActiveTab('playbook')}
-                  />
-                )}
-              </div>
+              </motion.div>
             );
           } else if (signature) {
+            // Redirect to signature tab if only signature exists
             return (
-              <div className="space-y-8">
-                <SignatureResultsView 
-                  analysis={signature} 
-                  userImage={report.image_url || ''}
-                />
-                
-                {/* Aesthetic Journey Section for Signature Analysis */}
-                <AestheticJourneySection
-                  results={null}
-                  signatureAnalysis={signature}
-                />
-              </div>
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+                className="glass-card p-8 text-center"
+              >
+                <p className="text-neutral-600 mb-4">
+                  View your signature analysis in the{' '}
+                  <button 
+                    onClick={() => setActiveTab('signature')} 
+                    className="text-black underline font-medium hover:text-neutral-700 transition-colors"
+                  >
+                    Glow Signature
+                  </button>{' '}
+                  tab.
+                </p>
+              </motion.div>
             );
           }
           return null;
         })()}
-        {activeTab === 'playbook' && savedPlaybook && (
+        {activeTab === 'signature' && analysisResults && (() => {
+          const { signature } = extractAnalysisFormat(analysisResults);
+          
+          if (signature) {
+            return (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+              >
+                <SignatureResultsView 
+                  analysis={signature} 
+                  userImage={report.image_url || ''}
+                />
+              </motion.div>
+            );
+          }
+          return null;
+        })()}
+        {activeTab === 'playbook' && playbook && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <AdaptivePlaybookPanel playbook={savedPlaybook} reportId={reportId} />
+            <AdaptivePlaybookPanel playbook={playbook} reportId={reportId} />
           </motion.div>
         )}
         {activeTab === 'transformation' && transformations.length > 0 && (

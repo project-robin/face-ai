@@ -217,7 +217,7 @@ export function MobileNav() {
                     </Link>
                   </div>
                   <p className="text-center text-xs text-neutral-400 mt-2">
-                    © 2025 FACE│SCIENT v2
+                    © 2025 Glow
                   </p>
                 </div>
               </div>

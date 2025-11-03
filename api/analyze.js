@@ -1,9 +1,9 @@
 // Shared modules
 import { authenticateUser, supabase } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
-import { FACIAL_ANALYSIS_PROMPT } from '../shared/prompts/facialAnalysisPrompt.js';
+import { SIGNATURE_DISCOVERY_PROMPT } from '../shared/prompts/signatureDiscoveryPrompt.js';
 import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
-import { callGeminiAnalysisSDK, callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
+import { callGeminiSignatureAnalysisSDK, callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
 import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
 
@@ -100,10 +100,11 @@ export default async function handler(req, res) {
     }
 
     // Inject user profile into prompt for personalized analysis
-    const personalizedPrompt = injectProfileIntoPrompt(FACIAL_ANALYSIS_PROMPT, userProfile);
+    const personalizedPrompt = injectProfileIntoPrompt(SIGNATURE_DISCOVERY_PROMPT, userProfile);
 
     // Call Gemini API using Vercel AI SDK (type-safe with Zod validation)
-    const analysisResult = await callGeminiAnalysisSDK({
+    // Using signature discovery for PROJECT PHOENIX
+    const analysisResult = await callGeminiSignatureAnalysisSDK({
       prompt: personalizedPrompt,
       imageData: sanitizedBase64,
       mimeType: sanitizedMimeType
@@ -126,14 +127,15 @@ export default async function handler(req, res) {
     };
 
     // Persist report so it exists even if client navigation is interrupted
+    // For signature analysis, we don't have numeric scores, so use null for legacy fields
     const insertPayload = {
       user_id: user.id,
       image_url: imagePublicUrl,
-      overall_score: analysisResult?.abs ?? null,
-      percentile: analysisResult?.percentile ?? null,
-      attractiveness_score: analysisResult?.sexualAppeal ?? null,
-      facial_harmony: analysisResult?.shortTerm ?? null,
-      skin_quality: analysisResult?.longTerm ?? null,
+      overall_score: null,
+      percentile: null,
+      attractiveness_score: null,
+      facial_harmony: null,
+      skin_quality: null,
       analysis_data: enrichedAnalysis,
       playbook_data: null,
     };
