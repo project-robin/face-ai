@@ -8,16 +8,24 @@ export default defineConfig({
     exclude: ['lucide-react'],
   },
   server: {
+    // Proxy API requests to backend
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
     // Add security headers for development
     headers: {
       // Content Security Policy
       'Content-Security-Policy': [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval'", // Vite needs unsafe-eval in dev
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net", // MediaPipe CDN
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: https: blob:",
-        "connect-src 'self' http://localhost:3001 https://*.supabase.co https://generativelanguage.googleapis.com",
+        "connect-src 'self' http://localhost:3001 https://*.supabase.co https://generativelanguage.googleapis.com https://cdn.jsdelivr.net", // MediaPipe CDN
       ].join('; '),
       
       // Prevent MIME type sniffing

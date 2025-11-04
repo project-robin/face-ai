@@ -131,18 +131,33 @@ export const AgingForecastFullSchema = z.object({
 /**
  * Demographic Detection Schema
  * Structured output for automated ethnicity and skin type inference
+ * NOTE: faceShape now optional - primarily detected by MediaPipe, AI as fallback
  */
 export const DemographicDetectionSchema = z.object({
-  ethnicity: z.string().nullable().describe('Predicted ethnic background slug (e.g., caucasian, east-asian)'),
+  ethnicity: z.enum([
+    'caucasian', 'african', 'east-asian', 'south-asian', 'hispanic', 
+    'middle-eastern', 'mixed', 'other'
+  ]).nullable().describe('Predicted ethnic background using controlled vocabulary'),
   ethnicityConfidence: z.number().min(0).max(1).nullable().describe('Confidence score for ethnicity prediction (0-1)'),
-  skinType: z.string().nullable().describe('Predicted skin type slug (oily, dry, combination, normal, sensitive)'),
+  skinType: z.enum([
+    'oily', 'dry', 'combination', 'normal', 'sensitive'
+  ]).nullable().describe('Predicted skin type based on pore visibility and texture'),
   skinTypeConfidence: z.number().min(0).max(1).nullable().describe('Confidence score for skin type prediction (0-1)'),
   fitzpatrickType: z.enum([
     'i', 'ii', 'iii', 'iv', 'v', 'vi'
-  ]).nullable().describe('Optional Fitzpatrick phototype classification (i-vi)'),
-  faceShape: z.string().nullable().describe('Predicted face shape slug (oval, square, round, heart, diamond, rectangular)'),
-  faceShapeConfidence: z.number().min(0).max(1).nullable().describe('Confidence score for face shape prediction (0-1)'),
-  hairType: z.string().nullable().describe('Predicted hair type (straight, wavy, curly, coily, shaved, bald)'),
+  ]).nullable().describe('Fitzpatrick phototype classification (i-vi)'),
+  faceShape: z.enum([
+    'oval', 'round', 'square', 'heart', 'diamond', 'rectangular', 'triangle'
+  ]).nullable().optional().describe('OPTIONAL: Face shape (primarily from MediaPipe, AI as fallback)'),
+  faceShapeConfidence: z.number().min(0).max(1).nullable().optional().describe('Confidence score for face shape prediction (0-1)'),
+  faceShapeMeasurements: z.object({
+    lengthToWidthRatio: z.number().nullable(),
+    jawAngle: z.number().nullable(),
+    reasoning: z.string()
+  }).optional().describe('OPTIONAL: Geometric measurements if detected by MediaPipe'),
+  hairType: z.enum([
+    'straight', 'wavy', 'curly', 'coily', 'shaved', 'bald', 'covered'
+  ]).nullable().describe('Predicted hair type based on curl pattern and texture'),
   hairTypeConfidence: z.number().min(0).max(1).nullable().describe('Confidence score for hair type prediction (0-1)'),
   explanation: z.string().optional().describe('Brief explanation of the AI inference for transparency'),
   reviewRecommended: z.boolean().optional().default(false).describe('Whether manual review is recommended due to uncertainty')
