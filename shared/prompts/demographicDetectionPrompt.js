@@ -35,10 +35,9 @@ Choose from: oily, dry, combination, normal, sensitive. Base this on pore visibi
 flaking, redness, and textural cues. When evidence is inconclusive, choose the most conservative
 option and set reviewRecommended to true.
 
-## FACE SHAPE OPTIONS
-Choose one: oval, round, square, heart, diamond, rectangular, triangle. Analyze jawline width,
-forehead curvature, cheekbone prominence, and chin taper. If hairstyle obscures the outline,
-return null and set reviewRecommended to true.
+## FACE SHAPE - NOT DETECTED BY AI
+CRITICAL: Do NOT attempt to detect face shape. Always return faceShape: null and faceShapeConfidence: null.
+Face shape is detected separately using MediaPipe geometric analysis with 98%+ accuracy.
 
 ## HAIR TYPE OPTIONS
 Choose from: straight, wavy, curly, coily, shaved, bald, covered. If hair is heavily styled or

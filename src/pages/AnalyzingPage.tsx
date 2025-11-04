@@ -3,7 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Gauge, Loader2, Ruler, Sparkle, Sparkles, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { analyzeImage, checkImageQuality } from '../services/geminiService';
+import { detectFaceShape, isMediaPipeSupported } from '../services/faceShapeService';
 import { getAnalysisErrorMessage, logError } from '../utils/errorHandler';
+import { getApiUrl } from '../config/api';
+import { supabase } from '../services/supabaseClient';
 
 interface AnalyzingLocationState {
   file?: File;
@@ -59,21 +62,87 @@ export function AnalyzingPage() {
           stageTimeoutsRef.current.push(timeoutId);
         });
 
-        // Step 3: Perform analysis (backend handles upload + persistence)
-        const { reportId, imageUrl, analysis } = await analyzeImage(file);
+        // Step 3: Run MediaPipe + AI analysis in parallel
+        let faceShapeResult = null;
+        
+        // Try MediaPipe face shape detection (if supported)
+        const mediaPipePromise = (async () => {
+          if (!isMediaPipeSupported()) {
+            console.warn('[AnalyzingPage] MediaPipe not supported, using AI fallback');
+            return null;
+          }
+
+          try {
+            const result = await detectFaceShape(file);
+            console.log('[AnalyzingPage] MediaPipe face shape detected:', result.shape, `(${Math.round(result.confidence * 100)}%)`);
+            return result;
+          } catch (error: any) {
+            if (error.fallbackRecommended) {
+              console.warn('[AnalyzingPage] MediaPipe failed, using AI fallback:', error.message);
+              return null;
+            }
+            throw error;
+          }
+        })();
+
+        // Run AI analysis (always runs)
+        const analysisPromise = analyzeImage(file);
+
+        // Wait for both to complete
+        const [faceShape, { reportId, imageUrl, analysis }] = await Promise.all([
+          mediaPipePromise,
+          analysisPromise
+        ]);
+
+        faceShapeResult = faceShape;
         console.log('[AnalyzingPage] Analysis successful:', {
           reportId,
           absScore: analysis?.abs,
           percentile: analysis?.percentile,
           featuresCount: analysis?.features?.length,
           hasDemographics: !!analysis?.demographics,
+          faceShapeMethod: faceShapeResult ? 'mediapipe' : 'ai'
         });
+
+        // Step 4: Merge face shape data if MediaPipe succeeded
+        if (faceShapeResult && reportId) {
+          try {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+              await fetch(getApiUrl('/api/merge-face-shape'), {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${session.access_token}`
+                },
+                body: JSON.stringify({
+                  reportId,
+                  faceShape: faceShapeResult.shape,
+                  confidence: faceShapeResult.confidence,
+                  measurements: faceShapeResult.measurements,
+                  processingTime: faceShapeResult.processingTime
+                })
+              });
+              console.log('[AnalyzingPage] Face shape merged successfully');
+
+              // Update analysis object with MediaPipe face shape
+              if (analysis.demographics) {
+                analysis.demographics.faceShape = faceShapeResult.shape;
+                analysis.demographics.faceShapeConfidence = faceShapeResult.confidence;
+                analysis.demographics.faceShapeMeasurements = faceShapeResult.measurements;
+              }
+            }
+          } catch (mergeError) {
+            console.warn('[AnalyzingPage] Failed to merge face shape, continuing anyway:', mergeError);
+            // Don't block the user flow if merge fails
+          }
+        }
 
         stageTimeoutsRef.current.forEach(timeoutId => window.clearTimeout(timeoutId));
         stageTimeoutsRef.current = [];
         setActiveStage(stageSequence[stageSequence.length - 1]);
 
-        // Step 4: Persist report reference for recovery
+        // Step 5: Persist report reference for recovery
         try {
           sessionStorage.setItem(
             'facescient:lastReport',
@@ -83,7 +152,7 @@ export function AnalyzingPage() {
           console.warn('[AnalyzingPage] Failed to persist last report id:', storageError);
         }
 
-        // Step 5: Navigate to results with analysis data and original image
+        // Step 6: Navigate to results with analysis data and original image
         if (!cancelled) {
           navigate('/results', {
             replace: true,

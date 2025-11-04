@@ -137,10 +137,10 @@ export async function callGeminiDemographicDetectionSDK({ prompt, imageData, mim
           ],
         },
       ],
-      temperature: 0.25,
-      topK: 16,
-      topP: 0.8,
-      maxTokens: 512,
+      temperature: 0.4,      // Increased from 0.25 for nuanced classification
+      topK: 40,              // Increased from 16 for richer vocabulary
+      topP: 0.9,             // Increased from 0.8 for broader token consideration
+      maxTokens: 1024,       // Increased from 512 for detailed reasoning
     });
 
     return result.object;

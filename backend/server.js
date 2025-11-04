@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
 import { sanitizeFilename, validateFilename } from './utils/sanitizeFilename.js';
 import { buildTransformationPrompt, validateAnalysisForTransformation } from '../shared/utils/imagePromptBuilder.js';
+import { FaceShapeMergeRequestSchema } from '../shared/schemas/faceShapeSchema.js';
 
 // Shared modules
 import { supabase, authenticateUserMiddleware } from '../shared/auth/supabaseAuth.js';
@@ -489,6 +490,106 @@ app.post('/api/detect-demographics', authenticateUserMiddleware, analysisLimiter
     res.status(500).json({
       status: 'error',
       error: 'Failed to detect demographics. Please try again shortly.',
+    });
+  }
+});
+
+/**
+ * POST /api/merge-face-shape
+ * Merge MediaPipe face shape detection with existing analysis report
+ */
+app.post('/api/merge-face-shape', authenticateUserMiddleware, async (req, res) => {
+  try {
+    const { reportId, faceShape, confidence, measurements, processingTime } = req.body;
+
+    // Validate request data
+    try {
+      FaceShapeMergeRequestSchema.parse({
+        reportId,
+        faceShape,
+        confidence,
+        measurements,
+        processingTime
+      });
+    } catch (validationError) {
+      console.error('[MERGE] Validation error:', validationError);
+      return res.status(400).json({
+        status: 'error',
+        error: 'Invalid face shape data format',
+        details: validationError.message
+      });
+    }
+
+    // Verify report belongs to user
+    const { data: report, error: fetchError } = await supabase
+      .from('analysis_reports')
+      .select('id, user_id')
+      .eq('id', reportId)
+      .single();
+
+    if (fetchError || !report) {
+      console.error('[MERGE] Report not found:', reportId);
+      return res.status(404).json({
+        status: 'error',
+        error: 'Analysis report not found'
+      });
+    }
+
+    if (report.user_id !== req.user.id) {
+      console.error('[MERGE] Unauthorized access attempt:', {
+        reportId,
+        userId: req.user.id,
+        reportUserId: report.user_id
+      });
+      return res.status(403).json({
+        status: 'error',
+        error: 'Unauthorized access to report'
+      });
+    }
+
+    // Update report with face shape data
+    const { error: updateError } = await supabase
+      .from('analysis_reports')
+      .update({
+        face_shape: faceShape,
+        face_shape_confidence: confidence,
+        face_shape_measurements: measurements,
+        face_shape_method: 'mediapipe',
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', reportId);
+
+    if (updateError) {
+      console.error('[MERGE] Database update failed:', updateError);
+      return res.status(500).json({
+        status: 'error',
+        error: 'Failed to update analysis report'
+      });
+    }
+
+    console.log('[MERGE] Face shape merged successfully:', {
+      reportId,
+      faceShape,
+      confidence,
+      processingTime: processingTime ? `${processingTime.toFixed(0)}ms` : 'N/A'
+    });
+
+    res.json({
+      status: 'success',
+      message: 'Face shape data merged successfully',
+      data: {
+        reportId,
+        faceShape,
+        confidence,
+        method: 'mediapipe'
+      }
+    });
+
+  } catch (error) {
+    console.error('[MERGE] Unexpected error:', error);
+    res.status(500).json({
+      status: 'error',
+      error: 'Failed to merge face shape data. Please try again.'
     });
   }
 });
