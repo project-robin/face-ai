@@ -22,17 +22,18 @@ const inferTags = (text: string): string[] => {
 };
 
 const createStepFromAction = (action: TopAction, cadence: 'daily' | 'weekly' | 'monthly', index: number): PlaybookStep => {
-  const sentences = action.action.split('.').map(part => part.trim()).filter(Boolean);
-  const title = sentences.shift() ?? action.action;
+  const actionStr = typeof action.action === 'string' ? action.action : String(action.action || 'Action');
+  const sentences = actionStr.split('.').map(part => part.trim()).filter(Boolean);
+  const title = sentences.shift() ?? actionStr;
 
   return {
     id: `${cadence}-${index}`,
     title,
     description: sentences.join('. '),
     cadence,
-    effort: action.impact >= 1.0 ? 'high' : action.impact >= 0.6 ? 'medium' : 'low',
-    impact: action.impact,
-    tags: inferTags(action.action),
+    effort: (action.impact || 0) >= 1.0 ? 'high' : (action.impact || 0) >= 0.6 ? 'medium' : 'low',
+    impact: action.impact || 0,
+    tags: inferTags(actionStr),
   };
 };
 
@@ -40,33 +41,44 @@ export function buildAdaptivePlaybook(results: AnalysisResult): AdaptivePlaybook
   // Deep clone to avoid any readonly/frozen object issues from React Router state
   const safeResults = JSON.parse(JSON.stringify(results)) as AnalysisResult;
   
-  const baseline = normalizeScore(safeResults.abs);
-  const shortTarget = normalizeScore(safeResults.shortTerm);
-  const longTarget = normalizeScore(safeResults.longTerm);
+  // Ensure arrays exist
+  if (!Array.isArray(safeResults.topActions)) safeResults.topActions = [];
+  if (!Array.isArray(safeResults.shortTermTweaks)) safeResults.shortTermTweaks = [];
+  if (!Array.isArray(safeResults.longTermTweaks)) safeResults.longTermTweaks = [];
+  
+  const baseline = normalizeScore(safeResults.abs || 0);
+  const shortTarget = normalizeScore(safeResults.shortTerm || 0);
+  const longTarget = normalizeScore(safeResults.longTerm || 0);
 
   const primaryActions = safeResults.topActions.slice(0, 3).map((action, index) =>
     createStepFromAction(action, index === 0 ? 'daily' : index === 1 ? 'weekly' : 'weekly', index)
   );
 
-  const shortTweaks = safeResults.shortTermTweaks.slice(0, 4).map((tweak, index) => ({
-    id: `tweak-${index}`,
-    title: tweak.split(':')[0] ?? tweak,
-    description: tweak,
-    cadence: 'weekly' as const,
-    effort: 'medium' as const,
-    impact: 0.4,
-    tags: inferTags(tweak)
-  }));
+  const shortTweaks = safeResults.shortTermTweaks.slice(0, 4).map((tweak, index) => {
+    const tweakStr = typeof tweak === 'string' ? tweak : String(tweak || 'Improvement');
+    return {
+      id: `tweak-${index}`,
+      title: tweakStr.split(':')[0] ?? tweakStr,
+      description: tweakStr,
+      cadence: 'weekly' as const,
+      effort: 'medium' as const,
+      impact: 0.4,
+      tags: inferTags(tweakStr)
+    };
+  });
 
-  const longTweaks = safeResults.longTermTweaks.slice(0, 4).map((tweak, index) => ({
-    id: `long-${index}`,
-    title: tweak.split(':')[0] ?? tweak,
-    description: tweak,
-    cadence: 'monthly' as const,
-    effort: 'high' as const,
-    impact: 0.8,
-    tags: inferTags(tweak)
-  }));
+  const longTweaks = safeResults.longTermTweaks.slice(0, 4).map((tweak, index) => {
+    const tweakStr = typeof tweak === 'string' ? tweak : String(tweak || 'Long-term goal');
+    return {
+      id: `long-${index}`,
+      title: tweakStr.split(':')[0] ?? tweakStr,
+      description: tweakStr,
+      cadence: 'monthly' as const,
+      effort: 'high' as const,
+      impact: 0.8,
+      tags: inferTags(tweakStr)
+    };
+  });
 
   const phases: PlaybookPhase[] = [
     {
@@ -138,22 +150,29 @@ export function buildAdaptivePlaybookFromSignature(signature: SignatureAnalysis)
   const shortTermTarget = 8.5;
   const longTermTarget = 9.5;
 
+  // Ensure arrays exist
+  const opportunities = Array.isArray(signature.enhancementOpportunities) ? signature.enhancementOpportunities : [];
+  const traits = Array.isArray(signature.signatureTraits) ? signature.signatureTraits : [];
+
   // Create steps from enhancement opportunities
-  const enhancementSteps: PlaybookStep[] = signature.enhancementOpportunities.map((enhancement, index) => ({
-    id: `enhancement-${index}`,
-    title: enhancement.split(':')[0] ?? enhancement,
-    description: enhancement,
-    cadence: index < 2 ? 'weekly' : 'monthly' as const,
-    effort: index < 2 ? 'medium' : 'high' as const,
-    impact: 0.6,
-    tags: inferTags(enhancement)
-  }));
+  const enhancementSteps: PlaybookStep[] = opportunities.map((enhancement, index) => {
+    const enhancementStr = typeof enhancement === 'string' ? enhancement : String(enhancement || 'Enhancement');
+    return {
+      id: `enhancement-${index}`,
+      title: enhancementStr.split(':')[0] ?? enhancementStr,
+      description: enhancementStr,
+      cadence: index < 2 ? 'weekly' : 'monthly' as const,
+      effort: index < 2 ? 'medium' : 'high' as const,
+      impact: 0.6,
+      tags: inferTags(enhancementStr)
+    };
+  });
 
   // Create steps from signature traits to enhance
-  const signatureSteps: PlaybookStep[] = signature.signatureTraits.slice(0, 3).map((trait, index) => ({
+  const signatureSteps: PlaybookStep[] = traits.slice(0, 3).map((trait, index) => ({
     id: `signature-${index}`,
-    title: `Enhance ${trait.name}`,
-    description: trait.description,
+    title: `Enhance ${trait.name || 'Feature'}`,
+    description: trait.description || 'Enhance this signature feature',
     cadence: 'weekly' as const,
     effort: 'low' as const,
     impact: 0.4,

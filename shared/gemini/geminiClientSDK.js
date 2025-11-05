@@ -392,13 +392,14 @@ export async function callGeminiAgingForecastFullSDK({ prompt }) {
 }
 
 /**
- * PROJECT PHOENIX: Call Gemini API for signature discovery analysis
- * Celebratory analysis for Glow platform
+ * PROJECT PHOENIX: Call Gemini API for combined analysis
+ * Returns BOTH legacy (clinical) and signature (celebratory) analysis
+ * Ensures backward compatibility with InteractiveDashboard component
  * @param {Object} params - Parameters
  * @param {string} params.prompt - Signature discovery prompt
  * @param {string} params.imageData - Base64 encoded image data
  * @param {string} params.mimeType - MIME type of the image
- * @returns {Promise<Object>} Validated signature analysis result
+ * @returns {Promise<Object>} Combined analysis with legacy.features/topActions and signature data
  */
 export async function callGeminiSignatureAnalysisSDK({ prompt, imageData, mimeType }) {
   try {
@@ -408,7 +409,7 @@ export async function callGeminiSignatureAnalysisSDK({ prompt, imageData, mimeTy
 
     const result = await generateObject({
       model: model,
-      schema: SignatureAnalysisSchema,
+      schema: CombinedAnalysisSchema,
       messages: [
         {
           role: 'user',

@@ -21,6 +21,14 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
   const [scrollProgress, setScrollProgress] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Safety check: Ensure arrays exist
+  if (!results.features || !Array.isArray(results.features)) {
+    results.features = [];
+  }
+  if (!results.topActions || !Array.isArray(results.topActions)) {
+    results.topActions = [];
+  }
+
   // Normalize scores (handle both 0-10 and 0-100 scales)
   const normalizeScore = (score: number): number => {
     return score <= 10 ? score : score / 10;
@@ -41,15 +49,15 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
 
   // Feature impact data for bar chart
   const failoHaloData = results.features.map(feature => ({
-    feature: feature.name,
-    score: normalizeScore(feature.score) * 10, // Convert to 0-100 for visualization
-    type: feature.score >= 60 ? 'halo' : feature.score >= 40 ? 'neutral' : 'failo',
-    impact: feature.z
+    feature: typeof feature.name === 'string' ? feature.name : String(feature.name || 'Feature'),
+    score: normalizeScore(feature.score || 0) * 10, // Convert to 0-100 for visualization
+    type: (feature.score || 0) >= 60 ? 'halo' : (feature.score || 0) >= 40 ? 'neutral' : 'failo',
+    impact: feature.z || 0
   }));
 
   // Improvement potential data
   const improvementPotential = results.features.slice(0, 5).map(feature => ({
-    category: feature.name.split(' ')[0], // Shorten names
+    category: (typeof feature.name === 'string' && feature.name) ? feature.name.split(' ')[0] : String(feature.name || 'Feature'), // Shorten names
     current: normalizeScore(feature.score) * 10,
     potential: Math.min(normalizeScore(feature.score) * 10 + 20, 95)
   }));
@@ -74,15 +82,18 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
   ];
 
   // Priority actions with enhanced data
-  const tier1Actions = results.topActions.map((action, idx) => ({
-    title: action.action.split(',')[0] || action.action,
-    priority: idx === 0 ? 'CRITICAL' as const : 'HIGH' as const,
-    impact: `+${action.impact} points`,
-    timeline: idx === 0 ? '3-4 months' : idx === 1 ? '2-3 weeks' : '4-6 weeks',
-    steps: action.action.split('.').filter(s => s.trim().length > 0),
-    cost: idx === 0 ? '$50-100/month' : idx === 1 ? '$30-50' : '$80-120',
-    difficulty: idx === 0 ? 'High discipline required' : idx === 1 ? 'Easy' : 'Medium'
-  }));
+  const tier1Actions = results.topActions.map((action, idx) => {
+    const actionStr = typeof action.action === 'string' ? action.action : String(action.action || 'Action');
+    return {
+      title: actionStr.split(',')[0] || actionStr,
+      priority: idx === 0 ? 'CRITICAL' as const : 'HIGH' as const,
+      impact: `+${action.impact} points`,
+      timeline: idx === 0 ? '3-4 months' : idx === 1 ? '2-3 weeks' : '4-6 weeks',
+      steps: actionStr.split('.').filter(s => s.trim().length > 0),
+      cost: idx === 0 ? '$50-100/month' : idx === 1 ? '$30-50' : '$80-120',
+      difficulty: idx === 0 ? 'High discipline required' : idx === 1 ? 'Easy' : 'Medium'
+    };
+  });
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
