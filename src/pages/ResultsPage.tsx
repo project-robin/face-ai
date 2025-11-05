@@ -319,15 +319,18 @@ export function ResultsPage() {
 
   const resultsForView = resultsWithDemographics ?? analysisResults;
 
-  // Smart default: Show Glow Signature tab by default when it exists
+  // Smart default: Show Glow Signature tab by default when it exists (ONLY ON INITIAL LOAD)
+  // Removed auto-switch on tab change - users should be able to manually switch to Analysis tab
   useEffect(() => {
-    if (resultsForView && activeTab === 'analysis') {
-      const { signature } = extractAnalysisFormat(resultsForView);
-      if (signature) {
+    if (resultsForView) {
+      const { legacy, signature } = extractAnalysisFormat(resultsForView);
+      // Only auto-switch if there's NO legacy data (signature-only reports)
+      // AND we're on the initial Analysis tab
+      if (!legacy && signature && activeTab === 'analysis') {
         setActiveTab('signature');
       }
     }
-  }, [resultsForView, activeTab]);
+  }, [resultsForView]); // Removed activeTab from dependencies to prevent re-triggering on tab change
 
   const handleRetryDemographics = useCallback(() => {
     runDemographicDetection(true).catch(error => {

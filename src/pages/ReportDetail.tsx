@@ -129,10 +129,12 @@ export function ReportDetail() {
   const reportDemographics = analysisResults?.demographics ?? null;
 
   // Smart default: Show Glow Signature tab by default when it exists (only on initial load)
+  // Only auto-switch if there's NO legacy data (signature-only reports)
   useEffect(() => {
     if (report && analysisResults && !hasSetInitialTab.current) {
-      const { signature } = extractAnalysisFormat(analysisResults);
-      if (signature) {
+      const { legacy, signature } = extractAnalysisFormat(analysisResults);
+      // Only switch to signature tab if there's no legacy data available
+      if (!legacy && signature) {
         setActiveTab('signature');
       }
       hasSetInitialTab.current = true;
