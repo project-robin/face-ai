@@ -130,6 +130,12 @@ export function AnalyzingPage() {
                 analysis.demographics.faceShape = faceShapeResult.shape;
                 analysis.demographics.faceShapeConfidence = faceShapeResult.confidence;
                 analysis.demographics.faceShapeMeasurements = faceShapeResult.measurements;
+              } else {
+                analysis.demographics = {
+                  faceShape: faceShapeResult.shape,
+                  faceShapeConfidence: faceShapeResult.confidence,
+                  faceShapeMeasurements: faceShapeResult.measurements
+                };
               }
             }
           } catch (mergeError) {

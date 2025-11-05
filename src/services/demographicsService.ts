@@ -9,6 +9,7 @@ export interface DemographicDetection {
   fitzpatrickType: string | null;
   faceShape: string | null;
   faceShapeConfidence: number | null;
+  faceShapeMeasurements?: any; // MediaPipe face shape measurements
   hairType: string | null;
   hairTypeConfidence: number | null;
   explanation?: string | null;

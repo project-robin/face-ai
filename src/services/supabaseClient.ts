@@ -200,6 +200,9 @@ export const reportsService = {
       skin_quality?: number;
       analysis_data: any;
       playbook_data?: any;
+      face_shape?: string;
+      face_shape_confidence?: number;
+      face_shape_measurements?: any;
     }
   ) => {
     const { data, error } = await supabase

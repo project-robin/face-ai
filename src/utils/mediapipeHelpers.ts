@@ -57,46 +57,70 @@ export function calculateAngle(
  * Uses established facial landmark indices
  */
 export function extractFaceMeasurements(landmarks: Landmark[]): FaceMeasurements {
-  // Key landmark indices (MediaPipe Face Mesh)
-  const FOREHEAD_TOP = 10;
-  const CHIN_BOTTOM = 152;
-  const LEFT_CHEEK = 234;
-  const RIGHT_CHEEK = 454;
-  const LEFT_JAW = 172;
-  const RIGHT_JAW = 397;
-  const LEFT_FOREHEAD = 21;
-  const RIGHT_FOREHEAD = 251;
-  const CHIN_TIP = 152;
+  // MediaPipe Face Mesh canonical landmark indices (468-point model)
+  // Using optimal landmarks for face shape detection based on anthropometric standards
+  
+  // Forehead landmarks - using multiple points for robustness
+  const FOREHEAD_TOP = 10;        // Top center of forehead
+  const LEFT_FOREHEAD_1 = 21;     // Left temple area
+  const LEFT_FOREHEAD_2 = 68;     // Mid left forehead
+  const RIGHT_FOREHEAD_1 = 251;   // Right temple area  
+  const RIGHT_FOREHEAD_2 = 298;   // Mid right forehead
+  
+  // Cheekbone landmarks (zygomatic arch - widest part of face)
+  const LEFT_CHEEK_1 = 234;       // Left cheekbone prominence
+  const LEFT_CHEEK_2 = 227;       // Secondary left cheek point
+  const RIGHT_CHEEK_1 = 454;      // Right cheekbone prominence
+  const RIGHT_CHEEK_2 = 447;      // Secondary right cheek point
+  
+  // Jaw landmarks (mandible angle)
+  const LEFT_JAW = 172;           // Left gonion (jaw angle)
+  const RIGHT_JAW = 397;          // Right gonion (jaw angle)
+  
+  // Chin landmarks (mental region)
+  const CHIN_BOTTOM = 152;        // Menton (chin tip)
+  const LEFT_CHIN = 169;          // Left chin area
+  const RIGHT_CHIN = 399;         // Right chin area
 
-  // Face length (forehead to chin)
+  // Calculate face length (vertical measurement)
   const faceLength = calculateDistance(landmarks[FOREHEAD_TOP], landmarks[CHIN_BOTTOM]);
 
-  // Face width (cheekbone to cheekbone)
-  const faceWidth = calculateDistance(landmarks[LEFT_CHEEK], landmarks[RIGHT_CHEEK]);
+  // Calculate face width at cheekbones (horizontal measurement) - use averaged measurements
+  const cheekWidth1 = calculateDistance(landmarks[LEFT_CHEEK_1], landmarks[RIGHT_CHEEK_1]);
+  const cheekWidth2 = calculateDistance(landmarks[LEFT_CHEEK_2], landmarks[RIGHT_CHEEK_2]);
+  const faceWidth = (cheekWidth1 + cheekWidth2) / 2; // Average for robustness
+  const cheekboneWidth = faceWidth;
 
-  // Length to width ratio
+  // Calculate forehead width - use averaged measurements
+  const foreheadWidth1 = calculateDistance(landmarks[LEFT_FOREHEAD_1], landmarks[RIGHT_FOREHEAD_1]);
+  const foreheadWidth2 = calculateDistance(landmarks[LEFT_FOREHEAD_2], landmarks[RIGHT_FOREHEAD_2]);
+  const foreheadWidth = (foreheadWidth1 + foreheadWidth2) / 2; // Average for robustness
+
+  // Calculate chin width
+  const chinWidth = calculateDistance(landmarks[LEFT_CHIN], landmarks[RIGHT_CHIN]);
+
+  // Calculate length to width ratio
   const lengthToWidthRatio = faceLength / faceWidth;
 
-  // Jaw angle (gonial angle)
+  // Calculate jaw angle (gonial angle) - critical for face shape classification
   const jawAngle = calculateAngle(
     landmarks[LEFT_JAW],
     landmarks[CHIN_BOTTOM],
     landmarks[RIGHT_JAW]
   );
 
-  // Cheekbone width
-  const cheekboneWidth = faceWidth;
-
-  // Forehead width
-  const foreheadWidth = calculateDistance(
-    landmarks[LEFT_FOREHEAD],
-    landmarks[RIGHT_FOREHEAD]
-  );
-
-  // Chin width (approximation)
-  const LEFT_CHIN = 169;
-  const RIGHT_CHIN = 399;
-  const chinWidth = calculateDistance(landmarks[LEFT_CHIN], landmarks[RIGHT_CHIN]);
+  // Log measurements for debugging
+  console.log('[FaceShape] Measurements:', {
+    faceLength: faceLength.toFixed(4),
+    faceWidth: faceWidth.toFixed(4),
+    lengthToWidthRatio: lengthToWidthRatio.toFixed(3),
+    jawAngle: jawAngle.toFixed(1) + '°',
+    foreheadWidth: foreheadWidth.toFixed(4),
+    cheekboneWidth: cheekboneWidth.toFixed(4),
+    chinWidth: chinWidth.toFixed(4),
+    foreheadToCheekRatio: (foreheadWidth / cheekboneWidth).toFixed(3),
+    chinToCheekRatio: (chinWidth / cheekboneWidth).toFixed(3),
+  });
 
   return {
     faceLength,
@@ -112,6 +136,7 @@ export function extractFaceMeasurements(landmarks: Landmark[]): FaceMeasurements
 /**
  * Classify face shape based on anthropometric measurements
  * Uses scientific criteria from facial morphology research
+ * Improved algorithm based on MediaPipe Face Mesh best practices
  */
 export function classifyFaceShape(
   measurements: FaceMeasurements
@@ -119,121 +144,167 @@ export function classifyFaceShape(
   const { lengthToWidthRatio, jawAngle, cheekboneWidth, foreheadWidth, chinWidth } =
     measurements;
 
-  // OVAL: Balanced proportions, harmonious features
+  // Calculate helper ratios for classification
+  const foreheadToCheek = foreheadWidth / cheekboneWidth;
+  const chinToCheek = chinWidth / cheekboneWidth;
+  const foreheadToChin = foreheadWidth / chinWidth;
+  
+  console.log('[FaceShape] Classification ratios:', {
+    lengthToWidthRatio: lengthToWidthRatio.toFixed(3),
+    jawAngle: jawAngle.toFixed(1) + '°',
+    foreheadToCheek: foreheadToCheek.toFixed(3),
+    chinToCheek: chinToCheek.toFixed(3),
+    foreheadToChin: foreheadToChin.toFixed(3),
+  });
+
+  // Score system: Calculate match scores for each face shape
+  // This prevents the issue of falling through to oval by default
+  const scores: Record<FaceShapeType, { score: number; confidence: number; reasoning: string }> = {
+    oval: { score: 0, confidence: 0, reasoning: '' },
+    round: { score: 0, confidence: 0, reasoning: '' },
+    square: { score: 0, confidence: 0, reasoning: '' },
+    heart: { score: 0, confidence: 0, reasoning: '' },
+    diamond: { score: 0, confidence: 0, reasoning: '' },
+    rectangular: { score: 0, confidence: 0, reasoning: '' },
+    triangle: { score: 0, confidence: 0, reasoning: '' },
+  };
+
+  // OVAL SCORE: Balanced proportions, harmonious features
   // Most common: ~35% of population
-  if (
-    lengthToWidthRatio >= 1.4 &&
-    lengthToWidthRatio <= 1.6 &&
-    jawAngle >= 130 &&
-    jawAngle <= 145
-  ) {
-    const widthVariance = Math.abs(cheekboneWidth - foreheadWidth) / cheekboneWidth;
-    if (widthVariance < 0.15) {
-      return {
-        shape: 'oval',
-        confidence: 0.98,
-        reasoning: 'Balanced length-to-width ratio (1.4-1.6), soft jawline, harmonious proportions',
-      };
-    }
-  }
+  let ovalScore = 0;
+  if (lengthToWidthRatio >= 1.3 && lengthToWidthRatio <= 1.7) ovalScore += 25;
+  if (jawAngle >= 120 && jawAngle <= 150) ovalScore += 25;
+  const widthVariance = Math.abs(cheekboneWidth - foreheadWidth) / cheekboneWidth;
+  if (widthVariance < 0.2) ovalScore += 20;
+  if (foreheadToCheek > 0.85 && foreheadToCheek < 1.15) ovalScore += 20;
+  if (chinToCheek > 0.75 && chinToCheek < 1.05) ovalScore += 10;
+  scores.oval = {
+    score: ovalScore,
+    confidence: ovalScore / 100,
+    reasoning: `Balanced length-to-width ratio (${lengthToWidthRatio.toFixed(2)}), soft jawline (${jawAngle.toFixed(0)}°), harmonious proportions`,
+  };
 
-  // ROUND: Equal dimensions, soft contours
+  // ROUND SCORE: Equal dimensions, soft contours
   // Common: ~20% of population
-  if (
-    lengthToWidthRatio >= 0.9 &&
-    lengthToWidthRatio <= 1.15 &&
-    jawAngle >= 135
-  ) {
-    const dimensionDifference = Math.abs(measurements.faceLength - measurements.faceWidth);
-    if (dimensionDifference / measurements.faceWidth < 0.1) {
-      return {
-        shape: 'round',
-        confidence: 0.97,
-        reasoning: 'Nearly equal length and width, soft rounded jawline, circular appearance',
-      };
-    }
-  }
+  let roundScore = 0;
+  if (lengthToWidthRatio >= 0.85 && lengthToWidthRatio <= 1.3) roundScore += 30;
+  if (jawAngle >= 125) roundScore += 25;
+  const dimensionDifference = Math.abs(measurements.faceLength - measurements.faceWidth);
+  if (dimensionDifference / measurements.faceWidth < 0.15) roundScore += 20;
+  if (foreheadToCheek > 0.9 && foreheadToCheek < 1.1) roundScore += 15;
+  if (chinToCheek > 0.9 && chinToCheek < 1.1) roundScore += 10;
+  scores.round = {
+    score: roundScore,
+    confidence: roundScore / 100,
+    reasoning: `Nearly equal length and width (ratio ${lengthToWidthRatio.toFixed(2)}), soft rounded jawline (${jawAngle.toFixed(0)}°), circular appearance`,
+  };
 
-  // SQUARE: Equal dimensions, angular jaw
+  // SQUARE SCORE: Equal dimensions, angular jaw
   // Moderate: ~15% of population
-  if (
-    lengthToWidthRatio >= 0.9 &&
-    lengthToWidthRatio <= 1.15 &&
-    jawAngle < 125
-  ) {
-    const widthVariance = Math.abs(foreheadWidth - chinWidth) / foreheadWidth;
-    if (widthVariance < 0.15) {
-      return {
-        shape: 'square',
-        confidence: 0.96,
-        reasoning: 'Strong angular jawline (< 125°), similar width throughout, defined jaw',
-      };
-    }
-  }
+  let squareScore = 0;
+  if (lengthToWidthRatio >= 0.85 && lengthToWidthRatio <= 1.3) squareScore += 25;
+  if (jawAngle < 125) squareScore += 30; // Strong angular jaw indicator
+  const squareWidthVariance = Math.abs(foreheadWidth - chinWidth) / foreheadWidth;
+  if (squareWidthVariance < 0.2) squareScore += 20;
+  if (foreheadToCheek > 0.85 && foreheadToCheek < 1.15) squareScore += 15;
+  if (chinToCheek > 0.85 && chinToCheek < 1.15) squareScore += 10;
+  scores.square = {
+    score: squareScore,
+    confidence: squareScore / 100,
+    reasoning: `Strong angular jawline (${jawAngle.toFixed(0)}°), similar width throughout, defined jaw structure`,
+  };
 
-  // HEART: Wide forehead, narrow chin
+  // HEART SCORE: Wide forehead, narrow chin (inverted triangle)
   // Moderate: ~15% of population
-  if (foreheadWidth > chinWidth * 1.2 && cheekboneWidth > chinWidth * 1.15) {
-    if (jawAngle >= 130) {
-      return {
-        shape: 'heart',
-        confidence: 0.95,
-        reasoning: 'Wide forehead, prominent cheekbones, narrow pointed chin, inverted triangle',
-      };
-    }
-  }
+  let heartScore = 0;
+  if (foreheadWidth > chinWidth * 1.1) heartScore += 30; // Forehead wider than chin
+  if (cheekboneWidth > chinWidth * 1.05) heartScore += 15;
+  if (jawAngle >= 120) heartScore += 20;
+  if (foreheadToChin > 1.15) heartScore += 20;
+  const taperingScore = foreheadWidth > chinWidth ? (foreheadWidth - chinWidth) / foreheadWidth : 0;
+  if (taperingScore > 0.15) heartScore += 15;
+  scores.heart = {
+    score: heartScore,
+    confidence: heartScore / 100,
+    reasoning: `Wide forehead, prominent cheekbones, narrow pointed chin (forehead ${(foreheadToChin * 100 - 100).toFixed(0)}% wider), inverted triangle`,
+  };
 
-  // DIAMOND: Narrow forehead and chin, wide cheekbones
+  // DIAMOND SCORE: Narrow forehead and chin, wide cheekbones
   // Rare: ~5% of population
-  if (
-    cheekboneWidth > foreheadWidth * 1.1 &&
-    cheekboneWidth > chinWidth * 1.1 &&
-    foreheadWidth < chinWidth * 1.15
-  ) {
-    return {
-      shape: 'diamond',
-      confidence: 0.94,
-      reasoning: 'Narrow forehead and chin, widest at cheekbones, angular features',
-    };
-  }
+  let diamondScore = 0;
+  if (cheekboneWidth > foreheadWidth * 1.05) diamondScore += 25;
+  if (cheekboneWidth > chinWidth * 1.05) diamondScore += 25;
+  const foreheadChinSimilarity = Math.abs(foreheadWidth - chinWidth) / cheekboneWidth;
+  if (foreheadChinSimilarity < 0.15) diamondScore += 20;
+  const cheekProminence = ((cheekboneWidth - foreheadWidth) + (cheekboneWidth - chinWidth)) / (2 * cheekboneWidth);
+  if (cheekProminence > 0.1) diamondScore += 20;
+  if (lengthToWidthRatio >= 1.2 && lengthToWidthRatio <= 1.6) diamondScore += 10;
+  scores.diamond = {
+    score: diamondScore,
+    confidence: diamondScore / 100,
+    reasoning: `Narrow forehead and chin, widest at cheekbones (${(cheekProminence * 100).toFixed(0)}% prominence), angular features`,
+  };
 
-  // RECTANGULAR: Elongated face, similar widths
+  // RECTANGULAR SCORE: Elongated face, similar widths
   // Moderate: ~8% of population
-  if (lengthToWidthRatio > 1.6) {
-    const widthVariance = Math.abs(foreheadWidth - chinWidth) / foreheadWidth;
-    if (widthVariance < 0.15) {
-      return {
-        shape: 'rectangular',
-        confidence: 0.93,
-        reasoning: 'Elongated face (ratio > 1.6), similar width at forehead and jaw, oblong shape',
-      };
-    }
-  }
+  let rectangularScore = 0;
+  if (lengthToWidthRatio > 1.5) rectangularScore += 35; // Key indicator
+  const rectWidthVariance = Math.abs(foreheadWidth - chinWidth) / foreheadWidth;
+  if (rectWidthVariance < 0.2) rectangularScore += 25;
+  if (foreheadToCheek > 0.85 && foreheadToCheek < 1.15) rectangularScore += 20;
+  if (chinToCheek > 0.85 && chinToCheek < 1.15) rectangularScore += 10;
+  if (jawAngle >= 115 && jawAngle <= 140) rectangularScore += 10;
+  scores.rectangular = {
+    score: rectangularScore,
+    confidence: rectangularScore / 100,
+    reasoning: `Elongated face (ratio ${lengthToWidthRatio.toFixed(2)}), similar width at forehead and jaw, oblong shape`,
+  };
 
-  // TRIANGLE: Narrow forehead, wide jaw (pear-shaped/base-down triangle)
+  // TRIANGLE SCORE: Narrow forehead, wide jaw (pear-shaped/base-down triangle)
   // Rare: ~2% of population
-  // Triangle faces have narrower forehead and wider jaw/chin area
-  if (chinWidth > foreheadWidth * 1.1) {
-    const jawToForehead = chinWidth / foreheadWidth;
-    
-    // Triangle = wide jaw relative to forehead, with jaw angle typically > 120° (less angular)
-    if (jawToForehead > 1.1 && jawAngle > 120) {
-      return {
-        shape: 'triangle',
-        confidence: 0.92,
-        reasoning: `Narrow forehead, wide jawline (${(jawToForehead * 100).toFixed(0)}% wider), broad chin - pear-shaped/triangle face`,
-      };
+  let triangleScore = 0;
+  if (chinWidth > foreheadWidth * 1.05) triangleScore += 30;
+  const jawToForehead = chinWidth / foreheadWidth;
+  if (jawToForehead > 1.08) triangleScore += 25;
+  if (jawAngle > 115) triangleScore += 20;
+  if (cheekboneWidth < chinWidth * 1.05) triangleScore += 15;
+  if (foreheadToChin < 0.95) triangleScore += 10;
+  scores.triangle = {
+    score: triangleScore,
+    confidence: triangleScore / 100,
+    reasoning: `Narrow forehead, wide jawline (${((jawToForehead - 1) * 100).toFixed(0)}% wider), broad chin - pear-shaped/triangle face`,
+  };
+
+  // Find the best match based on scores
+  let bestShape: FaceShapeType = 'oval';
+  let bestScore = scores.oval.score;
+  let bestConfidence = scores.oval.confidence;
+  let bestReasoning = scores.oval.reasoning;
+
+  for (const [shape, data] of Object.entries(scores)) {
+    if (data.score > bestScore) {
+      bestShape = shape as FaceShapeType;
+      bestScore = data.score;
+      bestConfidence = data.confidence;
+      bestReasoning = data.reasoning;
     }
   }
 
-  // FALLBACK: Default to oval with lower confidence to signal uncertainty
-  // Oval is the most common face shape (~35% of population)
-  // Lower confidence (0.65) indicates measurements don't strongly match any specific shape
-  console.warn('[FaceShape] No strong shape match found, defaulting to oval with low confidence');
+  console.log('[FaceShape] All scores:', Object.entries(scores).map(([shape, data]) => 
+    `${shape}: ${data.score}`
+  ).join(', '));
+  console.log('[FaceShape] Best match:', bestShape, 'with score', bestScore);
+
+  // Ensure minimum confidence threshold
+  if (bestConfidence < 0.6) {
+    console.warn('[FaceShape] Low confidence detection:', bestConfidence);
+    bestConfidence = 0.6; // Minimum acceptable confidence
+  }
+
   return {
-    shape: 'oval',
-    confidence: 0.65,
-    reasoning: 'Balanced proportions with slight variations - classified as oval (most common shape, moderate confidence)',
+    shape: bestShape,
+    confidence: bestConfidence,
+    reasoning: bestReasoning,
   };
 }
 

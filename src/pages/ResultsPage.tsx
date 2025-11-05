@@ -92,6 +92,7 @@ export function ResultsPage() {
   const { user, refreshProfile } = useAuth();
 
   const locationState = (location.state || {}) as ResultsLocationState;
+
   const [analysisResults, setAnalysisResults] = useState<AnalysisResult | null>(locationState.results ?? null);
   const [reportId, setReportId] = useState<string | null>(locationState.reportId ?? null);
   const [remoteImageUrl, setRemoteImageUrl] = useState<string | null>(locationState.imageUrl ?? null);
@@ -207,7 +208,20 @@ export function ResultsPage() {
         setSaved(true);
         setSavedReportId(data.id);
         setRemoteImageUrl(data.image_url ?? null);
-        setDemographics((data.analysis_data as AnalysisResult)?.demographics ?? null);
+
+        // Load and merge MediaPipe face shape data from database columns
+        // The /api/merge-face-shape endpoint saves face shape to separate columns
+        const dbDemographics = (data.analysis_data as AnalysisResult)?.demographics ?? null;
+
+        const mergedDbDemographics = dbDemographics ? {
+          ...dbDemographics,
+          // Use database face_shape columns if available, otherwise use demographics
+          faceShape: data.face_shape || dbDemographics.faceShape || null,
+          faceShapeConfidence: data.face_shape_confidence || dbDemographics.faceShapeConfidence || null,
+          faceShapeMeasurements: data.face_shape_measurements || dbDemographics.faceShapeMeasurements,
+        } : null;
+
+        setDemographics(mergedDbDemographics);
         setDemographicsStatus((data.analysis_data as AnalysisResult)?.demographics ? 'success' : 'idle');
         setReportId(data.id);
 
@@ -271,7 +285,23 @@ export function ResultsPage() {
           }
 
           const detection = result.detection;
-          setDemographics(detection);
+
+          // CRITICAL FIX: Merge AI demographics with existing MediaPipe face shape
+          // The AI demographics service returns faceShape: null (per demographicDetectionPrompt.js:39)
+          // We preserve the MediaPipe-detected face shape if it exists from analysis results
+          const existingFaceShape = demographics?.faceShape || analysisResults?.demographics?.faceShape;
+          const existingFaceShapeConfidence = demographics?.faceShapeConfidence || analysisResults?.demographics?.faceShapeConfidence;
+          const existingFaceShapeMeasurements = demographics?.faceShapeMeasurements || analysisResults?.demographics?.faceShapeMeasurements;
+
+          const mergedDemographics = {
+            ...detection,
+            // Preserve MediaPipe face shape data if AI returns null
+            faceShape: detection.faceShape || existingFaceShape || null,
+            faceShapeConfidence: detection.faceShapeConfidence || existingFaceShapeConfidence || null,
+            faceShapeMeasurements: existingFaceShapeMeasurements,
+          };
+
+          setDemographics(mergedDemographics);
           setDemographicsStatus('success');
           setDemographicsError(null);
 
@@ -437,6 +467,15 @@ export function ResultsPage() {
 
       const analysisPayload = detectionPayload ? { ...analysisResults, demographics: detectionPayload } : analysisResults;
 
+      // Extract MediaPipe face shape data from analysis results (not from AI demographics)
+      // The AI demographics returns faceShape: null, so we get it from MediaPipe detection in analysisResults
+      const mediapipeFaceShape = analysisResults?.demographics?.faceShape;
+      const faceShapeData = mediapipeFaceShape ? {
+        face_shape: analysisResults.demographics.faceShape,
+        face_shape_confidence: analysisResults.demographics.faceShapeConfidence,
+        face_shape_measurements: analysisResults.demographics.faceShapeMeasurements,
+      } : {};
+
       const { data, error: saveError } = await reportsService.saveReport(user.id, {
         overall_score: overallScore,
         percentile,
@@ -446,6 +485,8 @@ export function ResultsPage() {
         analysis_data: analysisPayload,
         playbook_data: playbook, // Save adaptive playbook
         image_url: remoteImageUrl ?? undefined,
+        // Save MediaPipe face shape to separate columns for better querying
+        ...faceShapeData,
       });
 
       // CRITICAL: Check for save errors before marking as saved
