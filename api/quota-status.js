@@ -32,7 +32,7 @@ export default async function handler(req, res) {
     // Authenticate user
     const user = await authenticateUser(req);
 
-    const ANALYSIS_QUOTA = 2;
+    const ANALYSIS_QUOTA = 999999; // DISABLED FOR TESTING - was 2 (enables unlimited analyses)
     const { count, error: countError } = await supabase
       .from('analysis_reports')
       .select('id', { count: 'exact', head: true })
