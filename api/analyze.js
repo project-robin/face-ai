@@ -1,7 +1,7 @@
 // Shared modules
 import { authenticateUser, supabase } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
-import { SIGNATURE_DISCOVERY_PROMPT } from '../shared/prompts/signatureDiscoveryPrompt.js';
+import { COMBINED_ANALYSIS_PROMPT } from '../shared/prompts/combinedAnalysisPrompt.js';
 import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
 import { callGeminiSignatureAnalysisSDK, callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
@@ -100,10 +100,10 @@ export default async function handler(req, res) {
     }
 
     // Inject user profile into prompt for personalized analysis
-    const personalizedPrompt = injectProfileIntoPrompt(SIGNATURE_DISCOVERY_PROMPT, userProfile);
+    const personalizedPrompt = injectProfileIntoPrompt(COMBINED_ANALYSIS_PROMPT, userProfile);
 
     // Call Gemini API using Vercel AI SDK (type-safe with Zod validation)
-    // Using signature discovery for PROJECT PHOENIX
+    // Using combined analysis (legacy + signature) for comprehensive results
     const analysisResult = await callGeminiSignatureAnalysisSDK({
       prompt: personalizedPrompt,
       imageData: sanitizedBase64,
