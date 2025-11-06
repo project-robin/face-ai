@@ -171,17 +171,29 @@ export function classifyFaceShape(
 
   // OVAL SCORE: Balanced proportions, harmonious features
   // Most common: ~35% of population
+  // CRITICAL FIX: More restrictive scoring to prevent defaulting
   let ovalScore = 0;
-  if (lengthToWidthRatio >= 1.3 && lengthToWidthRatio <= 1.7) ovalScore += 25;
-  if (jawAngle >= 120 && jawAngle <= 150) ovalScore += 25;
+  // Must have moderate length-to-width ratio (not too round, not too long)
+  if (lengthToWidthRatio >= 1.35 && lengthToWidthRatio <= 1.65) ovalScore += 30;
+  else if (lengthToWidthRatio < 1.2 || lengthToWidthRatio > 1.8) ovalScore -= 20; // Penalize extremes
+
+  // Must have soft, rounded jawline (not angular like square)
+  if (jawAngle >= 125 && jawAngle <= 150) ovalScore += 30;
+  else if (jawAngle < 115) ovalScore -= 15; // Penalize very angular jaws
+
+  // Face widths should be very similar (signature of oval)
   const widthVariance = Math.abs(cheekboneWidth - foreheadWidth) / cheekboneWidth;
-  if (widthVariance < 0.2) ovalScore += 20;
-  if (foreheadToCheek > 0.85 && foreheadToCheek < 1.15) ovalScore += 20;
-  if (chinToCheek > 0.75 && chinToCheek < 1.05) ovalScore += 10;
+  if (widthVariance < 0.15) ovalScore += 25;
+  else if (widthVariance > 0.25) ovalScore -= 10; // Penalize significant width differences
+
+  // Forehead should be slightly wider than chin for classic oval
+  if (foreheadToCheek > 0.9 && foreheadToCheek < 1.1) ovalScore += 15;
+  if (chinToCheek > 0.8 && chinToCheek < 1.0) ovalScore += 10;
+
   scores.oval = {
     score: ovalScore,
     confidence: ovalScore / 100,
-    reasoning: `Balanced length-to-width ratio (${lengthToWidthRatio.toFixed(2)}), soft jawline (${jawAngle.toFixed(0)}°), harmonious proportions`,
+    reasoning: `Balanced ratio (${lengthToWidthRatio.toFixed(2)}), soft jaw (${jawAngle.toFixed(0)}°), similar widths (${(widthVariance * 100).toFixed(0)}% variance)`,
   };
 
   // ROUND SCORE: Equal dimensions, soft contours
@@ -276,12 +288,14 @@ export function classifyFaceShape(
   };
 
   // Find the best match based on scores
-  let bestShape: FaceShapeType = 'oval';
-  let bestScore = scores.oval.score;
-  let bestConfidence = scores.oval.confidence;
-  let bestReasoning = scores.oval.reasoning;
+  // CRITICAL FIX: Initialize with null to prevent defaulting to 'oval'
+  let bestShape: FaceShapeType | null = null;
+  let bestScore = 0;
+  let bestConfidence = 0;
+  let bestReasoning = '';
 
   for (const [shape, data] of Object.entries(scores)) {
+    console.log(`[FaceShape] Score for ${shape}: ${data.score} (confidence: ${(data.confidence * 100).toFixed(1)}%)`);
     if (data.score > bestScore) {
       bestShape = shape as FaceShapeType;
       bestScore = data.score;
@@ -290,16 +304,32 @@ export function classifyFaceShape(
     }
   }
 
-  console.log('[FaceShape] All scores:', Object.entries(scores).map(([shape, data]) => 
+  console.log('[FaceShape] All scores:', Object.entries(scores).map(([shape, data]) =>
     `${shape}: ${data.score}`
   ).join(', '));
   console.log('[FaceShape] Best match:', bestShape, 'with score', bestScore);
 
-  // Ensure minimum confidence threshold
-  if (bestConfidence < 0.6) {
-    console.warn('[FaceShape] Low confidence detection:', bestConfidence);
-    bestConfidence = 0.6; // Minimum acceptable confidence
+  // CRITICAL FIX: Reject detections with insufficient evidence
+  // Don't accept 'oval' as a fallback - require explicit scoring
+  if (!bestShape || bestScore < 30 || bestConfidence < 0.6) {
+    console.warn('[FaceShape] Insufficient evidence for reliable detection:', {
+      bestShape,
+      bestScore,
+      bestConfidence,
+      allScores: Object.entries(scores).map(([shape, data]) => ({ shape, score: data.score }))
+    });
+    throw {
+      code: 'INSUFFICIENT_EVIDENCE',
+      message: `Face shape unclear (best: ${bestShape || 'none'}, score: ${bestScore}, confidence: ${(bestConfidence * 100).toFixed(0)}%). Please use a clearer, front-facing photo.`,
+      fallbackRecommended: true,
+    };
   }
+
+  console.log('[FaceShape] Detection accepted:', {
+    shape: bestShape,
+    score: bestScore,
+    confidence: (bestConfidence * 100).toFixed(1) + '%'
+  });
 
   return {
     shape: bestShape,
