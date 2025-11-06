@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { resolve } from 'path';
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -7,6 +8,19 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
+  build: {
+    // Ensure MediaPipe and its assets are properly bundled
+    rollupOptions: {
+      external: [],
+      output: {
+        // Don't inline dynamic imports for MediaPipe
+        manualChunks: {
+          'mediapipe': ['@mediapipe/face_mesh'],
+        },
+      },
+    },
+  },
+  assetsInclude: ['**/*.wasm'],
   server: {
     // Proxy API requests to backend
     proxy: {
@@ -49,11 +63,12 @@ export default defineConfig({
     headers: {
       'Content-Security-Policy': [
         "default-src 'self'",
-        "script-src 'self'",
+        "script-src 'self' https://cdn.jsdelivr.net",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: https: blob:",
-        "connect-src 'self' https://*.supabase.co",
+        "connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com",
+        "worker-src 'self' blob:",
       ].join('; '),
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',

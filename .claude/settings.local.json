@@ -32,7 +32,8 @@
       "Bash(npm install -g vercel)",
       "mcp__chrome-devtools__list_network_requests",
       "Bash(vercel list --limit 1)",
-      "Bash(vercel --prod --yes)"
+      "Bash(vercel --prod --yes)",
+      "mcp__chrome-devtools__upload_file"
     ]
   },
   "enableAllProjectMcpServers": true,

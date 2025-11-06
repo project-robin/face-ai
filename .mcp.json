@@ -30,6 +30,10 @@
       "headers": {
         "Authorization": "Bearer ${sbp_910f6db4d38235ee78217d7467df10e906cb7471}"
       }
-  }
+  }, "vercel": {
+      "command": "npx",
+      "args": ["mcp-remote", "https://mcp.vercel.com"]
+    }
+     
 }
 }
