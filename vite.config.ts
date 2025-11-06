@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { resolve } from 'path';
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -8,19 +7,6 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
-  build: {
-    // Ensure MediaPipe and its assets are properly bundled
-    rollupOptions: {
-      external: [],
-      output: {
-        // Don't inline dynamic imports for MediaPipe
-        manualChunks: {
-          'mediapipe': ['@mediapipe/face_mesh'],
-        },
-      },
-    },
-  },
-  assetsInclude: ['**/*.wasm'],
   server: {
     // Proxy API requests to backend
     proxy: {
