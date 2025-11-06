@@ -35,7 +35,13 @@
       "Bash(vercel --prod --yes)",
       "mcp__chrome-devtools__upload_file",
       "mcp__vercel__deploy_to_vercel",
-      "Bash(vercel deploy --prod --yes)"
+      "Bash(vercel deploy --prod --yes)",
+      "Bash(curl -s -H \"Cache-Control: no-cache\" -H \"Pragma: no-cache\" -I https://face-ai-dev.vercel.app/)",
+      "Bash(vercel list --limit 3)",
+      "Bash(vercel list)",
+      "Bash(curl -s -I https://face-ai-11ypsny4v-gamingaura24x7-gmailcoms-projects.vercel.app/analysis)",
+      "Bash(cat .vercel/project.json)",
+      "Bash(vercel alias face-ai-11ypsny4v-gamingaura24x7-gmailcoms-projects.vercel.app face-ai-dev.vercel.app)"
     ]
   },
   "enableAllProjectMcpServers": true,
