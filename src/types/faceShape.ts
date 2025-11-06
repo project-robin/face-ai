@@ -20,6 +20,8 @@ export interface FaceMeasurements {
   cheekboneWidth: number;
   foreheadWidth: number;
   chinWidth: number;
+  jawlineWidth?: number; // Optional for backward compatibility
+  jawlineToCheekRatio?: number; // Optional for backward compatibility
 }
 
 export interface FaceShapeResult {

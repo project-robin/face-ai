@@ -57,79 +57,109 @@ export function calculateAngle(
  * Uses established facial landmark indices
  */
 export function extractFaceMeasurements(landmarks: Landmark[]): FaceMeasurements {
-  // MediaPipe Face Mesh canonical landmark indices (468-point model)
-  // Using optimal landmarks for face shape detection based on anthropometric standards
-  
-  // Forehead landmarks - using multiple points for robustness
-  const FOREHEAD_TOP = 10;        // Top center of forehead
-  const LEFT_FOREHEAD_1 = 21;     // Left temple area
-  const LEFT_FOREHEAD_2 = 68;     // Mid left forehead
-  const RIGHT_FOREHEAD_1 = 251;   // Right temple area  
-  const RIGHT_FOREHEAD_2 = 298;   // Mid right forehead
-  
-  // Cheekbone landmarks (zygomatic arch - widest part of face)
-  const LEFT_CHEEK_1 = 234;       // Left cheekbone prominence
-  const LEFT_CHEEK_2 = 227;       // Secondary left cheek point
-  const RIGHT_CHEEK_1 = 454;      // Right cheekbone prominence
-  const RIGHT_CHEEK_2 = 447;      // Secondary right cheek point
-  
-  // Jaw landmarks (mandible angle)
-  const LEFT_JAW = 172;           // Left gonion (jaw angle)
-  const RIGHT_JAW = 397;          // Right gonion (jaw angle)
-  
-  // Chin landmarks (mental region)
-  const CHIN_BOTTOM = 152;        // Menton (chin tip)
-  const LEFT_CHIN = 169;          // Left chin area
-  const RIGHT_CHIN = 399;         // Right chin area
+  // MediaPipe Face Mesh canonical landmark indices (478-point model with attention)
+  // Using refined landmarks for more robust measurements.
+
+  // Face contour and orientation
+  const PITCH_YAW_ROLL_TOP = 10;
+  const PITCH_YAW_ROLL_BOTTOM = 152;
+  const PITCH_YAW_ROLL_LEFT = 234;
+  const PITCH_YAW_ROLL_RIGHT = 454;
+
+  // Forehead (trichion to glabella)
+  const FOREHEAD_TOP = 10;
+  const FOREHEAD_LEFT_TEMPLE = 21;
+  const FOREHEAD_RIGHT_TEMPLE = 251;
+  const FOREHEAD_LEFT_MID = 68;
+  const FOREHEAD_RIGHT_MID = 298;
+
+  // Cheekbones (zygomatic arch)
+  const CHEEKBONE_LEFT_OUTER = 234;
+  const CHEEKBONE_RIGHT_OUTER = 454;
+  const CHEEKBONE_LEFT_MID = 123;
+  const CHEEKBONE_RIGHT_MID = 352;
+
+  // Jawline (gonion to menton)
+  const JAW_LEFT_GONION = 172;
+  const JAW_RIGHT_GONION = 397;
+  const JAW_LEFT_MID = 147;
+  const JAW_RIGHT_MID = 376;
+
+  // Chin (menton)
+  const CHIN_BOTTOM = 152;
+  const CHIN_LEFT = 205;
+  const CHIN_RIGHT = 425;
+
+  // --- Head Pose Normalization (Simple Roll Correction) ---
+  // Estimate roll by the angle of the line between outer cheekbones
+  const rollRadians = Math.atan2(
+    landmarks[CHEEKBONE_RIGHT_OUTER][1] - landmarks[CHEEKBONE_LEFT_OUTER][1],
+    landmarks[CHEEKBONE_RIGHT_OUTER][0] - landmarks[CHEEKBONE_LEFT_OUTER][0]
+  );
+  const cosRoll = Math.cos(-rollRadians);
+  const sinRoll = Math.sin(-rollRadians);
+
+  const normalizedLandmarks = landmarks.map(lm => {
+    const [x, y, z] = lm;
+    const rotatedX = x * cosRoll - y * sinRoll;
+    const rotatedY = x * sinRoll + y * cosRoll;
+    return [rotatedX, rotatedY, z] as Landmark;
+  });
+  // --- End Normalization ---
+
 
   // Calculate face length (vertical measurement)
-  const faceLength = calculateDistance(landmarks[FOREHEAD_TOP], landmarks[CHIN_BOTTOM]);
+  const faceLength = calculateDistance(normalizedLandmarks[FOREHEAD_TOP], normalizedLandmarks[CHIN_BOTTOM]);
 
-  // Calculate face width at cheekbones (horizontal measurement) - use averaged measurements
-  const cheekWidth1 = calculateDistance(landmarks[LEFT_CHEEK_1], landmarks[RIGHT_CHEEK_1]);
-  const cheekWidth2 = calculateDistance(landmarks[LEFT_CHEEK_2], landmarks[RIGHT_CHEEK_2]);
-  const faceWidth = (cheekWidth1 + cheekWidth2) / 2; // Average for robustness
-  const cheekboneWidth = faceWidth;
+  // Calculate cheekbone width (widest part of the face)
+  const cheekboneWidth = calculateDistance(normalizedLandmarks[CHEEKBONE_LEFT_OUTER], normalizedLandmarks[CHEEKBONE_RIGHT_OUTER]);
 
-  // Calculate forehead width - use averaged measurements
-  const foreheadWidth1 = calculateDistance(landmarks[LEFT_FOREHEAD_1], landmarks[RIGHT_FOREHEAD_1]);
-  const foreheadWidth2 = calculateDistance(landmarks[LEFT_FOREHEAD_2], landmarks[RIGHT_FOREHEAD_2]);
-  const foreheadWidth = (foreheadWidth1 + foreheadWidth2) / 2; // Average for robustness
+  // Calculate forehead width
+  const foreheadWidth = calculateDistance(normalizedLandmarks[FOREHEAD_LEFT_TEMPLE], normalizedLandmarks[FOREHEAD_RIGHT_TEMPLE]);
+
+  // Calculate jawline width
+  const jawlineWidth = calculateDistance(normalizedLandmarks[JAW_LEFT_GONION], normalizedLandmarks[JAW_RIGHT_GONION]);
 
   // Calculate chin width
-  const chinWidth = calculateDistance(landmarks[LEFT_CHIN], landmarks[RIGHT_CHIN]);
+  const chinWidth = calculateDistance(normalizedLandmarks[CHIN_LEFT], normalizedLandmarks[CHIN_RIGHT]);
 
   // Calculate length to width ratio
-  const lengthToWidthRatio = faceLength / faceWidth;
+  const lengthToWidthRatio = faceLength / cheekboneWidth;
 
-  // Calculate jaw angle (gonial angle) - critical for face shape classification
+  // Calculate jaw angle (gonial angle)
   const jawAngle = calculateAngle(
-    landmarks[LEFT_JAW],
-    landmarks[CHIN_BOTTOM],
-    landmarks[RIGHT_JAW]
+    normalizedLandmarks[JAW_LEFT_GONION],
+    normalizedLandmarks[CHIN_BOTTOM],
+    normalizedLandmarks[JAW_RIGHT_GONION]
   );
+
+  // NEW: Jawline-to-Cheekbone Ratio
+  const jawlineToCheekRatio = jawlineWidth / cheekboneWidth;
+
 
   // Log measurements for debugging
   console.log('[FaceShape] Measurements:', {
     faceLength: faceLength.toFixed(4),
-    faceWidth: faceWidth.toFixed(4),
+    cheekboneWidth: cheekboneWidth.toFixed(4),
+    foreheadWidth: foreheadWidth.toFixed(4),
+    jawlineWidth: jawlineWidth.toFixed(4),
+    chinWidth: chinWidth.toFixed(4),
     lengthToWidthRatio: lengthToWidthRatio.toFixed(3),
     jawAngle: jawAngle.toFixed(1) + '°',
-    foreheadWidth: foreheadWidth.toFixed(4),
-    cheekboneWidth: cheekboneWidth.toFixed(4),
-    chinWidth: chinWidth.toFixed(4),
-    foreheadToCheekRatio: (foreheadWidth / cheekboneWidth).toFixed(3),
-    chinToCheekRatio: (chinWidth / cheekboneWidth).toFixed(3),
+    jawlineToCheekRatio: jawlineToCheekRatio.toFixed(3),
+    rollCorrection: (rollRadians * 180 / Math.PI).toFixed(1) + '°',
   });
 
   return {
     faceLength,
-    faceWidth,
+    faceWidth: cheekboneWidth, // Use cheekboneWidth as the primary face width
     lengthToWidthRatio,
     jawAngle,
     cheekboneWidth,
     foreheadWidth,
     chinWidth,
+    jawlineWidth, // Pass new measurement
+    jawlineToCheekRatio, // Pass new ratio
   };
 }
 
@@ -141,24 +171,31 @@ export function extractFaceMeasurements(landmarks: Landmark[]): FaceMeasurements
 export function classifyFaceShape(
   measurements: FaceMeasurements
 ): { shape: FaceShapeType; confidence: number; reasoning: string } {
-  const { lengthToWidthRatio, jawAngle, cheekboneWidth, foreheadWidth, chinWidth } =
-    measurements;
+  const {
+    lengthToWidthRatio,
+    jawAngle,
+    cheekboneWidth,
+    foreheadWidth,
+    chinWidth,
+    jawlineWidth,
+    jawlineToCheekRatio
+  } = measurements;
 
   // Calculate helper ratios for classification
   const foreheadToCheek = foreheadWidth / cheekboneWidth;
   const chinToCheek = chinWidth / cheekboneWidth;
   const foreheadToChin = foreheadWidth / chinWidth;
-  
+
   console.log('[FaceShape] Classification ratios:', {
     lengthToWidthRatio: lengthToWidthRatio.toFixed(3),
     jawAngle: jawAngle.toFixed(1) + '°',
     foreheadToCheek: foreheadToCheek.toFixed(3),
     chinToCheek: chinToCheek.toFixed(3),
     foreheadToChin: foreheadToChin.toFixed(3),
+    jawlineToCheekRatio: jawlineToCheekRatio.toFixed(3),
   });
 
   // Score system: Calculate match scores for each face shape
-  // This prevents the issue of falling through to oval by default
   const scores: Record<FaceShapeType, { score: number; confidence: number; reasoning: string }> = {
     oval: { score: 0, confidence: 0, reasoning: '' },
     round: { score: 0, confidence: 0, reasoning: '' },
@@ -169,126 +206,91 @@ export function classifyFaceShape(
     triangle: { score: 0, confidence: 0, reasoning: '' },
   };
 
-  // OVAL SCORE: Balanced proportions, harmonious features
-  // Most common: ~35% of population
-  // CRITICAL FIX: More restrictive scoring to prevent defaulting
+  // --- Scoring Logic ---
+
+  // OVAL: Balanced, gently curved, length > width
   let ovalScore = 0;
-  // Must have moderate length-to-width ratio (not too round, not too long)
-  if (lengthToWidthRatio >= 1.35 && lengthToWidthRatio <= 1.65) ovalScore += 30;
-  else if (lengthToWidthRatio < 1.2 || lengthToWidthRatio > 1.8) ovalScore -= 20; // Penalize extremes
-
-  // Must have soft, rounded jawline (not angular like square)
-  if (jawAngle >= 125 && jawAngle <= 150) ovalScore += 30;
-  else if (jawAngle < 115) ovalScore -= 15; // Penalize very angular jaws
-
-  // Face widths should be very similar (signature of oval)
-  const widthVariance = Math.abs(cheekboneWidth - foreheadWidth) / cheekboneWidth;
-  if (widthVariance < 0.15) ovalScore += 25;
-  else if (widthVariance > 0.25) ovalScore -= 10; // Penalize significant width differences
-
-  // Forehead should be slightly wider than chin for classic oval
-  if (foreheadToCheek > 0.9 && foreheadToCheek < 1.1) ovalScore += 15;
-  if (chinToCheek > 0.8 && chinToCheek < 1.0) ovalScore += 10;
-
+  if (lengthToWidthRatio > 1.3 && lengthToWidthRatio < 1.7) ovalScore += 35;
+  if (jawAngle > 120 && jawAngle < 150) ovalScore += 30;
+  if (foreheadToCheek > 0.85 && foreheadToCheek < 1.05) ovalScore += 20;
+  if (jawlineToCheekRatio < 0.95) ovalScore += 15;
   scores.oval = {
     score: ovalScore,
     confidence: ovalScore / 100,
-    reasoning: `Balanced ratio (${lengthToWidthRatio.toFixed(2)}), soft jaw (${jawAngle.toFixed(0)}°), similar widths (${(widthVariance * 100).toFixed(0)}% variance)`,
+    reasoning: `Balanced length-to-width ratio (${lengthToWidthRatio.toFixed(2)}), soft jaw (${jawAngle.toFixed(0)}°), forehead slightly narrower than cheeks.`,
   };
 
-  // ROUND SCORE: Equal dimensions, soft contours
-  // Common: ~20% of population
+  // ROUND: Equal length and width, soft, full cheeks
   let roundScore = 0;
-  if (lengthToWidthRatio >= 0.85 && lengthToWidthRatio <= 1.3) roundScore += 30;
-  if (jawAngle >= 125) roundScore += 25;
-  const dimensionDifference = Math.abs(measurements.faceLength - measurements.faceWidth);
-  if (dimensionDifference / measurements.faceWidth < 0.15) roundScore += 20;
-  if (foreheadToCheek > 0.9 && foreheadToCheek < 1.1) roundScore += 15;
-  if (chinToCheek > 0.9 && chinToCheek < 1.1) roundScore += 10;
+  if (lengthToWidthRatio > 0.9 && lengthToWidthRatio < 1.2) roundScore += 40;
+  if (jawAngle > 130) roundScore += 30;
+  if (foreheadToCheek > 0.9) roundScore += 15;
+  if (jawlineToCheekRatio > 0.9) roundScore += 15;
   scores.round = {
     score: roundScore,
     confidence: roundScore / 100,
-    reasoning: `Nearly equal length and width (ratio ${lengthToWidthRatio.toFixed(2)}), soft rounded jawline (${jawAngle.toFixed(0)}°), circular appearance`,
+    reasoning: `Nearly equal length and width (ratio ${lengthToWidthRatio.toFixed(2)}), soft and wide jawline (${jawAngle.toFixed(0)}°).`,
   };
 
-  // SQUARE SCORE: Equal dimensions, angular jaw
-  // Moderate: ~15% of population
+  // SQUARE: Equal dimensions, strong, angular jaw
   let squareScore = 0;
-  if (lengthToWidthRatio >= 0.85 && lengthToWidthRatio <= 1.3) squareScore += 25;
-  if (jawAngle < 125) squareScore += 30; // Strong angular jaw indicator
-  const squareWidthVariance = Math.abs(foreheadWidth - chinWidth) / foreheadWidth;
-  if (squareWidthVariance < 0.2) squareScore += 20;
-  if (foreheadToCheek > 0.85 && foreheadToCheek < 1.15) squareScore += 15;
-  if (chinToCheek > 0.85 && chinToCheek < 1.15) squareScore += 10;
+  if (lengthToWidthRatio > 0.9 && lengthToWidthRatio < 1.2) squareScore += 30;
+  if (jawAngle < 120) squareScore += 40; // Key indicator
+  if (jawlineToCheekRatio > 0.95) squareScore += 30; // Strong jawline
   scores.square = {
     score: squareScore,
     confidence: squareScore / 100,
-    reasoning: `Strong angular jawline (${jawAngle.toFixed(0)}°), similar width throughout, defined jaw structure`,
+    reasoning: `Strong, angular jaw (${jawAngle.toFixed(0)}°), similar width from cheeks to jaw (jaw/cheek ratio ${jawlineToCheekRatio.toFixed(2)}).`,
   };
 
-  // HEART SCORE: Wide forehead, narrow chin (inverted triangle)
-  // Moderate: ~15% of population
-  let heartScore = 0;
-  if (foreheadWidth > chinWidth * 1.1) heartScore += 30; // Forehead wider than chin
-  if (cheekboneWidth > chinWidth * 1.05) heartScore += 15;
-  if (jawAngle >= 120) heartScore += 20;
-  if (foreheadToChin > 1.15) heartScore += 20;
-  const taperingScore = foreheadWidth > chinWidth ? (foreheadWidth - chinWidth) / foreheadWidth : 0;
-  if (taperingScore > 0.15) heartScore += 15;
-  scores.heart = {
-    score: heartScore,
-    confidence: heartScore / 100,
-    reasoning: `Wide forehead, prominent cheekbones, narrow pointed chin (forehead ${(foreheadToChin * 100 - 100).toFixed(0)}% wider), inverted triangle`,
-  };
-
-  // DIAMOND SCORE: Narrow forehead and chin, wide cheekbones
-  // Rare: ~5% of population
-  let diamondScore = 0;
-  if (cheekboneWidth > foreheadWidth * 1.05) diamondScore += 25;
-  if (cheekboneWidth > chinWidth * 1.05) diamondScore += 25;
-  const foreheadChinSimilarity = Math.abs(foreheadWidth - chinWidth) / cheekboneWidth;
-  if (foreheadChinSimilarity < 0.15) diamondScore += 20;
-  const cheekProminence = ((cheekboneWidth - foreheadWidth) + (cheekboneWidth - chinWidth)) / (2 * cheekboneWidth);
-  if (cheekProminence > 0.1) diamondScore += 20;
-  if (lengthToWidthRatio >= 1.2 && lengthToWidthRatio <= 1.6) diamondScore += 10;
-  scores.diamond = {
-    score: diamondScore,
-    confidence: diamondScore / 100,
-    reasoning: `Narrow forehead and chin, widest at cheekbones (${(cheekProminence * 100).toFixed(0)}% prominence), angular features`,
-  };
-
-  // RECTANGULAR SCORE: Elongated face, similar widths
-  // Moderate: ~8% of population
+  // RECTANGULAR (OBLONG): Long face, square-like jaw
   let rectangularScore = 0;
-  if (lengthToWidthRatio > 1.5) rectangularScore += 35; // Key indicator
-  const rectWidthVariance = Math.abs(foreheadWidth - chinWidth) / foreheadWidth;
-  if (rectWidthVariance < 0.2) rectangularScore += 25;
-  if (foreheadToCheek > 0.85 && foreheadToCheek < 1.15) rectangularScore += 20;
-  if (chinToCheek > 0.85 && chinToCheek < 1.15) rectangularScore += 10;
-  if (jawAngle >= 115 && jawAngle <= 140) rectangularScore += 10;
+  if (lengthToWidthRatio > 1.6) rectangularScore += 40; // Key indicator
+  if (jawAngle < 125) rectangularScore += 30;
+  if (jawlineToCheekRatio > 0.9) rectangularScore += 30;
   scores.rectangular = {
     score: rectangularScore,
     confidence: rectangularScore / 100,
-    reasoning: `Elongated face (ratio ${lengthToWidthRatio.toFixed(2)}), similar width at forehead and jaw, oblong shape`,
+    reasoning: `Face is noticeably long (ratio ${lengthToWidthRatio.toFixed(2)}) with a strong jawline structure.`,
   };
 
-  // TRIANGLE SCORE: Narrow forehead, wide jaw (pear-shaped/base-down triangle)
-  // Rare: ~2% of population
+  // HEART: Wide forehead, narrow chin
+  let heartScore = 0;
+  if (foreheadToCheek > 1.0) heartScore += 30;
+  if (chinToCheek < 0.8) heartScore += 30;
+  if (foreheadToChin > 1.2) heartScore += 25;
+  if (jawAngle > 115) heartScore += 15;
+  scores.heart = {
+    score: heartScore,
+    confidence: heartScore / 100,
+    reasoning: `Forehead is wider than cheeks (ratio ${foreheadToCheek.toFixed(2)}), chin is narrow (ratio ${chinToCheek.toFixed(2)}).`,
+  };
+
+  // TRIANGLE: Narrow forehead, wide jawline
   let triangleScore = 0;
-  if (chinWidth > foreheadWidth * 1.05) triangleScore += 30;
-  const jawToForehead = chinWidth / foreheadWidth;
-  if (jawToForehead > 1.08) triangleScore += 25;
-  if (jawAngle > 115) triangleScore += 20;
-  if (cheekboneWidth < chinWidth * 1.05) triangleScore += 15;
-  if (foreheadToChin < 0.95) triangleScore += 10;
+  if (jawlineToCheekRatio > 1.0) triangleScore += 35;
+  if (foreheadToCheek < 0.9) triangleScore += 35;
+  if (jawlineWidth > foreheadWidth) triangleScore += 30;
   scores.triangle = {
     score: triangleScore,
     confidence: triangleScore / 100,
-    reasoning: `Narrow forehead, wide jawline (${((jawToForehead - 1) * 100).toFixed(0)}% wider), broad chin - pear-shaped/triangle face`,
+    reasoning: `Jawline is the widest part of the face (jaw/cheek ratio ${jawlineToCheekRatio.toFixed(2)}), forehead is narrow.`,
   };
 
+  // DIAMOND: Widest at cheekbones, narrow forehead and chin
+  let diamondScore = 0;
+  if (cheekboneWidth > foreheadWidth && cheekboneWidth > jawlineWidth) diamondScore += 40;
+  if (foreheadToCheek < 0.95 && jawlineToCheekRatio < 0.95) diamondScore += 30;
+  if (chinToCheek < 0.85) diamondScore += 15;
+  if (lengthToWidthRatio > 1.1) diamondScore += 15;
+  scores.diamond = {
+    score: diamondScore,
+    confidence: diamondScore / 100,
+    reasoning: `Widest at the cheekbones, with a narrower forehead and jawline.`,
+  };
+
+
   // Find the best match based on scores
-  // CRITICAL FIX: Initialize with null to prevent defaulting to 'oval'
   let bestShape: FaceShapeType | null = null;
   let bestScore = 0;
   let bestConfidence = 0;
@@ -309,18 +311,16 @@ export function classifyFaceShape(
   ).join(', '));
   console.log('[FaceShape] Best match:', bestShape, 'with score', bestScore);
 
-  // CRITICAL FIX: Reject detections with insufficient evidence
-  // Don't accept 'oval' as a fallback - require explicit scoring
-  if (!bestShape || bestScore < 30 || bestConfidence < 0.6) {
+  // Confidence threshold
+  if (!bestShape || bestScore < 40 || bestConfidence < 0.7) {
     console.warn('[FaceShape] Insufficient evidence for reliable detection:', {
       bestShape,
       bestScore,
       bestConfidence,
-      allScores: Object.entries(scores).map(([shape, data]) => ({ shape, score: data.score }))
     });
     throw {
       code: 'INSUFFICIENT_EVIDENCE',
-      message: `Face shape unclear (best: ${bestShape || 'none'}, score: ${bestScore}, confidence: ${(bestConfidence * 100).toFixed(0)}%). Please use a clearer, front-facing photo.`,
+      message: `Face shape is unclear (best guess: ${bestShape || 'none'}). Please use a clearer, front-facing photo.`,
       fallbackRecommended: true,
     };
   }
@@ -343,7 +343,8 @@ export function classifyFaceShape(
  */
 export function validateLandmarks(landmarks: any): landmarks is Landmark[] {
   if (!Array.isArray(landmarks)) return false;
-  if (landmarks.length < 468) return false; // MediaPipe Face Mesh has 468 landmarks
+  // The new mediapipe model has 478 landmarks
+  if (landmarks.length < 478) return false;
 
   // Check first landmark has correct structure
   const firstLandmark = landmarks[0];
