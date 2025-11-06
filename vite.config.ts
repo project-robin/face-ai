@@ -7,6 +7,11 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
+  build: {
+    rollupOptions: {
+      external: ['@mediapipe/face_mesh', '@mediapipe/drawing_utils'],
+    },
+  },
   server: {
     // Proxy API requests to backend
     proxy: {
