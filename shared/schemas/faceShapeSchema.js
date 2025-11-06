@@ -28,7 +28,9 @@ export const FaceMeasurementsSchema = z.object({
   jawAngle: z.number().min(90).max(180).describe('Gonial angle in degrees'),
   cheekboneWidth: z.number().positive().describe('Width at cheekbone prominence'),
   foreheadWidth: z.number().positive().describe('Width at forehead'),
-  chinWidth: z.number().positive().describe('Width at chin/jaw')
+  chinWidth: z.number().positive().describe('Width at chin/jaw'),
+  jawlineWidth: z.number().positive().optional().describe('Width of the jawline'),
+  jawlineToCheekRatio: z.number().positive().optional().describe('Ratio of jawline width to cheekbone width'),
 });
 
 /**
