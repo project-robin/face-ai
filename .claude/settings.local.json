@@ -23,7 +23,16 @@
       "Bash(npm run build)",
       "mcp__sequential-thinking__sequentialthinking",
       "mcp__chrome-devtools__wait_for",
-      "WebFetch(domain:face-ai-dev.vercel.app)"
+      "WebFetch(domain:face-ai-dev.vercel.app)",
+      "mcp__deepwiki__ask_question",
+      "mcp__chrome-devtools__get_console_message",
+      "Bash(git add api/quota-status.js)",
+      "Bash(git commit -m \"Remove 2-analysis limit for testing\n\n- Set ANALYSIS_QUOTA to 999999 to enable unlimited analyses\n- Allows thorough testing of face shape detection fix\n- Matches backend configuration (also set to 999999)\")",
+      "Bash(git push origin main)",
+      "Bash(npm install -g vercel)",
+      "mcp__chrome-devtools__list_network_requests",
+      "Bash(vercel list --limit 1)",
+      "Bash(vercel --prod --yes)"
     ]
   },
   "enableAllProjectMcpServers": true,

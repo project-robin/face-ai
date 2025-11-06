@@ -1,0 +1,13 @@
+uid=14_0 RootWebArea "Glow - Discover Your Signature Look" url="https://face-ai-dev.vercel.app/profile"
+  uid=14_1 StaticText "Profile page loaded."
+  uid=14_2 navigation
+    uid=14_3 link "FACE│SCIENT" url="https://face-ai-dev.vercel.app/"
+      uid=14_4 StaticText "FACE│SCIENT"
+    uid=14_5 link "Analyze" url="https://face-ai-dev.vercel.app/analysis"
+      uid=14_6 StaticText "Analyze"
+    uid=14_7 link "Profile" url="https://face-ai-dev.vercel.app/profile"
+      uid=14_8 StaticText "Profile"
+    uid=14_9 link "Contact" url="https://face-ai-dev.vercel.app/contact"
+      uid=14_10 StaticText "Contact"
+    uid=14_11 button "Sign Out"
+  uid=14_12 StaticText "Loading..."

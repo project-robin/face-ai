@@ -16,40 +16,93 @@ let FaceMesh: any = null;
 let faceMeshInstance: any = null;
 
 /**
- * Initialize MediaPipe Face Mesh
+ * Create a MediaPipe Face Mesh instance with a given CDN URL
+ */
+function createFaceMeshInstance(cdnUrl: string): any {
+  return new FaceMesh({
+    locateFile: (file: string) => {
+      return `${cdnUrl}${file}`;
+    },
+  });
+}
+
+/**
+ * Initialize MediaPipe Face Mesh with robust CDN fallback
  * Lazy loading to avoid blocking initial page load
  */
 async function initializeMediaPipe(): Promise<void> {
   if (faceMeshInstance) return; // Already initialized
 
-  try {
-    // Dynamic import of MediaPipe
-    const { FaceMesh: FaceMeshConstructor } = await import('@mediapipe/face_mesh');
-    FaceMesh = FaceMeshConstructor;
+  // Multiple CDN options with fallbacks
+  // Using exact working URLs from MediaPipe documentation
+  const cdnOptions = [
+    {
+      baseUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/',
+      files: ['face_mesh.js', 'face_mesh.wasm', 'face_mesh_solution_packed_assets.data', 'face_mesh_solution_packed_assets.js']
+    },
+    {
+      baseUrl: 'https://unpkg.com/@mediapipe/face_mesh@latest/',
+      files: ['face_mesh.js', 'face_mesh.wasm', 'face_mesh_solution_packed_assets.data', 'face_mesh_solution_packed_assets.js']
+    },
+    {
+      baseUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@latest/',
+      files: ['face_mesh.js', 'face_mesh.wasm', 'face_mesh_solution_packed_assets.data', 'face_mesh_solution_packed_assets.js']
+    }
+  ];
 
-    faceMeshInstance = new FaceMesh({
-      locateFile: (file: string) => {
-        return `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`;
-      },
-    });
+  let lastError: any = null;
 
-    // Configure Face Mesh
-    faceMeshInstance.setOptions({
-      maxNumFaces: 1,
-      refineLandmarks: true,
-      minDetectionConfidence: 0.5,
-      minTrackingConfidence: 0.5,
-    });
+  for (const option of cdnOptions) {
+    try {
+      console.log(`[FaceShape] Attempting to load MediaPipe from: ${option.baseUrl}`);
 
-    console.log('[FaceShape] MediaPipe Face Mesh initialized successfully');
-  } catch (error) {
-    console.error('[FaceShape] Failed to initialize MediaPipe:', error);
-    throw {
-      code: 'MEDIAPIPE_LOAD_FAILED',
-      message: 'Failed to load MediaPipe Face Mesh. Using AI fallback.',
-      fallbackRecommended: true,
-    } as FaceShapeError;
+      // Dynamic import of MediaPipe
+      const { FaceMesh: FaceMeshConstructor } = await import('@mediapipe/face_mesh');
+      FaceMesh = FaceMeshConstructor;
+
+      faceMeshInstance = new FaceMesh({
+        locateFile: (file: string) => {
+          return `${option.baseUrl}${file}`;
+        },
+      });
+
+      // Configure Face Mesh
+      faceMeshInstance.setOptions({
+        maxNumFaces: 1,
+        refineLandmarks: true,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+
+      console.log(`[FaceShape] MediaPipe Face Mesh initialized successfully from ${option.baseUrl}`);
+      return; // Success, exit the loop
+    } catch (error) {
+      console.warn(`[FaceShape] Failed to initialize MediaPipe from ${option.baseUrl}:`, error);
+      lastError = error;
+
+      // Clean up failed attempt
+      if (faceMeshInstance) {
+        try {
+          faceMeshInstance.close();
+        } catch (e) {
+          // Ignore cleanup errors
+        }
+        faceMeshInstance = null;
+      }
+
+      // Continue to next CDN option
+      continue;
+    }
   }
+
+  // If all CDNs failed
+  console.error('[FaceShape] All MediaPipe CDN options failed');
+  throw {
+    code: 'MEDIAPIPE_LOAD_FAILED',
+    message: 'Failed to load MediaPipe Face Mesh from all CDN sources. Using AI fallback.',
+    details: lastError?.message || 'All CDN sources failed',
+    fallbackRecommended: true,
+  } as FaceShapeError;
 }
 
 /**

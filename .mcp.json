@@ -16,6 +16,20 @@
         "-y",
         "@modelcontextprotocol/server-sequential-thinking"
       ]
-    }
+    },  "deepwiki": {
+      "type": "sse",
+      "url": "https://mcp.deepwiki.com/sse",
+      "headers": {},
+      "tools": [
+        "*"
+      ]
+    },
+   "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=$fuwcmmneoojvjdluuabm",
+      "headers": {
+        "Authorization": "Bearer ${sbp_910f6db4d38235ee78217d7467df10e906cb7471}"
+      }
   }
+}
 }
