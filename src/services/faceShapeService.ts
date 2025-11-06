@@ -136,7 +136,7 @@ async function initializeMediaPipe(): Promise<void> {
             resolved = true;
             reject(new Error('MediaPipe test timeout'));
           }
-        }, 3000);
+        }, 10000);
 
         faceMeshInstance!.send({ image: testCanvas });
       });
