@@ -111,7 +111,7 @@ export function AnalyzingPage() {
           try {
             const { data: { session } } = await supabase.auth.getSession();
             if (session) {
-              await fetch(getApiUrl('/api/merge-face-shape'), {
+              const mergeResponse = await fetch(getApiUrl('/api/merge-face-shape'), {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
@@ -126,7 +126,14 @@ export function AnalyzingPage() {
                   landmarks: faceShapeResult.landmarks // Include 478 landmarks
                 })
               });
-              console.log('[AnalyzingPage] Face shape merged successfully');
+
+              if (!mergeResponse.ok) {
+                const errorData = await mergeResponse.json().catch(() => ({}));
+                throw new Error(errorData.error || `Merge failed with status ${mergeResponse.status}`);
+              }
+
+              const mergeResult = await mergeResponse.json();
+              console.log('[AnalyzingPage] Face shape merged successfully:', mergeResult);
 
               // Update analysis object with MediaPipe face shape
               if (analysis.demographics) {
