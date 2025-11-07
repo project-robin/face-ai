@@ -503,13 +503,28 @@ export function ResultsPage() {
       const skinQuality = legacy?.longTerm ?? (analysisResults as any).longTerm ?? 0;
       const percentile = legacy?.percentile ?? (analysisResults as any).percentile;
 
+      // CRITICAL: Ensure signature analysis has faceShape field and demographics are saved
+      // This ensures StyleIntelligenceHeader can access face shape from both signature and demographics
+      const analysisDataToSave = {
+        ...snapshot.analysis,
+        ...(mergedForSnapshot ? { demographics: mergedForSnapshot } : {}),
+      };
+
+      // If signature analysis exists and we have face shape, add it to signature
+      if (analysisDataToSave.signature && mergedForSnapshot?.faceShape) {
+        analysisDataToSave.signature = {
+          ...analysisDataToSave.signature,
+          faceShape: mergedForSnapshot.faceShape,
+        };
+      }
+
       const { data, error: saveError } = await reportsService.saveReport(user.id, {
         overall_score: overallScore,
         percentile,
         attractiveness_score: attractivenessScore,
         facial_harmony: facialHarmony,
         skin_quality: skinQuality,
-        analysis_data: snapshot.analysis,
+        analysis_data: analysisDataToSave,
         playbook_data: snapshot.playbook,
         image_url: snapshot.imageUrl ?? undefined,
         face_shape: snapshot.faceShape ?? undefined,

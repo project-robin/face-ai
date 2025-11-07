@@ -67,6 +67,9 @@ export interface SignatureAnalysis {
   styleRecommendations: StyleRecommendations;
   celebInspirations: string[];
   confidenceBoost: string;
+  // Optional face shape from MediaPipe detection
+  // This is populated when saving reports to ensure StyleIntelligenceHeader can display face shape
+  faceShape?: string | null;
 }
 
 // Legacy AnalysisResult for backwards compatibility during transition
