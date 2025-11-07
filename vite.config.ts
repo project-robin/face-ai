@@ -4,13 +4,9 @@ import react from '@vitejs/plugin-react';
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // MediaPipe tasks-vision uses proper ESM and WASM loading
   optimizeDeps: {
     exclude: ['lucide-react'],
-  },
-  build: {
-    rollupOptions: {
-      external: ['@mediapipe/face_mesh', '@mediapipe/drawing_utils'],
-    },
   },
   server: {
     // Proxy API requests to backend
@@ -26,11 +22,12 @@ export default defineConfig({
       // Content Security Policy
       'Content-Security-Policy': [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net", // MediaPipe CDN
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.googletagmanager.com https://www.clarity.ms",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: https: blob:",
-        "connect-src 'self' http://localhost:3001 https://*.supabase.co https://generativelanguage.googleapis.com https://cdn.jsdelivr.net", // MediaPipe CDN
+        "connect-src 'self' http://localhost:3001 https://*.supabase.co https://generativelanguage.googleapis.com https://storage.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://www.googletagmanager.com https://www.clarity.ms https://www.google-analytics.com",
+        "worker-src 'self' blob:",
       ].join('; '),
       
       // Prevent MIME type sniffing
@@ -54,12 +51,12 @@ export default defineConfig({
     headers: {
       'Content-Security-Policy': [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com",
-        "script-src-elem 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://www.googletagmanager.com",
+        "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.googletagmanager.com https://www.clarity.ms",
+        "script-src-elem 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.googletagmanager.com https://www.clarity.ms",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: https: blob:",
-        "connect-src 'self' https://*.supabase.co https://cdn.jsdelivr.net https://unpkg.com",
+        "connect-src 'self' https://*.supabase.co https://storage.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://www.googletagmanager.com https://www.clarity.ms https://www.google-analytics.com",
         "worker-src 'self' blob:",
       ].join('; '),
       'X-Content-Type-Options': 'nosniff',

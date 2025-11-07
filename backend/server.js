@@ -273,6 +273,86 @@ async function fetchImageAsBase64(imageUrl) {
   };
 }
 
+/**
+ * Format MediaPipe face data for Gemini prompt injection
+ */
+function formatFaceDataForPrompt(faceData) {
+  if (!faceData || !faceData.measurements) {
+    return null;
+  }
+  
+  const m = faceData.measurements;
+  
+  return {
+    detectionMethod: faceData.method || 'mediapipe',
+    faceShape: faceData.shape,
+    faceShapeConfidence: Math.round((faceData.confidence || 0) * 100),
+    lengthToWidthRatio: m.lengthToWidthRatio?.toFixed(2) || 'N/A',
+    jawAngle: m.jawAngle?.toFixed(1) || 'N/A',
+    cheekboneWidth: m.cheekboneWidth?.toFixed(4) || 'N/A',
+    foreheadWidth: m.foreheadWidth?.toFixed(4) || 'N/A',
+    chinWidth: m.chinWidth?.toFixed(4) || 'N/A',
+    jawlineWidth: m.jawlineWidth?.toFixed(4) || 'N/A',
+    cheekboneProminence: (m.cheekboneWidth / m.faceWidth).toFixed(2),
+    foreheadToJawRatio: (m.foreheadWidth / (m.jawlineWidth || m.chinWidth || 1)).toFixed(2),
+    jawlineToCheekRatio: m.jawlineToCheekRatio?.toFixed(2) || 'N/A',
+    skinRegions: m.skinRegions || {},
+    processingTime: faceData.processingTime || 0
+  };
+}
+
+/**
+ * Inject MediaPipe face data into Gemini prompt template
+ */
+function injectFaceDataIntoPrompt(promptTemplate, faceData) {
+  const formatted = formatFaceDataForPrompt(faceData);
+  
+  if (!formatted) {
+    // Remove placeholder if no data
+    return promptTemplate.replace('{{FACE_DATA}}', 'No MediaPipe data available. Perform visual analysis from image only.');
+  }
+  
+  // Build face data section for prompt
+  const faceDataSection = `
+**Detection Method:** ${formatted.detectionMethod}
+**Face Shape:** ${formatted.faceShape} (${formatted.faceShapeConfidence}% confidence)
+
+**Facial Proportions:**
+- Length/Width Ratio: ${formatted.lengthToWidthRatio}
+- Jaw Angle: ${formatted.jawAngle}°
+- Cheekbone Prominence: ${formatted.cheekboneProminence}
+- Forehead/Jaw Balance: ${formatted.foreheadToJawRatio}
+- Jawline/Cheek Ratio: ${formatted.jawlineToCheekRatio}
+
+**Detailed Measurements:**
+- Cheekbone Width: ${formatted.cheekboneWidth}
+- Forehead Width: ${formatted.foreheadWidth}
+- Jawline Width: ${formatted.jawlineWidth}
+- Chin Width: ${formatted.chinWidth}
+
+**Skin Regions Available:** ${Object.keys(formatted.skinRegions).length} regions detected
+
+**Usage Instructions:**
+Use these OBJECTIVE measurements to inform your analysis:
+1. Reference face shape (${formatted.faceShape}) for hairstyle, glasses, and accessory recommendations
+2. Use jaw angle (${formatted.jawAngle}°) for attractiveness assessment (< 110° = square/strong, > 130° = soft/rounded)
+3. Use facial proportions for feature harmony evaluation
+4. Use skin regions for color palette recommendations
+5. Ground your analysis in these measurements, not just visual assessment
+
+**Processing Time:** ${formatted.processingTime}ms
+`;
+  
+  console.log('[BACKEND] Injecting face data into prompt:', {
+    faceShape: formatted.faceShape,
+    confidence: formatted.faceShapeConfidence,
+    jawAngle: formatted.jawAngle,
+    regions: Object.keys(formatted.skinRegions).length
+  });
+  
+  return promptTemplate.replace('{{FACE_DATA}}', faceDataSection);
+}
+
 // Health check endpoint
 app.get('/health', (req, res) => {
   res.json({ 
@@ -547,16 +627,46 @@ app.post('/api/merge-face-shape', authenticateUserMiddleware, async (req, res) =
       });
     }
 
-    // Update report with face shape data
+    // CRITICAL: Also update analysis_data.demographics to include MediaPipe face shape
+    // This ensures Report Detail page can display demographics correctly
+    const { data: currentReport } = await supabase
+      .from('analysis_reports')
+      .select('analysis_data')
+      .eq('id', reportId)
+      .single();
+
+    const analysisData = currentReport?.analysis_data || {};
+    const existingDemographics = analysisData.demographics || {};
+    
+    // Merge MediaPipe face shape into demographics object
+    const updatedDemographics = {
+      ...existingDemographics,
+      faceShape: faceShape,
+      faceShapeConfidence: confidence,
+      faceShapeMeasurements: measurements
+    };
+    
+    analysisData.demographics = updatedDemographics;
+
+    // Update report with face shape data (including landmarks)
+    const updateData = {
+      face_shape: faceShape,
+      face_shape_confidence: confidence,
+      face_shape_measurements: measurements,
+      face_shape_method: 'mediapipe',
+      analysis_data: analysisData,  // Update JSONB with merged demographics
+      updated_at: new Date().toISOString()
+    };
+
+    // Include landmarks if available
+    if (req.body.landmarks && Array.isArray(req.body.landmarks)) {
+      updateData.face_shape_landmarks = req.body.landmarks;
+      console.log('[MERGE] Including', req.body.landmarks.length, 'landmarks');
+    }
+
     const { error: updateError } = await supabase
       .from('analysis_reports')
-      .update({
-        face_shape: faceShape,
-        face_shape_confidence: confidence,
-        face_shape_measurements: measurements,
-        face_shape_method: 'mediapipe',
-        updated_at: new Date().toISOString()
-      })
+      .update(updateData)
       .eq('id', reportId);
 
     if (updateError) {
@@ -600,13 +710,25 @@ app.post('/api/merge-face-shape', authenticateUserMiddleware, async (req, res) =
  */
 app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req, res) => {
   try {
-    const { imageData, mimeType } = req.body;
+    const { imageData, mimeType, faceData } = req.body;
 
     if (!imageData || !mimeType) {
       return res.status(400).json({ 
         error: 'Missing required fields: imageData and mimeType',
         code: 'MISSING_FIELDS'
       });
+    }
+
+    // Log MediaPipe face data if available
+    if (faceData) {
+      console.log('[BACKEND] MediaPipe face data received:', {
+        shape: faceData.shape,
+        confidence: faceData.confidence,
+        method: faceData.method,
+        landmarksCount: faceData.landmarks?.length
+      });
+    } else {
+      console.log('[BACKEND] No MediaPipe face data - using vision-only analysis');
     }
 
     // Check analysis quota DISABLED FOR TESTING
@@ -666,7 +788,12 @@ app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req
     }
 
     // Inject user profile into prompt for personalized analysis
-    const personalizedPrompt = injectProfileIntoPrompt(COMBINED_ANALYSIS_PROMPT, userProfile);
+    let personalizedPrompt = injectProfileIntoPrompt(COMBINED_ANALYSIS_PROMPT, userProfile);
+
+    // Inject MediaPipe face data into prompt if available
+    if (faceData && faceData.measurements) {
+      personalizedPrompt = injectFaceDataIntoPrompt(personalizedPrompt, faceData);
+    }
 
     // PROJECT PHOENIX: Upload image to Supabase Storage first
     const imageBuffer = Buffer.from(sanitizedImageData, 'base64');

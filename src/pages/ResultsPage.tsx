@@ -14,10 +14,11 @@ import { ComingSoonModal } from '../components/ComingSoonModal';
 import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
 import demographicsService, { DemographicDetection } from '../services/demographicsService';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Scan } from 'lucide-react';
 import { DemographicsSummaryCard, DemographicStatus } from '../components/insights/DemographicsSummaryCard';
 import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
 import { StyleIntelligenceHeader } from '../components/insights/StyleIntelligenceHeader';
+import { LandmarkVisualization } from '../components/LandmarkVisualization';
 
 // Type guard to check if analysis is signature analysis (Glow) or legacy analysis
 function isSignatureAnalysis(analysis: any): analysis is SignatureAnalysis {
@@ -84,6 +85,7 @@ interface ResultsLocationState {
   originalImage?: File;
   reportId?: string;
   imageUrl?: string | null;
+  faceLandmarks?: number[][] | null;  // 478 MediaPipe landmarks for visualization
 }
 
 export function ResultsPage() {
@@ -122,6 +124,8 @@ export function ResultsPage() {
   const [demographicsError, setDemographicsError] = useState<string | null>(null);
   const detectionPromiseRef = useRef<Promise<DemographicDetection | null> | null>(null);
   const profileUpdateRef = useRef(false);
+  const [showLandmarkViz, setShowLandmarkViz] = useState(false);
+  const [faceLandmarks, setFaceLandmarks] = useState<number[][] | null>(locationState.faceLandmarks ?? null);
 
   const previewInBeta = true;
 
@@ -224,6 +228,12 @@ export function ResultsPage() {
         setDemographics(mergedDbDemographics);
         setDemographicsStatus((data.analysis_data as AnalysisResult)?.demographics ? 'success' : 'idle');
         setReportId(data.id);
+
+        // Load landmarks from database if available
+        if (data.face_shape_landmarks && Array.isArray(data.face_shape_landmarks)) {
+          setFaceLandmarks(data.face_shape_landmarks as number[][]);
+          console.log('[ResultsPage] Loaded', data.face_shape_landmarks.length, 'landmarks from database');
+        }
 
         if ((data.analysis_data as AnalysisResult)?.demographics && user) {
           try {
@@ -704,7 +714,42 @@ export function ResultsPage() {
             error={demographicsError}
             onRetry={originalImageFile ? handleRetryDemographics : undefined}
           />
+          
+          {/* Face Landmark Visualization Button */}
+          {demographics?.faceShape && faceLandmarks && faceLandmarks.length > 0 && previewImageUrl && (
+            <div className="mt-4">
+              <button
+                onClick={() => setShowLandmarkViz(true)}
+                className="glass-card px-6 py-4 w-full flex items-center justify-between hover:bg-sage-50/50 transition-colors group"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-sage-100 rounded-lg group-hover:bg-sage-200 transition-colors">
+                    <Scan className="w-5 h-5 text-sage-700" />
+                  </div>
+                  <div className="text-left">
+                    <h3 className="font-medium text-black">View Face Landmarks</h3>
+                    <p className="text-sm text-neutral-600 mt-0.5">
+                      {faceLandmarks.length} MediaPipe landmarks detected • {demographics.faceShape.charAt(0).toUpperCase() + demographics.faceShape.slice(1)} shape
+                    </p>
+                  </div>
+                </div>
+                <svg className="w-5 h-5 text-neutral-400 group-hover:text-sage-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          )}
         </div>
+      )}
+
+      {/* Landmark Visualization Modal */}
+      {showLandmarkViz && faceLandmarks && previewImageUrl && (
+        <LandmarkVisualization
+          imageUrl={previewImageUrl}
+          landmarks={faceLandmarks}
+          faceShape={demographics?.faceShape}
+          onClose={() => setShowLandmarkViz(false)}
+        />
       )}
 
       {/* Facial Aesthetic Journey Section */}

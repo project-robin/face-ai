@@ -1,6 +1,7 @@
 /**
  * Face Shape Detection Service
- * Uses MediaPipe Face Mesh for accurate, on-device face shape classification
+ * Uses MediaPipe FaceLandmarker (tasks-vision) for accurate, on-device face shape classification
+ * Migrated from legacy Face Mesh to modern FaceLandmarker API
  */
 
 import { FaceShapeResult, FaceShapeError } from '../types/faceShape';
@@ -11,171 +12,89 @@ import {
   type Landmark,
 } from '../utils/mediapipeHelpers';
 
-// MediaPipe Face Mesh will be loaded dynamically
-let FaceMesh: any = null;
-let faceMeshInstance: any = null;
+// Import FaceLandmarker from tasks-vision
+import type { FaceLandmarker as FaceLandmarkerType } from '@mediapipe/tasks-vision';
+
+// MediaPipe FaceLandmarker singleton
+let faceLandmarkerInstance: FaceLandmarkerType | null = null;
+let initializationPromise: Promise<void> | null = null;
+let isInitializing = false;
 
 /**
- * Create a MediaPipe Face Mesh instance with a given CDN URL
- */
-function createFaceMeshInstance(cdnUrl: string): any {
-  return new FaceMesh({
-    locateFile: (file: string) => {
-      return `${cdnUrl}${file}`;
-    },
-  });
-}
-
-/**
- * Initialize MediaPipe Face Mesh using script tag approach
- * This avoids bundling issues that break MediaPipe's internal structure
- * Works reliably in both development and production
- */
-async function loadScript(src: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = src;
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error(`Failed to load script: ${src}`));
-    document.head.appendChild(script);
-  });
-}
-
-/**
- * Initialize MediaPipe Face Mesh with robust CDN fallback
- * Lazy loading to avoid blocking initial page load
- * Enhanced for production reliability
+ * Initialize MediaPipe FaceLandmarker with singleton pattern
+ * Uses modern tasks-vision API with proper WASM support
  */
 async function initializeMediaPipe(): Promise<void> {
-  if (faceMeshInstance) return; // Already initialized
-
-  console.log('[FaceShape] Initializing MediaPipe Face Mesh...');
-
-  // Try multiple CDN options with fallbacks
-  const cdnOptions = [
-    {
-      name: 'jsdelivr-0.4',
-      baseUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4/',
-      files: ['face_mesh.js', 'face_mesh.wasm', 'face_mesh_solution_packed_assets.data', 'face_mesh_solution_packed_assets.js']
-    },
-    {
-      name: 'jsdelivr-latest',
-      baseUrl: 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@latest/',
-      files: ['face_mesh.js', 'face_mesh.wasm', 'face_mesh_solution_packed_assets.data', 'face_mesh_solution_packed_assets.js']
-    },
-    {
-      name: 'unpkg-latest',
-      baseUrl: 'https://unpkg.com/@mediapipe/face_mesh@latest/',
-      files: ['face_mesh.js', 'face_mesh.wasm', 'face_mesh_solution_packed_assets.data', 'face_mesh_solution_packed_assets.js']
-    }
-  ];
-
-  let lastError: any = null;
-
-  for (const option of cdnOptions) {
-    try {
-      console.log(`[FaceShape] Attempting CDN: ${option.name} (${option.baseUrl})`);
-
-      // Clean up any existing script
-      const existingScript = document.querySelector(`script[src*="@mediapipe/face_mesh"]`);
-      if (existingScript) {
-        existingScript.remove();
-      }
-
-      // Load the main MediaPipe script
-      await loadScript(`${option.baseUrl}face_mesh.js`);
-
-      // Wait a bit for global to be populated
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      // Get FaceMesh from global scope (exposed by the script)
-      const FaceMeshConstructor = (window as any).FaceMesh;
-      if (!FaceMeshConstructor) {
-        throw new Error('FaceMesh not found in global scope');
-      }
-
-      FaceMesh = FaceMeshConstructor;
-      console.log('[FaceShape] FaceMesh loaded from CDN:', option.name);
-
-      faceMeshInstance = new FaceMesh({
-        locateFile: (file: string) => {
-          return `${option.baseUrl}${file}`;
-        },
-      });
-
-      // Configure Face Mesh with optimized settings
-      faceMeshInstance.setOptions({
-        maxNumFaces: 1,
-        refineLandmarks: true,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5,
-      });
-
-      // Test initialization
-      const testCanvas = document.createElement('canvas');
-      testCanvas.width = 100;
-      testCanvas.height = 100;
-      const testCtx = testCanvas.getContext('2d');
-      if (testCtx) {
-        testCtx.fillStyle = '#fff';
-        testCtx.fillRect(0, 0, 100, 100);
-      }
-
-      await new Promise<void>((resolve, reject) => {
-        let resolved = false;
-        faceMeshInstance!.onResults((_: any) => {
-          if (!resolved) {
-            resolved = true;
-            resolve();
-          }
-        });
-
-        setTimeout(() => {
-          if (!resolved) {
-            resolved = true;
-            reject(new Error('MediaPipe test timeout'));
-          }
-        }, 10000);
-
-        faceMeshInstance!.send({ image: testCanvas });
-      });
-
-      console.log(`[FaceShape] ✅ MediaPipe initialized successfully from ${option.name}`);
-      return; // Success, exit the loop
-    } catch (error) {
-      console.warn(`[FaceShape] ❌ CDN ${option.name} failed:`, error.message || error);
-      lastError = error;
-
-      // Clean up failed attempt
-      if (faceMeshInstance) {
-        try {
-          faceMeshInstance.close();
-        } catch (e) {
-          // Ignore cleanup errors
-        }
-        faceMeshInstance = null;
-      }
-
-      // Remove the script if it was added
-      const script = document.querySelector(`script[src*="@mediapipe/face_mesh"]`);
-      if (script) {
-        script.remove();
-      }
-
-      // Continue to next CDN option
-      continue;
-    }
+  // Return existing instance
+  if (faceLandmarkerInstance) return;
+  
+  // Wait for ongoing initialization
+  if (initializationPromise) {
+    console.log('[FaceShape] Waiting for existing initialization...');
+    return initializationPromise;
   }
 
-  // If all CDNs failed
-  console.error('[FaceShape] ❌ All MediaPipe CDN options failed. Last error:', lastError);
-  throw {
-    code: 'MEDIAPIPE_LOAD_FAILED',
-    message: 'Failed to load MediaPipe Face Mesh from all CDN sources. Using AI fallback.',
-    details: lastError?.message || 'All CDN sources failed',
-    fallbackRecommended: true,
-  } as FaceShapeError;
+  // Prevent concurrent initializations
+  if (isInitializing) {
+    throw {
+      code: 'MEDIAPIPE_LOAD_FAILED',
+      message: 'MediaPipe is already initializing',
+      fallbackRecommended: true,
+    } as FaceShapeError;
+  }
+
+  console.log('[FaceShape] Starting FaceLandmarker initialization...');
+  isInitializing = true;
+
+  initializationPromise = (async () => {
+    try {
+      // Dynamically import FaceLandmarker and FilesetResolver
+      const { FaceLandmarker, FilesetResolver } = await import('@mediapipe/tasks-vision');
+
+      // Use Google Cloud Storage for WASM files (official MediaPipe CDN)
+      // The FilesetResolver will automatically detect SIMD support and load the correct files
+      const visionTasksWasmPath = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm';
+      
+      console.log('[FaceShape] Loading WASM from:', visionTasksWasmPath);
+      const filesetResolver = await FilesetResolver.forVisionTasks(visionTasksWasmPath);
+      console.log('[FaceShape] ✅ WASM fileset resolved');
+
+      // Model path from Google CDN
+      const modelPath = 'https://storage.googleapis.com/mediapipe-assets/face_landmarker.task';
+
+      console.log('[FaceShape] Loading model from:', modelPath);
+      // Create FaceLandmarker instance
+      faceLandmarkerInstance = await FaceLandmarker.createFromOptions(filesetResolver, {
+        baseOptions: {
+          modelAssetPath: modelPath,
+          delegate: 'GPU', // Use GPU acceleration if available
+        },
+        runningMode: 'IMAGE',
+        numFaces: 1,
+        minFaceDetectionConfidence: 0.5,
+        minFacePresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+        outputFaceBlendshapes: false,
+        outputFacialTransformationMatrixes: false,
+      });
+
+      console.log('[FaceShape] ✅ FaceLandmarker initialized successfully');
+    } catch (error) {
+      faceLandmarkerInstance = null;
+      console.error('[FaceShape] ❌ FaceLandmarker init failed:', error);
+      throw {
+        code: 'MEDIAPIPE_LOAD_FAILED',
+        message: 'Failed to load FaceLandmarker. Using AI fallback.',
+        details: error instanceof Error ? error.message : String(error),
+        fallbackRecommended: true,
+      } as FaceShapeError;
+    } finally {
+      isInitializing = false;
+      initializationPromise = null;
+    }
+  })();
+
+  return initializationPromise;
 }
 
 /**
@@ -201,58 +120,57 @@ function loadImageFromFile(file: File): Promise<HTMLImageElement> {
 }
 
 /**
- * Process image with MediaPipe and extract landmarks
+ * Process image with FaceLandmarker and extract landmarks
  */
 async function extractLandmarks(image: HTMLImageElement): Promise<Landmark[]> {
-  return new Promise((resolve, reject) => {
-    if (!faceMeshInstance) {
-      reject(new Error('MediaPipe not initialized'));
-      return;
+  if (!faceLandmarkerInstance) {
+    throw new Error('FaceLandmarker not initialized');
+  }
+
+  try {
+    console.log('[FaceShape] Detecting face landmarks...');
+    const startTime = performance.now();
+    
+    // Process image with FaceLandmarker
+    const result = faceLandmarkerInstance.detect(image);
+    
+    const processingTime = performance.now() - startTime;
+    console.log('[FaceShape] Detection completed in', processingTime.toFixed(0), 'ms');
+
+    // Check if any faces were detected
+    if (!result.faceLandmarks || result.faceLandmarks.length === 0) {
+      throw {
+        code: 'NO_FACE_DETECTED',
+        message: 'No face detected. Ensure face is clearly visible.',
+        fallbackRecommended: true,
+      } as FaceShapeError;
     }
 
-    let resolved = false;
+    // Extract first face landmarks (478 points)
+    const landmarks = result.faceLandmarks[0];
+    console.log('[FaceShape] Detected', landmarks.length, 'landmarks');
 
-    faceMeshInstance.onResults((results: any) => {
-      if (resolved) return;
-      resolved = true;
+    // Convert to our Landmark format [x, y, z]
+    const formattedLandmarks: Landmark[] = landmarks.map((lm) => [
+      lm.x,
+      lm.y,
+      lm.z || 0,
+    ]);
 
-      if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
-        reject({
-          code: 'NO_FACE_DETECTED',
-          message: 'No face detected in image. Please ensure face is clearly visible.',
-          fallbackRecommended: true,
-        } as FaceShapeError);
-        return;
-      }
-
-      // Get first face landmarks
-      const landmarks = results.multiFaceLandmarks[0];
-
-      // Convert to our format [x, y, z]
-      const formattedLandmarks: Landmark[] = landmarks.map((lm: any) => [
-        lm.x,
-        lm.y,
-        lm.z || 0,
-      ]);
-
-      resolve(formattedLandmarks);
-    });
-
-    // Timeout after 5 seconds
-    setTimeout(() => {
-      if (!resolved) {
-        resolved = true;
-        reject({
-          code: 'PROCESSING_ERROR',
-          message: 'Face detection timed out. Using AI fallback.',
-          fallbackRecommended: true,
-        } as FaceShapeError);
-      }
-    }, 5000);
-
-    // Send image for processing
-    faceMeshInstance.send({ image });
-  });
+    return formattedLandmarks;
+  } catch (error) {
+    if ((error as any).code) {
+      throw error; // Re-throw FaceShapeError
+    }
+    
+    console.error('[FaceShape] Landmark extraction failed:', error);
+    throw {
+      code: 'PROCESSING_ERROR',
+      message: 'Face detection failed. Using AI fallback.',
+      details: error instanceof Error ? error.message : String(error),
+      fallbackRecommended: true,
+    } as FaceShapeError;
+  }
 }
 
 /**
@@ -360,39 +278,56 @@ export async function detectFaceShape(imageFile: File): Promise<FaceShapeResult>
 }
 
 /**
- * Check if MediaPipe is supported in current browser
+ * Check if MediaPipe FaceLandmarker is supported in current browser
  */
 export function isMediaPipeSupported(): boolean {
-  // Check for required browser APIs
-  const hasWebGL = (() => {
-    try {
-      const canvas = document.createElement('canvas');
-      return !!(
-        canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
-      );
-    } catch (e) {
-      return false;
-    }
-  })();
+  // Check for WebAssembly support (required for FaceLandmarker)
+  if (typeof WebAssembly === 'undefined') {
+    console.warn('[FaceShape] WebAssembly not supported in this browser');
+    return false;
+  }
 
-  const hasWorker = typeof Worker !== 'undefined';
-  const hasWasm = typeof WebAssembly !== 'undefined';
+  // Check for modern browser features
+  if (!window.Worker || !window.Promise) {
+    console.warn('[FaceShape] Missing required browser features');
+    return false;
+  }
 
-  return hasWebGL && hasWorker && hasWasm;
+  // FaceLandmarker is supported in modern browsers
+  return true;
 }
 
 /**
- * Cleanup MediaPipe instance
- * Call this when component unmounts or is no longer needed
+ * Cleanup FaceLandmarker instance
  */
 export function cleanupMediaPipe(): void {
-  if (faceMeshInstance) {
+  if (faceLandmarkerInstance) {
     try {
-      faceMeshInstance.close();
-      faceMeshInstance = null;
-      console.log('[FaceShape] MediaPipe cleaned up');
+      faceLandmarkerInstance.close();
+      faceLandmarkerInstance = null;
+      initializationPromise = null;
+      isInitializing = false;
+      console.log('[FaceShape] FaceLandmarker cleaned up');
     } catch (error) {
-      console.warn('[FaceShape] Error during cleanup:', error);
+      console.warn('[FaceShape] Cleanup error:', error);
     }
+  }
+}
+
+/**
+ * Get face data from image file
+ * This function is used to extract face measurements and skin regions
+ * and return them in a structured format.
+ *
+ * @param imageFile - Image file to analyze
+ * @returns Promise with face data or throws FaceShapeError
+ */
+export async function getFaceData(imageFile: File): Promise<any> {
+  try {
+    const result = await detectFaceShape(imageFile);
+    return result;
+  } catch (error) {
+    console.error('[FaceShape] ❌ getFaceData FAILED:', error);
+    throw error;
   }
 }

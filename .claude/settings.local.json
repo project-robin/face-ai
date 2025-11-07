@@ -41,7 +41,17 @@
       "Bash(vercel list)",
       "Bash(curl -s -I https://face-ai-11ypsny4v-gamingaura24x7-gmailcoms-projects.vercel.app/analysis)",
       "Bash(cat .vercel/project.json)",
-      "Bash(vercel alias face-ai-11ypsny4v-gamingaura24x7-gmailcoms-projects.vercel.app face-ai-dev.vercel.app)"
+      "Bash(vercel alias face-ai-11ypsny4v-gamingaura24x7-gmailcoms-projects.vercel.app face-ai-dev.vercel.app)",
+      "mcp__deepwiki__read_wiki_structure",
+      "WebSearch",
+      "WebFetch(domain:deepwiki.com)",
+      "mcp__deepwiki__read_wiki_contents",
+      "WebFetch(domain:ai.google.dev)",
+      "WebFetch(domain:aistudio.google.com)",
+      "Bash(npm install @mediapipe/tasks-vision@latest)",
+      "Bash(npm uninstall @mediapipe/tasks-vision)",
+      "Bash(npm run typecheck)",
+      "Bash(timeout 10 npm run dev)"
     ]
   },
   "enableAllProjectMcpServers": true,

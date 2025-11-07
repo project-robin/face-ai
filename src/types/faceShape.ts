@@ -12,6 +12,15 @@ export type FaceShapeType =
   | 'rectangular'
   | 'triangle';
 
+export type Landmark = [number, number, number];
+
+export interface SkinRegion {
+  name: string;
+  area: number;
+  centroid: Landmark;
+  landmarkIndices: number[];
+}
+
 export interface FaceMeasurements {
   faceLength: number;
   faceWidth: number;
@@ -22,6 +31,7 @@ export interface FaceMeasurements {
   chinWidth: number;
   jawlineWidth?: number; // Optional for backward compatibility
   jawlineToCheekRatio?: number; // Optional for backward compatibility
+  skinRegions?: Record<string, SkinRegion>; // Optional skin region data
 }
 
 export interface FaceShapeResult {

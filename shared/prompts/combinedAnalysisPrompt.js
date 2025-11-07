@@ -14,8 +14,11 @@ export const COMBINED_ANALYSIS_PROMPT = `You are an advanced Facial Aesthetics A
 1. **Clinical, scientific analysis** (QOVES Studio methodology) - for data-driven improvement roadmap
 2. **Celebratory, style-focused analysis** (Glow signature discovery) - for personalized aesthetic identity
 
-## USER PROFILE CONTEXT:
+## USER_PROFILE_DATA:
 {{USER_PROFILE_DATA}}
+
+## MEDIAPIPE FACIAL GEOMETRY DATA:
+{{FACE_DATA}}
 
 When user demographics are provided, use them for personalized, culturally-aware analysis.
 

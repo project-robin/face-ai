@@ -97,16 +97,46 @@ export default async function handler(req, res) {
       return;
     }
 
-    // Update report with face shape data
+    // CRITICAL: Also update analysis_data.demographics to include MediaPipe face shape
+    // This ensures Report Detail page can display demographics correctly
+    const { data: currentReport } = await supabase
+      .from('analysis_reports')
+      .select('analysis_data')
+      .eq('id', reportId)
+      .single();
+
+    const analysisData = currentReport?.analysis_data || {};
+    const existingDemographics = analysisData.demographics || {};
+    
+    // Merge MediaPipe face shape into demographics object
+    const updatedDemographics = {
+      ...existingDemographics,
+      faceShape: faceShape,
+      faceShapeConfidence: confidence,
+      faceShapeMeasurements: measurements
+    };
+    
+    analysisData.demographics = updatedDemographics;
+
+    // Update report with face shape data (including landmarks and JSONB demographics)
+    const updateData = {
+      face_shape: faceShape,
+      face_shape_confidence: confidence,
+      face_shape_measurements: measurements,
+      face_shape_method: 'mediapipe',
+      analysis_data: analysisData,  // Update JSONB with merged demographics
+      updated_at: new Date().toISOString()
+    };
+
+    // Include landmarks if available
+    if (req.body.landmarks && Array.isArray(req.body.landmarks)) {
+      updateData.face_shape_landmarks = req.body.landmarks;
+      console.log('[MERGE] Including', req.body.landmarks.length, 'landmarks');
+    }
+
     const { error: updateError } = await supabase
       .from('analysis_reports')
-      .update({
-        face_shape: faceShape,
-        face_shape_confidence: confidence,
-        face_shape_measurements: measurements,
-        face_shape_method: 'mediapipe',
-        updated_at: new Date().toISOString()
-      })
+      .update(updateData)
       .eq('id', reportId);
 
     if (updateError) {

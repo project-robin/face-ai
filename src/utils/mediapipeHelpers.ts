@@ -1,9 +1,9 @@
 /**
  * MediaPipe Helper Utilities
- * Geometric calculations for face shape classification
+ * Geometric calculations for face shape classification and skin region analysis.
  */
 
-import { FaceShapeType, FaceMeasurements } from '../types/faceShape';
+import { FaceShapeType, FaceMeasurements, SkinRegion } from '../types/faceShape';
 
 export type Landmark = [number, number, number];
 
@@ -16,6 +16,61 @@ export function calculateDistance(point1: Landmark, point2: Landmark): number {
   const dz = point2[2] - point1[2];
   return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
+
+/**
+ * Calculate the area of a polygon defined by landmarks.
+ * Uses the Shoelace formula on the 2D (x, y) coordinates.
+ */
+function calculatePolygonArea(landmarks: Landmark[]): number {
+  let area = 0;
+  const n = landmarks.length;
+  for (let i = 0; i < n; i++) {
+    const p1 = landmarks[i];
+    const p2 = landmarks[(i + 1) % n];
+    area += p1[0] * p2[1] - p2[0] * p1[1];
+  }
+  return Math.abs(area / 2);
+}
+
+/**
+ * Extract and analyze key skin regions from facial landmarks.
+ * Returns geometric properties of each region.
+ */
+export function extractSkinRegions(landmarks: Landmark[]): Record<string, SkinRegion> {
+  // Landmark indices for defining skin regions.
+  // These are approximate and define polygons for each area.
+  const regions = {
+    forehead: [10, 109, 69, 105, 107, 336, 334, 299, 338],
+    leftCheek: [234, 123, 117, 118, 119, 120, 121, 128, 205],
+    rightCheek: [454, 352, 346, 347, 348, 349, 350, 357, 425],
+    nose: [1, 2, 98, 327, 240, 50, 280, 460],
+    chin: [152, 176, 148, 152, 377, 400],
+  };
+
+  const extractedRegions: Record<string, SkinRegion> = {};
+
+  for (const [name, indices] of Object.entries(regions)) {
+    const regionLandmarks = indices.map(i => landmarks[i]);
+    const area = calculatePolygonArea(regionLandmarks);
+    
+    // Find the center of the region (centroid)
+    const centroid = regionLandmarks.reduce((acc, lm) => [acc[0] + lm[0], acc[1] + lm[1], acc[2] + lm[2]], [0, 0, 0]);
+    centroid[0] /= regionLandmarks.length;
+    centroid[1] /= regionLandmarks.length;
+    centroid[2] /= regionLandmarks.length;
+
+    extractedRegions[name] = {
+      name,
+      area,
+      centroid: centroid as Landmark,
+      landmarkIndices: indices,
+    };
+  }
+
+  console.log('[SkinRegions] Extracted regions:', extractedRegions);
+  return extractedRegions;
+}
+
 
 /**
  * Calculate angle between three points (in degrees)
@@ -60,30 +115,30 @@ export function extractFaceMeasurements(landmarks: Landmark[]): FaceMeasurements
   // MediaPipe Face Mesh canonical landmark indices (478-point model with attention)
   // Using refined landmarks for more robust measurements.
 
-  // Face contour and orientation
-  const PITCH_YAW_ROLL_TOP = 10;
-  const PITCH_YAW_ROLL_BOTTOM = 152;
-  const PITCH_YAW_ROLL_LEFT = 234;
-  const PITCH_YAW_ROLL_RIGHT = 454;
+  // Face contour and orientation (for future pose estimation)
+  // const PITCH_YAW_ROLL_TOP = 10;
+  // const PITCH_YAW_ROLL_BOTTOM = 152;
+  // const PITCH_YAW_ROLL_LEFT = 234;
+  // const PITCH_YAW_ROLL_RIGHT = 454;
 
   // Forehead (trichion to glabella)
   const FOREHEAD_TOP = 10;
   const FOREHEAD_LEFT_TEMPLE = 21;
   const FOREHEAD_RIGHT_TEMPLE = 251;
-  const FOREHEAD_LEFT_MID = 68;
-  const FOREHEAD_RIGHT_MID = 298;
+  // const FOREHEAD_LEFT_MID = 68;
+  // const FOREHEAD_RIGHT_MID = 298;
 
   // Cheekbones (zygomatic arch)
   const CHEEKBONE_LEFT_OUTER = 234;
   const CHEEKBONE_RIGHT_OUTER = 454;
-  const CHEEKBONE_LEFT_MID = 123;
-  const CHEEKBONE_RIGHT_MID = 352;
+  // const CHEEKBONE_LEFT_MID = 123;
+  // const CHEEKBONE_RIGHT_MID = 352;
 
   // Jawline (gonion to menton)
   const JAW_LEFT_GONION = 172;
   const JAW_RIGHT_GONION = 397;
-  const JAW_LEFT_MID = 147;
-  const JAW_RIGHT_MID = 376;
+  // const JAW_LEFT_MID = 147;
+  // const JAW_RIGHT_MID = 376;
 
   // Chin (menton)
   const CHIN_BOTTOM = 152;
@@ -136,6 +191,9 @@ export function extractFaceMeasurements(landmarks: Landmark[]): FaceMeasurements
   // NEW: Jawline-to-Cheekbone Ratio
   const jawlineToCheekRatio = jawlineWidth / cheekboneWidth;
 
+  // NEW: Extract skin region data
+  const skinRegions = extractSkinRegions(normalizedLandmarks);
+
 
   // Log measurements for debugging
   console.log('[FaceShape] Measurements:', {
@@ -160,6 +218,7 @@ export function extractFaceMeasurements(landmarks: Landmark[]): FaceMeasurements
     chinWidth,
     jawlineWidth, // Pass new measurement
     jawlineToCheekRatio, // Pass new ratio
+    skinRegions, // Pass new skin region data
   };
 }
 
@@ -177,8 +236,8 @@ export function classifyFaceShape(
     cheekboneWidth,
     foreheadWidth,
     chinWidth,
-    jawlineWidth,
-    jawlineToCheekRatio
+    jawlineWidth = 0,
+    jawlineToCheekRatio = 0
   } = measurements;
 
   // Calculate helper ratios for classification

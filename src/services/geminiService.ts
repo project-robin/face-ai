@@ -85,6 +85,8 @@ export interface AnalyzeImageResponse {
   analysis: AnalysisResult;
 }
 
+import { getFaceData } from './faceShapeService';
+
 export async function analyzeImage(imageFile: File): Promise<AnalyzeImageResponse> {
   try {
     // Unified, comprehensive validation (size, type, magic bytes, dimensions)
@@ -98,6 +100,14 @@ export async function analyzeImage(imageFile: File): Promise<AnalyzeImageRespons
     
     // Convert to base64
     const base64Image = await fileToBase64(imageFile);
+
+    // Try to get face data from MediaPipe (optional, falls back to AI)
+    let faceData = null;
+    try {
+      faceData = await getFaceData(imageFile);
+    } catch (error) {
+      console.log('[GeminiService] MediaPipe unavailable, using AI-only analysis');
+    }
     
     // Call Gemini analysis API
     const response = await fetch(`${API_URL}/api/analyze`, {
@@ -109,6 +119,7 @@ export async function analyzeImage(imageFile: File): Promise<AnalyzeImageRespons
       body: JSON.stringify({
         imageData: base64Image,
         mimeType: imageFile.type,
+        faceData, // Include face data if available
       }),
     });
     

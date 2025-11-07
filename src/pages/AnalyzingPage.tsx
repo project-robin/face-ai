@@ -25,12 +25,14 @@ export function AnalyzingPage() {
 
   useEffect(() => {
     let cancelled = false;
+    let analysisStarted = false;
 
     async function run() {
-      if (!file) {
-        navigate('/analysis', { replace: true });
+      if (!file || analysisStarted) {
+        if (!file) navigate('/analysis', { replace: true });
         return;
       }
+      analysisStarted = true;
 
       try {
         setActiveStage(0);
@@ -120,7 +122,8 @@ export function AnalyzingPage() {
                   faceShape: faceShapeResult.shape,
                   confidence: faceShapeResult.confidence,
                   measurements: faceShapeResult.measurements,
-                  processingTime: faceShapeResult.processingTime
+                  processingTime: faceShapeResult.processingTime,
+                  landmarks: faceShapeResult.landmarks // Include 478 landmarks
                 })
               });
               console.log('[AnalyzingPage] Face shape merged successfully');
@@ -136,6 +139,16 @@ export function AnalyzingPage() {
                   faceShapeConfidence: faceShapeResult.confidence,
                   faceShapeMeasurements: faceShapeResult.measurements
                 };
+              }
+
+              // ALSO update signature face shape if it exists (for Style DNA consistency)
+              if (analysis.signature && analysis.signature.faceShape) {
+                console.log('[AnalyzingPage] Updating signature faceShape from', analysis.signature.faceShape, 'to', faceShapeResult.shape);
+                analysis.signature.faceShape = faceShapeResult.shape;
+              } else if (analysis.signature) {
+                // If signature exists but doesn't have faceShape, add it
+                console.log('[AnalyzingPage] Adding faceShape to signature:', faceShapeResult.shape);
+                analysis.signature.faceShape = faceShapeResult.shape;
               }
             }
           } catch (mergeError) {
@@ -162,7 +175,13 @@ export function AnalyzingPage() {
         if (!cancelled) {
           navigate('/results', {
             replace: true,
-            state: { results: analysis, originalImage: file, reportId, imageUrl },
+            state: { 
+              results: analysis, 
+              originalImage: file, 
+              reportId, 
+              imageUrl,
+              faceLandmarks: faceShapeResult?.landmarks || null  // Pass 478 landmarks for visualization
+            },
           });
         }
       } catch (err) {
@@ -179,6 +198,7 @@ export function AnalyzingPage() {
     run();
     return () => {
       cancelled = true;
+      analysisStarted = false;
     };
   }, [file, navigate]);
 

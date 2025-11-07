@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { reportsService } from '../services/supabaseClient';
 import { useAuth } from '../contexts/AuthContext';
-import { ArrowLeft, Calendar } from 'lucide-react';
+import { ArrowLeft, Calendar, Scan } from 'lucide-react';
 import { ResultsView } from '../components/ResultsView';
 import { SignatureResultsView } from '../components/SignatureResults';
 import { ImageDisplay } from '../components/ImageDisplay';
@@ -13,6 +13,7 @@ import { TransformationView } from '../components/TransformationView';
 import { DemographicsSummaryCard } from '../components/insights/DemographicsSummaryCard';
 import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
 import { StyleIntelligenceHeader } from '../components/insights/StyleIntelligenceHeader';
+import { LandmarkVisualization } from '../components/LandmarkVisualization';
 import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
 import type { AdaptivePlaybook } from '../types/playbook';
 import type { AnalysisResult } from '../services/geminiService';
@@ -57,6 +58,8 @@ export function ReportDetail() {
   const [comingSoonFeature, setComingSoonFeature] = useState('');
   const [transformations, setTransformations] = useState<any[]>([]);
   const hasSetInitialTab = useRef(false);
+  const [showLandmarkViz, setShowLandmarkViz] = useState(false);
+  const [faceLandmarks, setFaceLandmarks] = useState<number[][] | null>(null);
 
   const loadTransformations = useCallback(async (reportId: string) => {
     try {
@@ -89,6 +92,13 @@ export function ReportDetail() {
         setError('Failed to load report');
       } else if (data) {
         setReport(data);
+        
+        // Load landmarks from database if available
+        if (data.face_shape_landmarks && Array.isArray(data.face_shape_landmarks)) {
+          setFaceLandmarks(data.face_shape_landmarks as number[][]);
+          console.log('[ReportDetail] Loaded', data.face_shape_landmarks.length, 'landmarks from database');
+        }
+        
         // Load transformations for this report
         await loadTransformations(reportId);
       } else {
@@ -126,7 +136,26 @@ export function ReportDetail() {
   // Convert database report to ResultsView format - MUST BE BEFORE CONDITIONAL RETURNS
   const analysisResults = report?.analysis_data as AnalysisResult | null;
   const savedPlaybook: AdaptivePlaybook | null = report?.playbook_data;
-  const reportDemographics = analysisResults?.demographics ?? null;
+  
+  // CRITICAL: Merge database face_shape columns with demographics from analysis_data
+  // This ensures demographics are always available even if analysis_data.demographics is null
+  const reportDemographics = useMemo(() => {
+    if (!analysisResults && !report) return null;
+    
+    const existingDemographics = analysisResults?.demographics || {};
+    
+    // If we have database face_shape columns, merge them
+    if (report?.face_shape) {
+      return {
+        ...existingDemographics,
+        faceShape: report.face_shape,
+        faceShapeConfidence: report.face_shape_confidence || existingDemographics.faceShapeConfidence,
+        faceShapeMeasurements: report.face_shape_measurements || existingDemographics.faceShapeMeasurements
+      };
+    }
+    
+    return existingDemographics || null;
+  }, [analysisResults, report]);
 
   // Smart default: Show Glow Signature tab by default when it exists (only on initial load)
   // Only auto-switch if there's NO legacy data (signature-only reports)
@@ -316,6 +345,31 @@ export function ReportDetail() {
         {reportDemographics && (
           <div className="mb-6 sm:mb-8">
             <DemographicsSummaryCard status="success" detection={reportDemographics} />
+            
+            {/* Face Landmark Visualization Button */}
+            {reportDemographics?.faceShape && faceLandmarks && faceLandmarks.length > 0 && report.image_url && (
+              <div className="mt-4">
+                <button
+                  onClick={() => setShowLandmarkViz(true)}
+                  className="glass-card px-6 py-4 w-full flex items-center justify-between hover:bg-sage-50/50 transition-colors group"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="p-3 bg-sage-100 rounded-lg group-hover:bg-sage-200 transition-colors">
+                      <Scan className="w-5 h-5 text-sage-700" />
+                    </div>
+                    <div className="text-left">
+                      <h3 className="font-medium text-black">View Face Landmarks</h3>
+                      <p className="text-sm text-neutral-600 mt-0.5">
+                        {faceLandmarks.length} MediaPipe landmarks detected • {reportDemographics.faceShape.charAt(0).toUpperCase() + reportDemographics.faceShape.slice(1)} shape
+                      </p>
+                    </div>
+                  </div>
+                  <svg className="w-5 h-5 text-neutral-400 group-hover:text-sage-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -468,6 +522,16 @@ export function ReportDetail() {
         onClose={() => setShowComingSoon(false)} 
         featureName={comingSoonFeature}
       />
+
+      {/* Landmark Visualization Modal */}
+      {showLandmarkViz && faceLandmarks && report.image_url && (
+        <LandmarkVisualization
+          imageUrl={report.image_url}
+          landmarks={faceLandmarks}
+          faceShape={reportDemographics?.faceShape}
+          onClose={() => setShowLandmarkViz(false)}
+        />
+      )}
     </div>
   );
 }
