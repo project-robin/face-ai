@@ -140,13 +140,23 @@ export function ReportDetail() {
   
   // CRITICAL: Merge database face_shape columns with demographics from analysis_data
   // This ensures demographics are always available even if analysis_data.demographics is null
+  // PRIORITY: Database columns (face_shape) > analysis_data.demographics > fallback to null
   const reportDemographics = useMemo(() => {
     if (!analysisResults && !report) return null;
 
     const existingDemographics = analysisResults?.demographics || {} as Partial<DemographicDetection>;
 
-    // Use database face_shape columns if available, otherwise fall back to demographics
-    // This ensures consistency with ResultsPage (line 227-230)
+    // CRITICAL: Database face_shape columns take absolute priority (single source of truth)
+    // These are populated by MediaPipe detection and should never be null if face was detected
+    const dbFaceShape = report?.face_shape;
+    const dbFaceShapeConfidence = report?.face_shape_confidence;
+    const dbFaceShapeMeasurements = report?.face_shape_measurements;
+    
+    // Fallback to analysis_data.demographics only if database columns are null/undefined
+    const demographicsFaceShape = existingDemographics.faceShape;
+    const demographicsFaceShapeConfidence = existingDemographics.faceShapeConfidence;
+    const demographicsFaceShapeMeasurements = existingDemographics.faceShapeMeasurements;
+
     const mergedDemographics: DemographicDetection = {
       ethnicity: existingDemographics.ethnicity || null,
       ethnicityConfidence: existingDemographics.ethnicityConfidence || null,
@@ -155,12 +165,20 @@ export function ReportDetail() {
       fitzpatrickType: existingDemographics.fitzpatrickType || null,
       hairType: existingDemographics.hairType || null,
       hairTypeConfidence: existingDemographics.hairTypeConfidence || null,
-      faceShape: report?.face_shape || existingDemographics.faceShape || null,
-      faceShapeConfidence: report?.face_shape_confidence || existingDemographics.faceShapeConfidence || null,
-      faceShapeMeasurements: report?.face_shape_measurements || existingDemographics.faceShapeMeasurements,
+      // ALWAYS use database columns first (MediaPipe authoritative source)
+      faceShape: dbFaceShape ?? demographicsFaceShape ?? null,
+      faceShapeConfidence: dbFaceShapeConfidence ?? demographicsFaceShapeConfidence ?? null,
+      faceShapeMeasurements: dbFaceShapeMeasurements ?? demographicsFaceShapeMeasurements,
       explanation: existingDemographics.explanation || null,
       reviewRecommended: existingDemographics.reviewRecommended || false
     };
+
+    console.log('[ReportDetail] Demographics merge:', {
+      dbFaceShape,
+      demographicsFaceShape,
+      finalFaceShape: mergedDemographics.faceShape,
+      reportId: report?.id
+    });
 
     // Return null if all fields are null/undefined (empty object)
     const hasData = mergedDemographics.faceShape ||

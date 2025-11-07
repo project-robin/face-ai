@@ -302,18 +302,30 @@ export function ResultsPage() {
 
           // CRITICAL FIX: Merge AI demographics with existing MediaPipe face shape
           // The AI demographics service returns faceShape: null (per demographicDetectionPrompt.js:39)
-          // We preserve the MediaPipe-detected face shape if it exists from analysis results
-          const existingFaceShape = demographics?.faceShape || analysisResults?.demographics?.faceShape;
-          const existingFaceShapeConfidence = demographics?.faceShapeConfidence || analysisResults?.demographics?.faceShapeConfidence;
-          const existingFaceShapeMeasurements = demographics?.faceShapeMeasurements || analysisResults?.demographics?.faceShapeMeasurements;
+          // We ALWAYS preserve the MediaPipe-detected face shape if it exists from analysis results
+          // Priority: MediaPipe (from analysisResults) > existing demographics > AI detection
+          const mediapipeFaceShape = analysisResults?.demographics?.faceShape;
+          const mediapipeFaceShapeConfidence = analysisResults?.demographics?.faceShapeConfidence;
+          const mediapipeFaceShapeMeasurements = analysisResults?.demographics?.faceShapeMeasurements;
+          
+          const existingFaceShape = demographics?.faceShape;
+          const existingFaceShapeConfidence = demographics?.faceShapeConfidence;
+          const existingFaceShapeMeasurements = demographics?.faceShapeMeasurements;
 
           const mergedDemographics = {
             ...detection,
-            // Preserve MediaPipe face shape data if AI returns null
-            faceShape: detection.faceShape || existingFaceShape || null,
-            faceShapeConfidence: detection.faceShapeConfidence || existingFaceShapeConfidence || null,
-            faceShapeMeasurements: existingFaceShapeMeasurements,
+            // ALWAYS use MediaPipe data if available, never let AI overwrite it
+            faceShape: mediapipeFaceShape || existingFaceShape || detection.faceShape || null,
+            faceShapeConfidence: mediapipeFaceShapeConfidence || existingFaceShapeConfidence || detection.faceShapeConfidence || null,
+            faceShapeMeasurements: mediapipeFaceShapeMeasurements || existingFaceShapeMeasurements || null,
           };
+
+          console.log('[ResultsPage] Demographics merge:', {
+            mediapipeFaceShape,
+            existingFaceShape,
+            aiFaceShape: detection.faceShape,
+            finalFaceShape: mergedDemographics.faceShape
+          });
 
           setDemographics(mergedDemographics);
           setDemographicsStatus('success');
@@ -422,6 +434,14 @@ export function ResultsPage() {
   const previewDisabled = previewInBeta || isGenerating || (!creditsUnlimited && creditsRemaining === 0);
 
   useEffect(() => {
+    console.log('[ResultsPage] useEffect for save triggered:', {
+      user: !!user,
+      analysisResults: !!analysisResults,
+      saved,
+      saving,
+      saveInitiated: saveInitiatedRef.current,
+      reportId: !!reportId,
+    });
     // Auto-save results to database if user is logged in
     // CRITICAL: Use saveInitiatedRef to prevent React StrictMode from causing duplicate saves
     // This ensures saveResults() is only called once per unique analysis result
@@ -452,6 +472,7 @@ export function ResultsPage() {
   }, [user]);
 
   const saveResults = async () => {
+    console.log('[ResultsPage] saveResults function entered.');
     if (!user || !analysisResults || saved || saving) return;
 
     // If reportId already exists, treat as saved (avoid duplicate inserts)

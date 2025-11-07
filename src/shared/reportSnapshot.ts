@@ -91,7 +91,9 @@ export function extractAnalysisFormat(analysis: any): CombinedAnalysis {
 
 /**
  * Merge two demographics objects.
- * Second argument overrides first when non-null/defined.
+ * CRITICAL: For face shape fields, base (MediaPipe) takes priority over overrides (AI)
+ * because AI explicitly returns null for face shape, and we must preserve MediaPipe data.
+ * For other fields, second argument overrides first when non-null/defined.
  */
 export function mergeDemographics(
   base: DemographicDetection | null | undefined,
@@ -106,11 +108,12 @@ export function mergeDemographics(
     skinType: pick(b.skinType, a.skinType, null),
     skinTypeConfidence: pick(b.skinTypeConfidence, a.skinTypeConfidence, null),
     fitzpatrickType: pick(b.fitzpatrickType, a.fitzpatrickType, null),
-    faceShape: pick(b.faceShape, a.faceShape, null),
-    faceShapeConfidence: pick(b.faceShapeConfidence, a.faceShapeConfidence, null),
+    // CRITICAL: Prioritize base (MediaPipe) for face shape to prevent AI null from overwriting
+    faceShape: pick(a.faceShape, b.faceShape, null),
+    faceShapeConfidence: pick(a.faceShapeConfidence, b.faceShapeConfidence, null),
     faceShapeMeasurements: pick(
-      (b as any).faceShapeMeasurements,
       (a as any).faceShapeMeasurements,
+      (b as any).faceShapeMeasurements,
       undefined
     ),
     hairType: pick(b.hairType, a.hairType, null),
