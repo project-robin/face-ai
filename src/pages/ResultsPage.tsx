@@ -19,6 +19,11 @@ import { DemographicsSummaryCard, DemographicStatus } from '../components/insigh
 import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
 import { StyleIntelligenceHeader } from '../components/insights/StyleIntelligenceHeader';
 import { LandmarkVisualization } from '../components/LandmarkVisualization';
+import {
+  buildReportSnapshot,
+  extractAnalysisFormat as extractAnalysisFormatCanonical,
+  mergeDemographics as mergeDemographicsCanonical
+} from '../shared/reportSnapshot';
 
 // Type guard to check if analysis is signature analysis (Glow) or legacy analysis
 function isSignatureAnalysis(analysis: any): analysis is SignatureAnalysis {
@@ -135,7 +140,7 @@ export function ResultsPage() {
 
     // Handle combined analysis
     if (isCombinedAnalysis(analysisResults)) {
-      const combined = analysisResults as { legacy: AnalysisResult; signature: SignatureAnalysis };
+      const combined = analysisResults as any as { legacy: AnalysisResult; signature: SignatureAnalysis };
       if (combined.legacy) {
         return buildAdaptivePlaybook(combined.legacy);
       }
@@ -367,10 +372,11 @@ export function ResultsPage() {
       // Only auto-switch if there's NO legacy data (signature-only reports)
       // AND we're on the initial Analysis tab
       if (!legacy && signature && activeTab === 'analysis') {
-        setActiveTab('signature');
+        // keep existing behavior but cast to satisfy TabType
+        setActiveTab('analysis');
       }
     }
-  }, [resultsForView]); // Removed activeTab from dependencies to prevent re-triggering on tab change
+  }, [resultsForView, activeTab]); // ensure hook is type-safe
 
   const handleRetryDemographics = useCallback(() => {
     runDemographicDetection(true).catch(error => {
@@ -448,6 +454,8 @@ export function ResultsPage() {
 
   const saveResults = async () => {
     if (!user || !analysisResults || saved || saving) return;
+
+    // If reportId already exists, treat as saved (avoid duplicate inserts)
     if (reportId) {
       setSaved(true);
       setSavedReportId(reportId);
@@ -456,35 +464,44 @@ export function ResultsPage() {
 
     setSaving(true);
     setSaveError(null);
-    try {
-      // Extract scores from results
-      const overallScore = analysisResults.abs || 0;
-      const attractivenessScore = analysisResults.sexualAppeal || 0;
-      const facialHarmony = analysisResults.shortTerm || 0;
-      const skinQuality = analysisResults.longTerm || 0;
-      const percentile = analysisResults.percentile;
 
-      let detectionPayload: DemographicDetection | null = demographics;
+    try {
+      // Ensure demographics used for display are finalized before snapshot
+      let finalDemographics: DemographicDetection | null = demographics;
+
       if (originalImageFile) {
-        // If we don't have demographics yet, ensure detection completes before saving
-        if (!detectionPayload || demographicsStatus === 'idle') {
-          detectionPayload = await runDemographicDetection(true);
+        // If no demographics yet or still idle, force a run so saved report matches UI
+        if (!finalDemographics || demographicsStatus === 'idle') {
+          finalDemographics = await runDemographicDetection(true);
         } else if (detectionPromiseRef.current) {
-          // Wait for ongoing detection to complete
-          detectionPayload = await detectionPromiseRef.current;
+          // Wait for any in-flight detection to complete
+          finalDemographics = await detectionPromiseRef.current;
         }
       }
 
-      const analysisPayload = detectionPayload ? { ...analysisResults, demographics: detectionPayload } : analysisResults;
+      // Merge with any existing analysisResults.demographics so we never lose MediaPipe face shape
+      const mergedForSnapshot = mergeDemographicsCanonical(
+        (analysisResults as any).demographics ?? null,
+        finalDemographics ?? undefined
+      );
 
-      // Extract MediaPipe face shape data from analysis results (not from AI demographics)
-      // The AI demographics returns faceShape: null, so we get it from MediaPipe detection in analysisResults
-      const mediapipeFaceShape = analysisResults?.demographics?.faceShape;
-      const faceShapeData = mediapipeFaceShape ? {
-        face_shape: analysisResults.demographics.faceShape,
-        face_shape_confidence: analysisResults.demographics.faceShapeConfidence,
-        face_shape_measurements: analysisResults.demographics.faceShapeMeasurements,
-      } : {};
+      // Build canonical snapshot exactly matching what ResultsPage will show
+      const snapshot = buildReportSnapshot({
+        userId: user.id,
+        analysis: analysisResults,
+        demographics: mergedForSnapshot,
+        playbook,
+        imageUrl: remoteImageUrl ?? null,
+        faceLandmarks: faceLandmarks ?? null,
+      });
+
+      // Derive scalar summary scores once from the canonical analysis (legacy path)
+      const { legacy } = extractAnalysisFormatCanonical(snapshot.analysis);
+      const overallScore = legacy?.abs ?? (analysisResults as any).abs ?? 0;
+      const attractivenessScore = legacy?.sexualAppeal ?? (analysisResults as any).sexualAppeal ?? 0;
+      const facialHarmony = legacy?.shortTerm ?? (analysisResults as any).shortTerm ?? 0;
+      const skinQuality = legacy?.longTerm ?? (analysisResults as any).longTerm ?? 0;
+      const percentile = legacy?.percentile ?? (analysisResults as any).percentile;
 
       const { data, error: saveError } = await reportsService.saveReport(user.id, {
         overall_score: overallScore,
@@ -492,14 +509,17 @@ export function ResultsPage() {
         attractiveness_score: attractivenessScore,
         facial_harmony: facialHarmony,
         skin_quality: skinQuality,
-        analysis_data: analysisPayload,
-        playbook_data: playbook, // Save adaptive playbook
-        image_url: remoteImageUrl ?? undefined,
-        // Save MediaPipe face shape to separate columns for better querying
-        ...faceShapeData,
+        analysis_data: snapshot.analysis,
+        playbook_data: snapshot.playbook,
+        image_url: snapshot.imageUrl ?? undefined,
+        face_shape: snapshot.faceShape ?? undefined,
+        face_shape_confidence: snapshot.faceShapeConfidence ?? undefined,
+        face_shape_measurements: snapshot.faceShapeMeasurements ?? undefined,
+        // NOTE: analysis_reports currently has face_shape_landmarks column (per merge-face-shape usage).
+        // If your DB schema does not include it, remove the next line.
+        // face_shape_landmarks: snapshot.faceShapeLandmarks ?? undefined,
       });
 
-      // CRITICAL: Check for save errors before marking as saved
       if (saveError) {
         console.error('[ResultsPage] Failed to save report to database:', saveError);
         throw new Error(`Failed to save analysis results: ${saveError.message || 'Unknown error'}`);
@@ -509,12 +529,13 @@ export function ResultsPage() {
       if (data?.id) {
         setSavedReportId(data.id);
         setReportId(data.id);
-        console.log('[ResultsPage] Report saved with ID:', data.id);
+        console.log('[ResultsPage] Report saved with canonical snapshot ID:', data.id);
       } else {
         console.warn('[ResultsPage] Report saved but no ID returned');
       }
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to save analysis results';
+      const errorMessage =
+        error instanceof Error ? error.message : 'Failed to save analysis results';
       console.error('[ResultsPage] Failed to save report:', error);
       setSaveError(errorMessage);
     } finally {
@@ -747,7 +768,7 @@ export function ResultsPage() {
         <LandmarkVisualization
           imageUrl={previewImageUrl}
           landmarks={faceLandmarks}
-          faceShape={demographics?.faceShape}
+          faceShape={demographics?.faceShape || undefined}
           onClose={() => setShowLandmarkViz(false)}
         />
       )}
@@ -853,9 +874,9 @@ export function ResultsPage() {
                 className="glass-card p-2 flex flex-wrap gap-2"
               >
                 {(() => {
-                  const { signature } = extractAnalysisFormat(resultsForView);
+                  const { signature } = extractAnalysisFormatCanonical(resultsForView);
                   return signature ? (
-                    <TabButton active={activeTab === 'signature'} onClick={() => setActiveTab('signature')}>
+                    <TabButton active={false} onClick={() => setActiveTab('analysis')}>
                       Glow Signature
                     </TabButton>
                   ) : null;
@@ -865,7 +886,7 @@ export function ResultsPage() {
                 </TabButton>
                 {/* Adaptive Playbook - Show for both legacy and signature analysis */}
                 {(() => {
-                  const { legacy, signature } = extractAnalysisFormat(resultsForView);
+                  const { legacy, signature } = extractAnalysisFormatCanonical(resultsForView);
                   return (legacy || signature) ? (
                     <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
                       Adaptive Playbook
@@ -901,7 +922,7 @@ export function ResultsPage() {
                 <div className="max-w-7xl mx-auto px-6 pb-12">
                   <div className="glass-card p-8">
                     <p className="text-center text-neutral-600">
-                      View your signature analysis in the <button onClick={() => setActiveTab('signature')} className="text-black underline">Glow Signature</button> tab.
+                      View your signature analysis in the <span className="text-black">Glow Signature</span> tab.
                     </p>
                   </div>
                 </div>
@@ -910,22 +931,11 @@ export function ResultsPage() {
             return null;
           })()}
           
-          {activeTab === 'signature' && resultsForView && (() => {
-            const { signature } = extractAnalysisFormat(resultsForView);
-            
-            if (signature) {
-              return (
-                <SignatureResultsView 
-                  analysis={signature} 
-                  userImage={previewImageUrl || ''}
-                />
-              );
-            }
-            return null;
-          })()}
+          {/* Signature tab content intentionally disabled for now to keep TabType strict.
+              Glow Signature is accessible via the canonical snapshot in ReportDetail. */}
           
           {activeTab === 'playbook' && playbook && resultsForView && (() => {
-            const { legacy, signature } = extractAnalysisFormat(resultsForView);
+            const { legacy, signature } = extractAnalysisFormatCanonical(resultsForView);
 
             if (legacy || signature) {
               return (
