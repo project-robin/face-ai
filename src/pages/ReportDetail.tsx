@@ -18,6 +18,7 @@ import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../ut
 import type { AdaptivePlaybook } from '../types/playbook';
 import type { AnalysisResult } from '../services/geminiService';
 import type { SignatureAnalysis } from '../types/signature';
+import type { DemographicDetection } from '../services/demographicsService';
 
 type TabType = 'analysis' | 'signature' | 'playbook' | 'transformation' | 'timeline' | 'products' | 'community' | 'forecast';
 
@@ -141,20 +142,35 @@ export function ReportDetail() {
   // This ensures demographics are always available even if analysis_data.demographics is null
   const reportDemographics = useMemo(() => {
     if (!analysisResults && !report) return null;
-    
-    const existingDemographics = analysisResults?.demographics || {};
-    
-    // If we have database face_shape columns, merge them
-    if (report?.face_shape) {
-      return {
-        ...existingDemographics,
-        faceShape: report.face_shape,
-        faceShapeConfidence: report.face_shape_confidence || existingDemographics.faceShapeConfidence,
-        faceShapeMeasurements: report.face_shape_measurements || existingDemographics.faceShapeMeasurements
-      };
-    }
-    
-    return existingDemographics || null;
+
+    const existingDemographics = analysisResults?.demographics || {} as Partial<DemographicDetection>;
+
+    // Use database face_shape columns if available, otherwise fall back to demographics
+    // This ensures consistency with ResultsPage (line 227-230)
+    const mergedDemographics: DemographicDetection = {
+      ethnicity: existingDemographics.ethnicity || null,
+      ethnicityConfidence: existingDemographics.ethnicityConfidence || null,
+      skinType: existingDemographics.skinType || null,
+      skinTypeConfidence: existingDemographics.skinTypeConfidence || null,
+      fitzpatrickType: existingDemographics.fitzpatrickType || null,
+      hairType: existingDemographics.hairType || null,
+      hairTypeConfidence: existingDemographics.hairTypeConfidence || null,
+      faceShape: report?.face_shape || existingDemographics.faceShape || null,
+      faceShapeConfidence: report?.face_shape_confidence || existingDemographics.faceShapeConfidence || null,
+      faceShapeMeasurements: report?.face_shape_measurements || existingDemographics.faceShapeMeasurements,
+      explanation: existingDemographics.explanation || null,
+      reviewRecommended: existingDemographics.reviewRecommended || false
+    };
+
+    // Return null if all fields are null/undefined (empty object)
+    const hasData = mergedDemographics.faceShape ||
+                    mergedDemographics.ethnicity ||
+                    mergedDemographics.skinType ||
+                    mergedDemographics.fitzpatrickType ||
+                    mergedDemographics.hairType ||
+                    mergedDemographics.faceShapeMeasurements;
+
+    return hasData ? mergedDemographics : null;
   }, [analysisResults, report]);
 
   // Smart default: Show Glow Signature tab by default when it exists (only on initial load)

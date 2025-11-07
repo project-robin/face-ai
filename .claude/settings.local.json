@@ -60,7 +60,9 @@
       "Bash(sed -n '700,710p' \"D:/building apps/face ai/face-ai-dev/backend/server.js\")",
       "mcp__supabase__list_organizations",
       "mcp__supabase__list_projects",
-      "mcp__supabase__execute_sql"
+      "mcp__supabase__execute_sql",
+      "Bash(cat \"D:/building apps/face ai/face-ai-dev/src/pages/ReportDetail.tsx\")",
+      "Bash(cat \"D:/building apps/face ai/face-ai-dev/src/pages/ResultsPage.tsx\")"
     ]
   },
   "enableAllProjectMcpServers": true,
