@@ -484,6 +484,12 @@ export function ResultsPage() {
         finalDemographics ?? undefined
       );
 
+      // Log the data just before saving
+      console.log('[ResultsPage] Saving report with:', {
+        finalDemographics,
+        mergedForSnapshot,
+      });
+
       // Build canonical snapshot exactly matching what ResultsPage will show
       const snapshot = buildReportSnapshot({
         userId: user.id,

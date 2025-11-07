@@ -62,7 +62,14 @@
       "mcp__supabase__list_projects",
       "mcp__supabase__execute_sql",
       "Bash(cat \"D:/building apps/face ai/face-ai-dev/src/pages/ReportDetail.tsx\")",
-      "Bash(cat \"D:/building apps/face ai/face-ai-dev/src/pages/ResultsPage.tsx\")"
+      "Bash(cat \"D:/building apps/face ai/face-ai-dev/src/pages/ResultsPage.tsx\")",
+      "Bash(tree -L 3 ./src -I 'node_modules')",
+      "Bash(grep -rn faceData.*save|updateFace.*API|merge.*face /d/building apps/face ai/face-ai-dev/src/pages/ --include=*.tsx --include=*.ts)",
+      "Bash(grep -rn api/merge-face-shape|merge-face-shape.js /d/building apps/face ai/face-ai-dev/src --include=*.tsx --include=*.ts)",
+      "Bash(grep -r localhost|127.0.0.1|vercel.app|http package.json)",
+      "Bash(cat .env.local)",
+      "Bash(timeout 10 bash -c 'for i in {1..20}; do if netstat -tuln 2>/dev/null | grep -q \"\":3000\"\"; then echo \"\"Port 3000 active\"\"; break; fi; sleep 0.5; done; netstat -tuln 2>/dev/null | grep LISTEN | head -10')",
+      "Bash(cat package.json)"
     ]
   },
   "enableAllProjectMcpServers": true,
