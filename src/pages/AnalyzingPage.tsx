@@ -5,8 +5,6 @@ import { motion } from 'framer-motion';
 import { analyzeImage, checkImageQuality } from '../services/geminiService';
 import { detectFaceShape, isMediaPipeSupported } from '../services/faceShapeService';
 import { getAnalysisErrorMessage, logError } from '../utils/errorHandler';
-import { getApiUrl } from '../config/api';
-import { supabase } from '../services/supabaseClient';
 
 interface AnalyzingLocationState {
   file?: File;
@@ -106,61 +104,39 @@ export function AnalyzingPage() {
           faceShapeMethod: faceShapeResult ? 'mediapipe' : 'ai'
         });
 
-        // Step 4: Merge face shape data if MediaPipe succeeded
-        if (faceShapeResult && reportId) {
-          try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (session) {
-              const mergeResponse = await fetch(getApiUrl('/api/merge-face-shape'), {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': `Bearer ${session.access_token}`
-                },
-                body: JSON.stringify({
-                  reportId,
-                  faceShape: faceShapeResult.shape,
-                  confidence: faceShapeResult.confidence,
-                  measurements: faceShapeResult.measurements,
-                  processingTime: faceShapeResult.processingTime,
-                  landmarks: faceShapeResult.landmarks // Include 478 landmarks
-                })
-              });
+        // Step 4: Update analysis object with MediaPipe face shape for ResultsPage persistence
+        if (faceShapeResult) {
+          console.log('[AnalyzingPage] MediaPipe face shape detected:', faceShapeResult.shape, `(${Math.round(faceShapeResult.confidence * 100)}%)`);
 
-              if (!mergeResponse.ok) {
-                const errorData = await mergeResponse.json().catch(() => ({}));
-                throw new Error(errorData.error || `Merge failed with status ${mergeResponse.status}`);
-              }
+          // Update analysis.demographics with MediaPipe face shape
+          if (analysis.demographics) {
+            analysis.demographics.faceShape = faceShapeResult.shape;
+            analysis.demographics.faceShapeConfidence = faceShapeResult.confidence;
+            analysis.demographics.faceShapeMeasurements = faceShapeResult.measurements;
+          } else {
+            analysis.demographics = {
+              ethnicity: null,
+              ethnicityConfidence: null,
+              skinType: null,
+              skinTypeConfidence: null,
+              fitzpatrickType: null,
+              hairType: null,
+              hairTypeConfidence: null,
+              faceShape: faceShapeResult.shape,
+              faceShapeConfidence: faceShapeResult.confidence,
+              faceShapeMeasurements: faceShapeResult.measurements
+            };
+          }
 
-              const mergeResult = await mergeResponse.json();
-              console.log('[AnalyzingPage] Face shape merged successfully:', mergeResult);
-
-              // Update analysis object with MediaPipe face shape
-              if (analysis.demographics) {
-                analysis.demographics.faceShape = faceShapeResult.shape;
-                analysis.demographics.faceShapeConfidence = faceShapeResult.confidence;
-                analysis.demographics.faceShapeMeasurements = faceShapeResult.measurements;
-              } else {
-                analysis.demographics = {
-                  faceShape: faceShapeResult.shape,
-                  faceShapeConfidence: faceShapeResult.confidence,
-                  faceShapeMeasurements: faceShapeResult.measurements
-                };
-              }
-
-              // ALSO update signature face shape if it exists (for Style DNA consistency)
-              if (analysis.signature && analysis.signature.faceShape) {
-                console.log('[AnalyzingPage] Updating signature faceShape from', analysis.signature.faceShape, 'to', faceShapeResult.shape);
-                analysis.signature.faceShape = faceShapeResult.shape;
-              } else if (analysis.signature) {
-                // If signature exists but doesn't have faceShape, add it
-                console.log('[AnalyzingPage] Adding faceShape to signature:', faceShapeResult.shape);
-                analysis.signature.faceShape = faceShapeResult.shape;
-              }
-            }
-          } catch (mergeError) {
-            console.warn('[AnalyzingPage] Failed to merge face shape, continuing anyway:', mergeError);
-            // Don't block the user flow if merge fails
+          // ALSO update signature face shape if it exists (for Style DNA consistency)
+          const analysisAny = analysis as any;
+          if (analysisAny.signature && analysisAny.signature.faceShape) {
+            console.log('[AnalyzingPage] Updating signature faceShape from', analysisAny.signature.faceShape, 'to', faceShapeResult.shape);
+            analysisAny.signature.faceShape = faceShapeResult.shape;
+          } else if (analysisAny.signature) {
+            // If signature exists but doesn't have faceShape, add it
+            console.log('[AnalyzingPage] Adding faceShape to signature:', faceShapeResult.shape);
+            analysisAny.signature.faceShape = faceShapeResult.shape;
           }
         }
 

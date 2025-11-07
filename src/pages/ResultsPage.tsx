@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ResultsView } from '../components/ResultsView';
-import { SignatureResultsView } from '../components/SignatureResults';
 import { AnalysisResult } from '../services/geminiService';
 import { SignatureAnalysis } from '../types/signature';
 import { useAuth } from '../contexts/AuthContext';
@@ -530,9 +529,7 @@ export function ResultsPage() {
         face_shape: snapshot.faceShape ?? undefined,
         face_shape_confidence: snapshot.faceShapeConfidence ?? undefined,
         face_shape_measurements: snapshot.faceShapeMeasurements ?? undefined,
-        // NOTE: analysis_reports currently has face_shape_landmarks column (per merge-face-shape usage).
-        // If your DB schema does not include it, remove the next line.
-        // face_shape_landmarks: snapshot.faceShapeLandmarks ?? undefined,
+        face_shape_landmarks: snapshot.faceShapeLandmarks ?? undefined,
       });
 
       if (saveError) {

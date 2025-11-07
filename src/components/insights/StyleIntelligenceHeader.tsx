@@ -1,11 +1,11 @@
 import { motion } from 'framer-motion';
-import { Sparkles, Zap, Palette, Shirt, Scissors, Droplet } from 'lucide-react';
+import { Sparkles, Zap, Palette, Scissors, Droplet } from 'lucide-react';
 import { SignatureAnalysis } from '../../types/signature';
-import { Demographics } from '../../services/geminiService';
+import type { DemographicDetection } from '../../services/demographicsService';
 
 interface StyleIntelligenceHeaderProps {
   signature: SignatureAnalysis | null;
-  demographics: Demographics | null;
+  demographics: DemographicDetection | null;
 }
 
 export function StyleIntelligenceHeader({ signature, demographics }: StyleIntelligenceHeaderProps) {
@@ -50,7 +50,7 @@ export function StyleIntelligenceHeader({ signature, demographics }: StyleIntell
           <div className="glass-card-sage p-4">
             <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Skin Tone</p>
             <p className="text-lg font-normal text-black">
-              {demographics?.skinTone || 'Warm'}
+              {demographics?.skinType || 'Warm'}
             </p>
           </div>
 

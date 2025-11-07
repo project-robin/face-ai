@@ -203,6 +203,7 @@ export const reportsService = {
       face_shape?: string;
       face_shape_confidence?: number;
       face_shape_measurements?: any;
+      face_shape_landmarks?: any;
     }
   ) => {
     const { data, error } = await supabase

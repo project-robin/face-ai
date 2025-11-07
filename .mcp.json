@@ -6,34 +6,36 @@
         "shadcn@latest",
         "mcp"
       ]
-    },"chrome-devtools": {
+    },
+    "chrome-devtools": {
       "command": "npx",
-      "args": ["-y", "chrome-devtools-mcp@latest"]
-    }, 
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@latest"
+      ]
+    },
     "sequential-thinking": {
       "command": "npx",
       "args": [
         "-y",
         "@modelcontextprotocol/server-sequential-thinking"
       ]
-    },  "deepwiki": {
+    },
+    "deepwiki": {
       "type": "sse",
       "url": "https://mcp.deepwiki.com/sse",
-      "headers": {},
-      "tools": [
-        "*"
+      "headers": {}
+    },
+    "vercel": {
+      "command": "npx",
+      "args": [
+        "mcp-remote",
+        "https://mcp.vercel.com"
       ]
     },
-   "supabase": {
+    "supabase": {
       "type": "http",
-      "url": "https://mcp.supabase.com/mcp?project_ref=$fuwcmmneoojvjdluuabm",
-      "headers": {
-        "Authorization": "Bearer ${sbp_910f6db4d38235ee78217d7467df10e906cb7471}"
-      }
-  }, "vercel": {
-      "command": "npx",
-      "args": ["mcp-remote", "https://mcp.vercel.com"]
+      "url": "https://mcp.supabase.com/mcp"
     }
-     
-}
+  }
 }
