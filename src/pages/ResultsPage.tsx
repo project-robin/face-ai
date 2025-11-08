@@ -10,6 +10,7 @@ import { TransformationView } from '../components/TransformationView';
 import { ImageDisplay } from '../components/ImageDisplay';
 import { motion } from 'framer-motion';
 import { ComingSoonModal } from '../components/ComingSoonModal';
+import { resolveFaceShape, mergeFaceShapeIntoDemographics } from '../utils/faceShapeResolver';
 import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
 import demographicsService, { DemographicDetection } from '../services/demographicsService';
@@ -366,12 +367,47 @@ export function ResultsPage() {
     [originalImageFile, demographics, demographicsStatus, user, refreshProfile]
   );
 
+  // CRITICAL: Resolve face shape using centralized resolver to ensure consistency
+  // This ensures ResultsPage always shows the same face shape as ReportDetail
+  const resolvedDemographics = useMemo(() => {
+    if (!analysisResults) return demographics;
+    if (!demographics) return null;
+
+    // Extract signature for fallback
+    const { signature } = extractAnalysisFormat(analysisResults);
+
+    // If demographics already has face shape, return as-is
+    if (demographics.faceShape) return demographics;
+
+    // If demographics doesn't have face shape but signature does, resolve it
+    if (signature?.faceShape) {
+      const resolved = resolveFaceShape({
+        demographics: demographics,
+        signature: signature,
+        analysisData: analysisResults,
+      });
+
+      const merged = mergeFaceShapeIntoDemographics(demographics, resolved);
+
+      console.log('[ResultsPage] Resolved face shape for display:', {
+        demographicsFaceShape: demographics.faceShape,
+        signatureFaceShape: signature.faceShape,
+        resolvedFaceShape: resolved.faceShape,
+        source: resolved.source,
+      });
+
+      return merged;
+    }
+
+    return demographics;
+  }, [analysisResults, demographics]);
+
   const resultsWithDemographics = useMemo(() => {
     if (!analysisResults) {
       return null;
     }
-    return demographics ? { ...analysisResults, demographics } : analysisResults;
-  }, [analysisResults, demographics]);
+    return resolvedDemographics ? { ...analysisResults, demographics: resolvedDemographics } : analysisResults;
+  }, [analysisResults, resolvedDemographics]);
 
   const resultsForView = resultsWithDemographics ?? analysisResults;
 
@@ -726,7 +762,7 @@ export function ResultsPage() {
                   return (
                     <StyleIntelligenceHeader
                       signature={signature}
-                      demographics={demographics}
+                      demographics={resolvedDemographics}
                     />
                   );
                 }
@@ -766,17 +802,17 @@ export function ResultsPage() {
         </div>
       )}
 
-      {resultsForView && (demographicsStatus !== 'idle' || demographics) && (
+      {resultsForView && (demographicsStatus !== 'idle' || resolvedDemographics) && (
         <div className="max-w-7xl mx-auto px-6 pb-6">
           <DemographicsSummaryCard
             status={demographicsStatus}
-            detection={demographics}
+            detection={resolvedDemographics}
             error={demographicsError}
             onRetry={originalImageFile ? handleRetryDemographics : undefined}
           />
           
           {/* Face Landmark Visualization Button */}
-          {demographics?.faceShape && faceLandmarks && faceLandmarks.length > 0 && previewImageUrl && (
+          {resolvedDemographics?.faceShape && faceLandmarks && faceLandmarks.length > 0 && previewImageUrl && (
             <div className="mt-4">
               <button
                 onClick={() => setShowLandmarkViz(true)}
@@ -789,7 +825,7 @@ export function ResultsPage() {
                   <div className="text-left">
                     <h3 className="font-medium text-black">View Face Landmarks</h3>
                     <p className="text-sm text-neutral-600 mt-0.5">
-                      {faceLandmarks.length} MediaPipe landmarks detected • {demographics.faceShape.charAt(0).toUpperCase() + demographics.faceShape.slice(1)} shape
+                      {faceLandmarks.length} MediaPipe landmarks detected • {resolvedDemographics.faceShape.charAt(0).toUpperCase() + resolvedDemographics.faceShape.slice(1)} shape
                     </p>
                   </div>
                 </div>
@@ -807,7 +843,7 @@ export function ResultsPage() {
         <LandmarkVisualization
           imageUrl={previewImageUrl}
           landmarks={faceLandmarks}
-          faceShape={demographics?.faceShape || undefined}
+          faceShape={resolvedDemographics?.faceShape || undefined}
           onClose={() => setShowLandmarkViz(false)}
         />
       )}
