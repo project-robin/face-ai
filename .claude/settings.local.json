@@ -69,7 +69,13 @@
       "Bash(grep -r localhost|127.0.0.1|vercel.app|http package.json)",
       "Bash(cat .env.local)",
       "Bash(timeout 10 bash -c 'for i in {1..20}; do if netstat -tuln 2>/dev/null | grep -q \"\":3000\"\"; then echo \"\"Port 3000 active\"\"; break; fi; sleep 0.5; done; netstat -tuln 2>/dev/null | grep LISTEN | head -10')",
-      "Bash(cat package.json)"
+      "Bash(cat package.json)",
+      "Bash(tree -L 3 -I 'node_modules' /d/building apps/face ai/face-ai-dev/)",
+      "Bash(cat src/types/signature.ts)",
+      "Bash(cat src/types/faceShape.ts)",
+      "Bash(cat src/shared/reportSnapshot.ts)",
+      "Bash(cat src/services/faceShapeService.ts)",
+      "Bash(cat src/services/demographicsService.ts)"
     ]
   },
   "enableAllProjectMcpServers": true,

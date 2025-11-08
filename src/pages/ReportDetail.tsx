@@ -139,54 +139,69 @@ export function ReportDetail() {
   const savedPlaybook: AdaptivePlaybook | null = report?.playbook_data;
   
   // CRITICAL: Merge database face_shape columns with demographics from analysis_data
-  // This ensures demographics are always available even if analysis_data.demographics is null
-  // PRIORITY: Database columns (face_shape) > analysis_data.demographics > fallback to null
+  // Single source of truth rules:
+  // 1) Database face_shape* columns (MediaPipe-derived) are authoritative when present.
+  // 2) Otherwise fall back to analysis_data.demographics.faceShape (from canonical snapshot).
+  // 3) For legacy/partial rows ONLY, fall back to signature.faceShape for display, to match Results.
   const reportDemographics = useMemo(() => {
     if (!analysisResults && !report) return null;
 
-    const existingDemographics = analysisResults?.demographics || {} as Partial<DemographicDetection>;
+    const existingDemographics = (analysisResults?.demographics || {}) as Partial<DemographicDetection>;
 
-    // CRITICAL: Database face_shape columns take absolute priority (single source of truth)
-    // These are populated by MediaPipe detection and should never be null if face was detected
-    const dbFaceShape = report?.face_shape;
-    const dbFaceShapeConfidence = report?.face_shape_confidence;
+    // Authoritative DB columns written by ResultsPage.saveResults via buildReportSnapshot
+    const dbFaceShape = report?.face_shape ?? null;
+    const dbFaceShapeConfidence = report?.face_shape_confidence ?? null;
     const dbFaceShapeMeasurements = report?.face_shape_measurements;
-    
-    // Fallback to analysis_data.demographics only if database columns are null/undefined
-    const demographicsFaceShape = existingDemographics.faceShape;
-    const demographicsFaceShapeConfidence = existingDemographics.faceShapeConfidence;
+
+    // Fallback from persisted demographics JSON
+    const demographicsFaceShape = existingDemographics.faceShape ?? null;
+    const demographicsFaceShapeConfidence = existingDemographics.faceShapeConfidence ?? null;
     const demographicsFaceShapeMeasurements = existingDemographics.faceShapeMeasurements;
 
+    // Legacy-safe fallback: if neither DB nor demographics have faceShape,
+    // but signature.faceShape exists, use it for DISPLAY ONLY to keep
+    // Report view consistent with Results for older/partial records.
+    let fallbackSignatureFaceShape: string | null = null;
+    if (!dbFaceShape && !demographicsFaceShape && analysisResults) {
+      const { signature } = extractAnalysisFormat(analysisResults);
+      if (signature?.faceShape && typeof signature.faceShape === 'string') {
+        fallbackSignatureFaceShape = signature.faceShape;
+      }
+    }
+
     const mergedDemographics: DemographicDetection = {
-      ethnicity: existingDemographics.ethnicity || null,
-      ethnicityConfidence: existingDemographics.ethnicityConfidence || null,
-      skinType: existingDemographics.skinType || null,
-      skinTypeConfidence: existingDemographics.skinTypeConfidence || null,
-      fitzpatrickType: existingDemographics.fitzpatrickType || null,
-      hairType: existingDemographics.hairType || null,
-      hairTypeConfidence: existingDemographics.hairTypeConfidence || null,
-      // ALWAYS use database columns first (MediaPipe authoritative source)
-      faceShape: dbFaceShape ?? demographicsFaceShape ?? null,
+      ethnicity: existingDemographics.ethnicity ?? null,
+      ethnicityConfidence: existingDemographics.ethnicityConfidence ?? null,
+      skinType: existingDemographics.skinType ?? null,
+      skinTypeConfidence: existingDemographics.skinTypeConfidence ?? null,
+      fitzpatrickType: existingDemographics.fitzpatrickType ?? null,
+      hairType: existingDemographics.hairType ?? null,
+      hairTypeConfidence: existingDemographics.hairTypeConfidence ?? null,
+      // Priority: DB columns -> demographics JSON -> legacy signature fallback -> null
+      faceShape: dbFaceShape ?? demographicsFaceShape ?? fallbackSignatureFaceShape ?? null,
       faceShapeConfidence: dbFaceShapeConfidence ?? demographicsFaceShapeConfidence ?? null,
       faceShapeMeasurements: dbFaceShapeMeasurements ?? demographicsFaceShapeMeasurements,
-      explanation: existingDemographics.explanation || null,
-      reviewRecommended: existingDemographics.reviewRecommended || false
+      explanation: existingDemographics.explanation ?? null,
+      reviewRecommended: existingDemographics.reviewRecommended ?? false,
     };
 
     console.log('[ReportDetail] Demographics merge:', {
       dbFaceShape,
       demographicsFaceShape,
+      fallbackSignatureFaceShape,
       finalFaceShape: mergedDemographics.faceShape,
-      reportId: report?.id
+      reportId: report?.id,
     });
 
-    // Return null if all fields are null/undefined (empty object)
-    const hasData = mergedDemographics.faceShape ||
-                    mergedDemographics.ethnicity ||
-                    mergedDemographics.skinType ||
-                    mergedDemographics.fitzpatrickType ||
-                    mergedDemographics.hairType ||
-                    mergedDemographics.faceShapeMeasurements;
+    // Return null only when truly no structured data exists (including no faceShape)
+    const hasData =
+      mergedDemographics.faceShape ||
+      mergedDemographics.ethnicity ||
+      mergedDemographics.skinType ||
+      mergedDemographics.fitzpatrickType ||
+      mergedDemographics.hairType ||
+      mergedDemographics.faceShapeMeasurements ||
+      mergedDemographics.explanation;
 
     return hasData ? mergedDemographics : null;
   }, [analysisResults, report]);
@@ -215,12 +230,12 @@ export function ReportDetail() {
 
     // Handle combined analysis
     if (isCombinedAnalysis(analysisResults)) {
-      const combined = analysisResults as { legacy: AnalysisResult; signature: SignatureAnalysis };
-      if (combined.legacy) {
-        return buildAdaptivePlaybook(combined.legacy);
+      const { legacy, signature } = analysisResults as unknown as { legacy: AnalysisResult | null; signature: SignatureAnalysis | null };
+      if (legacy) {
+        return buildAdaptivePlaybook(legacy);
       }
-      if (combined.signature) {
-        return buildAdaptivePlaybookFromSignature(combined.signature);
+      if (signature) {
+        return buildAdaptivePlaybookFromSignature(signature);
       }
       return null;
     }
@@ -562,7 +577,7 @@ export function ReportDetail() {
         <LandmarkVisualization
           imageUrl={report.image_url}
           landmarks={faceLandmarks}
-          faceShape={reportDemographics?.faceShape}
+          faceShape={reportDemographics?.faceShape || undefined}
           onClose={() => setShowLandmarkViz(false)}
         />
       )}
