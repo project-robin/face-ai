@@ -478,12 +478,13 @@ export function ResultsPage() {
       saveInitiated: saveInitiatedRef.current,
       reportId: !!reportId,
     });
-    // Auto-save results to database if user is logged in
-    // CRITICAL: Use saveInitiatedRef to prevent React StrictMode from causing duplicate saves
-    // This ensures saveResults() is only called once per unique analysis result
-    if (user && analysisResults && !saved && !saving && !saveInitiatedRef.current && !reportId) {
+    // Auto-save/update results to database if user is logged in
+    // CRITICAL FIX: Removed !reportId condition to allow updates when reportId exists
+    // This ensures MediaPipe face shape data gets saved via UPDATE
+    // Use saveInitiatedRef to prevent React StrictMode from causing duplicate saves
+    if (user && analysisResults && !saved && !saving && !saveInitiatedRef.current) {
       saveInitiatedRef.current = true;
-      console.log('[ResultsPage] Initiating save for analysis');
+      console.log('[ResultsPage] Initiating save/update for analysis, reportId:', reportId || 'none');
       saveResults();
     }
   }, [user, analysisResults, saved, saving, reportId]);
