@@ -112,7 +112,9 @@ export function ResultsPage() {
   // Track previous results to detect when new analysis arrives
   const previousResultsRef = useRef<AnalysisResult | null>(null);
 
-  const [saved, setSaved] = useState(Boolean(reportId));
+  // CRITICAL FIX: Always initialize saved as false to allow MediaPipe data updates
+  // Even if reportId exists, we need to update it with MediaPipe face shape data
+  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedReportId, setSavedReportId] = useState<string | null>(reportId);
