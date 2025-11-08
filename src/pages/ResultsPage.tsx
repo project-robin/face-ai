@@ -511,13 +511,6 @@ export function ResultsPage() {
     console.log('[ResultsPage] saveResults function entered.');
     if (!user || !analysisResults || saved || saving) return;
 
-    // If reportId already exists, treat as saved (avoid duplicate inserts)
-    if (reportId) {
-      setSaved(true);
-      setSavedReportId(reportId);
-      return;
-    }
-
     setSaving(true);
     setSaveError(null);
 
@@ -543,8 +536,10 @@ export function ResultsPage() {
 
       // Log the data just before saving
       console.log('[ResultsPage] Saving report with:', {
+        reportId,
         finalDemographics,
         mergedForSnapshot,
+        faceShape: mergedForSnapshot?.faceShape,
       });
 
       // Build canonical snapshot exactly matching what ResultsPage will show
@@ -580,34 +575,66 @@ export function ResultsPage() {
         };
       }
 
-      const { data, error: saveError } = await reportsService.saveReport(user.id, {
-        overall_score: overallScore,
-        percentile,
-        attractiveness_score: attractivenessScore,
-        facial_harmony: facialHarmony,
-        skin_quality: skinQuality,
-        analysis_data: analysisDataToSave,
-        playbook_data: snapshot.playbook,
-        image_url: snapshot.imageUrl ?? undefined,
-        face_shape: snapshot.faceShape ?? undefined,
-        face_shape_confidence: snapshot.faceShapeConfidence ?? undefined,
-        face_shape_measurements: snapshot.faceShapeMeasurements ?? undefined,
-        face_shape_landmarks: snapshot.faceShapeLandmarks ?? undefined,
-      });
+      // CRITICAL FIX: If reportId exists, UPDATE instead of INSERT
+      // This ensures MediaPipe face shape data gets saved to the database columns
+      if (reportId) {
+        console.log('[ResultsPage] Updating existing report:', reportId);
+        const { data, error: updateError } = await reportsService.updateReport(reportId, user.id, {
+          overall_score: overallScore,
+          percentile,
+          attractiveness_score: attractivenessScore,
+          facial_harmony: facialHarmony,
+          skin_quality: skinQuality,
+          analysis_data: analysisDataToSave,
+          playbook_data: snapshot.playbook,
+          face_shape: snapshot.faceShape ?? undefined,
+          face_shape_confidence: snapshot.faceShapeConfidence ?? undefined,
+          face_shape_measurements: snapshot.faceShapeMeasurements ?? undefined,
+          face_shape_landmarks: snapshot.faceShapeLandmarks ?? undefined,
+        });
 
-      if (saveError) {
-        console.error('[ResultsPage] Failed to save report to database:', saveError);
-        throw new Error(`Failed to save analysis results: ${saveError.message || 'Unknown error'}`);
+        if (updateError) {
+          console.error('[ResultsPage] Failed to update report:', updateError);
+          throw new Error(`Failed to update analysis results: ${updateError.message || 'Unknown error'}`);
+        }
+
+        console.log('[ResultsPage] Report updated with MediaPipe face shape:', {
+          reportId,
+          faceShape: snapshot.faceShape,
+          confidence: snapshot.faceShapeConfidence,
+        });
+      } else {
+        // No reportId exists - create new report (shouldn't happen in normal flow)
+        console.log('[ResultsPage] Creating new report (unexpected path)');
+        const { data, error: saveError } = await reportsService.saveReport(user.id, {
+          overall_score: overallScore,
+          percentile,
+          attractiveness_score: attractivenessScore,
+          facial_harmony: facialHarmony,
+          skin_quality: skinQuality,
+          analysis_data: analysisDataToSave,
+          playbook_data: snapshot.playbook,
+          image_url: snapshot.imageUrl ?? undefined,
+          face_shape: snapshot.faceShape ?? undefined,
+          face_shape_confidence: snapshot.faceShapeConfidence ?? undefined,
+          face_shape_measurements: snapshot.faceShapeMeasurements ?? undefined,
+          face_shape_landmarks: snapshot.faceShapeLandmarks ?? undefined,
+        });
+
+        if (saveError) {
+          console.error('[ResultsPage] Failed to save report to database:', saveError);
+          throw new Error(`Failed to save analysis results: ${saveError.message || 'Unknown error'}`);
+        }
+
+        if (data?.id) {
+          setSavedReportId(data.id);
+          setReportId(data.id);
+          console.log('[ResultsPage] Report saved with canonical snapshot ID:', data.id);
+        }
       }
 
       setSaved(true);
-      if (data?.id) {
-        setSavedReportId(data.id);
-        setReportId(data.id);
-        console.log('[ResultsPage] Report saved with canonical snapshot ID:', data.id);
-      } else {
-        console.warn('[ResultsPage] Report saved but no ID returned');
-      }
+      console.log('[ResultsPage] Report save/update complete');
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : 'Failed to save analysis results';

@@ -231,7 +231,8 @@ export const SignatureAnalysisSchema = z.object({
   enhancementOpportunities: z.array(EnhancementSchema).describe('Opportunities to unlock potential'),
   styleRecommendations: StyleRecommendationsSchema.describe('Fashion and grooming guidance'),
   celebInspirations: z.array(z.string()).describe('Celebrity style inspirations'),
-  confidenceBoost: z.string().describe('Personalized affirmation message')
+  confidenceBoost: z.string().describe('Personalized affirmation message'),
+  faceShape: z.string().optional().nullable().describe('Face shape classification (populated from MediaPipe when available)')
 });
 
 /**

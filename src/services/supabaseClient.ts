@@ -214,6 +214,34 @@ export const reportsService = {
     return { data, error };
   },
 
+  // Update existing report with face shape and other data
+  updateReport: async (
+    reportId: string,
+    userId: string,
+    updateData: {
+      overall_score?: number;
+      percentile?: number;
+      attractiveness_score?: number;
+      facial_harmony?: number;
+      skin_quality?: number;
+      analysis_data?: any;
+      playbook_data?: any;
+      face_shape?: string;
+      face_shape_confidence?: number;
+      face_shape_measurements?: any;
+      face_shape_landmarks?: any;
+    }
+  ) => {
+    const { data, error } = await supabase
+      .from('analysis_reports')
+      .update(updateData)
+      .eq('id', reportId)
+      .eq('user_id', userId)
+      .select()
+      .single();
+    return { data, error };
+  },
+
   // Get user's reports
   getUserReports: async (userId: string, limit = 10) => {
     const { data, error } = await supabase
