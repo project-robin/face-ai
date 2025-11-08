@@ -19,6 +19,7 @@ import type { AdaptivePlaybook } from '../types/playbook';
 import type { AnalysisResult } from '../services/geminiService';
 import type { SignatureAnalysis } from '../types/signature';
 import type { DemographicDetection } from '../services/demographicsService';
+import { resolveFaceShape, mergeFaceShapeIntoDemographics } from '../utils/faceShapeResolver';
 
 type TabType = 'analysis' | 'signature' | 'playbook' | 'transformation' | 'timeline' | 'products' | 'community' | 'forecast';
 
@@ -138,58 +139,40 @@ export function ReportDetail() {
   const analysisResults = report?.analysis_data as AnalysisResult | null;
   const savedPlaybook: AdaptivePlaybook | null = report?.playbook_data;
   
-  // CRITICAL: Merge database face_shape columns with demographics from analysis_data
-  // Single source of truth rules:
-  // 1) Database face_shape* columns (MediaPipe-derived) are authoritative when present.
-  // 2) Otherwise fall back to analysis_data.demographics.faceShape (from canonical snapshot).
-  // 3) For legacy/partial rows ONLY, fall back to signature.faceShape for display, to match Results.
+  // CRITICAL: Use centralized face shape resolver for consistency with ResultsPage
+  // This ensures Report screen ALWAYS shows the same face shape as Result screen
   const reportDemographics = useMemo(() => {
     if (!analysisResults && !report) return null;
 
     const existingDemographics = (analysisResults?.demographics || {}) as Partial<DemographicDetection>;
 
-    // Authoritative DB columns written by ResultsPage.saveResults via buildReportSnapshot
-    const dbFaceShape = report?.face_shape ?? null;
-    const dbFaceShapeConfidence = report?.face_shape_confidence ?? null;
-    const dbFaceShapeMeasurements = report?.face_shape_measurements;
+    // Extract signature for fallback resolution
+    const { signature } = extractAnalysisFormat(analysisResults);
 
-    // Fallback from persisted demographics JSON
-    const demographicsFaceShape = existingDemographics.faceShape ?? null;
-    const demographicsFaceShapeConfidence = existingDemographics.faceShapeConfidence ?? null;
-    const demographicsFaceShapeMeasurements = existingDemographics.faceShapeMeasurements;
+    // Use centralized resolver - single source of truth
+    const resolvedFaceShape = resolveFaceShape({
+      dbColumns: {
+        face_shape: report?.face_shape,
+        face_shape_confidence: report?.face_shape_confidence,
+        face_shape_measurements: report?.face_shape_measurements,
+      },
+      demographics: existingDemographics as DemographicDetection,
+      signature: signature ?? undefined,
+      analysisData: analysisResults,
+    });
 
-    // Legacy-safe fallback: if neither DB nor demographics have faceShape,
-    // but signature.faceShape exists, use it for DISPLAY ONLY to keep
-    // Report view consistent with Results for older/partial records.
-    let fallbackSignatureFaceShape: string | null = null;
-    if (!dbFaceShape && !demographicsFaceShape && analysisResults) {
-      const { signature } = extractAnalysisFormat(analysisResults);
-      if (signature?.faceShape && typeof signature.faceShape === 'string') {
-        fallbackSignatureFaceShape = signature.faceShape;
-      }
-    }
+    // Merge resolved face shape with demographics
+    const mergedDemographics = mergeFaceShapeIntoDemographics(
+      existingDemographics as DemographicDetection,
+      resolvedFaceShape
+    );
 
-    const mergedDemographics: DemographicDetection = {
-      ethnicity: existingDemographics.ethnicity ?? null,
-      ethnicityConfidence: existingDemographics.ethnicityConfidence ?? null,
-      skinType: existingDemographics.skinType ?? null,
-      skinTypeConfidence: existingDemographics.skinTypeConfidence ?? null,
-      fitzpatrickType: existingDemographics.fitzpatrickType ?? null,
-      hairType: existingDemographics.hairType ?? null,
-      hairTypeConfidence: existingDemographics.hairTypeConfidence ?? null,
-      // Priority: DB columns -> demographics JSON -> legacy signature fallback -> null
-      faceShape: dbFaceShape ?? demographicsFaceShape ?? fallbackSignatureFaceShape ?? null,
-      faceShapeConfidence: dbFaceShapeConfidence ?? demographicsFaceShapeConfidence ?? null,
-      faceShapeMeasurements: dbFaceShapeMeasurements ?? demographicsFaceShapeMeasurements,
-      explanation: existingDemographics.explanation ?? null,
-      reviewRecommended: existingDemographics.reviewRecommended ?? false,
-    };
-
-    console.log('[ReportDetail] Demographics merge:', {
-      dbFaceShape,
-      demographicsFaceShape,
-      fallbackSignatureFaceShape,
-      finalFaceShape: mergedDemographics.faceShape,
+    console.log('[ReportDetail] Face shape resolution:', {
+      dbFaceShape: report?.face_shape,
+      demographicsFaceShape: existingDemographics.faceShape,
+      signatureFaceShape: signature?.faceShape,
+      resolvedFaceShape: resolvedFaceShape.faceShape,
+      source: resolvedFaceShape.source,
       reportId: report?.id,
     });
 

@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Sparkles, Zap, Palette, Scissors, Droplet } from 'lucide-react';
 import { SignatureAnalysis } from '../../types/signature';
 import type { DemographicDetection } from '../../services/demographicsService';
+import { resolveFaceShape } from '../../utils/faceShapeResolver';
 
 interface StyleIntelligenceHeaderProps {
   signature: SignatureAnalysis | null;
@@ -10,6 +11,12 @@ interface StyleIntelligenceHeaderProps {
 
 export function StyleIntelligenceHeader({ signature, demographics }: StyleIntelligenceHeaderProps) {
   if (!signature) return null;
+
+  // Use centralized face shape resolver for consistency
+  const resolvedFaceShape = resolveFaceShape({
+    demographics: demographics ?? undefined,
+    signature: signature ?? undefined,
+  });
 
   return (
     <motion.div
@@ -42,7 +49,7 @@ export function StyleIntelligenceHeader({ signature, demographics }: StyleIntell
           <div className="glass-card-sage p-4">
             <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Face Shape</p>
             <p className="text-lg font-normal text-black capitalize">
-              {demographics?.faceShape || signature.faceShape || 'Not detected'}
+              {resolvedFaceShape.faceShape || 'Not detected'}
             </p>
           </div>
 

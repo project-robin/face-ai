@@ -2,6 +2,7 @@ import type { AnalysisResult } from '../services/geminiService';
 import type { DemographicDetection } from '../services/demographicsService';
 import type { SignatureAnalysis } from '../types/signature';
 import type { AdaptivePlaybook } from '../types/playbook';
+import { resolveFaceShape, mergeFaceShapeIntoDemographics } from '../utils/faceShapeResolver';
 
 // Combined analysis may be:
 // - pure legacy (AnalysisResult)
@@ -203,7 +204,29 @@ export function buildReportSnapshot(params: {
   const { userId, analysis, demographics, playbook, imageUrl, faceLandmarks } = params;
 
   const combined = extractAnalysisFormat(analysis);
-  const canonical = demographics ? (demographics as CanonicalDemographics) : null;
+  
+  // CRITICAL: Use centralized face shape resolver to ensure consistency
+  // This guarantees that the saved demographics will always have the face shape,
+  // even if it comes from signature as a fallback
+  const resolvedFaceShape = resolveFaceShape({
+    demographics: demographics ?? undefined,
+    signature: combined.signature ?? undefined,
+    analysisData: analysis,
+  });
+
+  // Merge resolved face shape into demographics to ensure it's always present
+  const canonical = mergeFaceShapeIntoDemographics(
+    demographics,
+    resolvedFaceShape
+  );
+
+  console.log('[buildReportSnapshot] Face shape resolution:', {
+    inputDemographicsFaceShape: demographics?.faceShape,
+    signatureFaceShape: combined.signature?.faceShape,
+    resolvedFaceShape: resolvedFaceShape.faceShape,
+    resolvedSource: resolvedFaceShape.source,
+    finalCanonicalFaceShape: canonical.faceShape,
+  });
 
   return {
     userId,
@@ -214,9 +237,9 @@ export function buildReportSnapshot(params: {
     demographics: canonical,
     playbook: playbook || null,
     imageUrl: imageUrl ?? null,
-    faceShape: canonical?.faceShape ?? null,
-    faceShapeConfidence: canonical?.faceShapeConfidence ?? null,
-    faceShapeMeasurements: canonical?.faceShapeMeasurements,
+    faceShape: canonical.faceShape ?? null,
+    faceShapeConfidence: canonical.faceShapeConfidence ?? null,
+    faceShapeMeasurements: canonical.faceShapeMeasurements,
     faceShapeLandmarks: faceLandmarks && faceLandmarks.length > 0 ? faceLandmarks : undefined,
   };
 }
