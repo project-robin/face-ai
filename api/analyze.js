@@ -38,7 +38,7 @@ export default async function handler(req, res) {
     // Authenticate user
     const user = await authenticateUser(req);
 
-    const { imageData, mimeType } = req.body;
+    const { imageData, mimeType, faceData } = req.body ?? {};
 
     if (!imageData || !mimeType) {
       return res.status(400).json({ 

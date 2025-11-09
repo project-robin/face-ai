@@ -10,7 +10,7 @@
  * - GET  /api/utils/quota-status
  */
 
-import { supabase, authenticateUserMiddleware } from '../shared/auth/supabaseAuth.js';
+import { supabase, authenticateUser, authenticateUserMiddleware } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
 import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
@@ -66,6 +66,32 @@ export default async function handler(req, res) {
  * Handle demographic detection
  * POST /api/utils?action=detect-demographics
  */
+async function requireAuthenticatedUser(req, res) {
+  try {
+    const user = await authenticateUser(req);
+    return { user };
+  } catch (error) {
+    if (error.message === 'AUTH_REQUIRED') {
+      res.status(401).json({
+        error: 'Authentication required',
+        code: 'AUTH_REQUIRED'
+      });
+    } else if (error.message === 'INVALID_TOKEN') {
+      res.status(401).json({
+        error: 'Invalid or expired token',
+        code: 'INVALID_TOKEN'
+      });
+    } else {
+      res.status(500).json({
+        error: 'Authentication failed',
+        code: 'AUTH_FAILED'
+      });
+    }
+
+    return { error: true };
+  }
+}
+
 async function handleDetectDemographics(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed', code: 'METHOD_NOT_ALLOWED' });
@@ -73,13 +99,8 @@ async function handleDetectDemographics(req, res) {
 
   try {
     // Authenticate user
-    const authResult = await authenticateUserMiddleware(req);
-    if (!authResult.authenticated) {
-      return res.status(401).json({
-        error: authResult.error || 'Authentication required',
-        code: 'UNAUTHORIZED'
-      });
-    }
+    const auth = await requireAuthenticatedUser(req, res);
+    if (auth.error) return;
 
     const { imageData, mimeType } = req.body;
 
@@ -133,13 +154,8 @@ async function handleMergeFaceShape(req, res) {
 
   try {
     // Authenticate user
-    const authResult = await authenticateUserMiddleware(req);
-    if (!authResult.authenticated) {
-      return res.status(401).json({
-        error: authResult.error || 'Authentication required',
-        code: 'UNAUTHORIZED'
-      });
-    }
+    const auth = await requireAuthenticatedUser(req, res);
+    if (auth.error) return;
 
     // Validate request body
     const validationResult = FaceShapeMergeRequestSchema.safeParse(req.body);
@@ -168,7 +184,7 @@ async function handleMergeFaceShape(req, res) {
       });
     }
 
-    if (report.user_id !== authResult.user.id) {
+    if (report.user_id !== auth.user.id) {
       return res.status(403).json({
         error: 'Unauthorized access to report',
         code: 'FORBIDDEN'
@@ -227,19 +243,14 @@ async function handleQuotaStatus(req, res) {
 
   try {
     // Authenticate user
-    const authResult = await authenticateUserMiddleware(req);
-    if (!authResult.authenticated) {
-      return res.status(401).json({
-        error: authResult.error || 'Authentication required',
-        code: 'UNAUTHORIZED'
-      });
-    }
+    const auth = await requireAuthenticatedUser(req, res);
+    if (auth.error) return;
 
     // Count user's analyses
     const { count, error } = await supabase
       .from('analysis_reports')
       .select('*', { count: 'exact', head: true })
-      .eq('user_id', authResult.user.id);
+      .eq('user_id', auth.user.id);
 
     if (error) {
       console.error('[UTILS-QUOTA] Error counting analyses:', error);
