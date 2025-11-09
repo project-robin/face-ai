@@ -365,6 +365,10 @@ app.get('/health', (req, res) => {
 // API Routes
 app.use('/api', apiLimiter);
 
+// Mount style-recommendations API (Vercel serverless function)
+import styleRecommendationsHandler from '../api/style-recommendations.js';
+app.post('/api/style-recommendations', authenticateUserMiddleware, styleRecommendationsHandler);
+
 const contactSchema = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(160),
@@ -465,8 +469,8 @@ app.post('/api/check-quality', authenticateUserMiddleware, qualityCheckLimiter, 
       });
     }
 
-    // Validate image data
-    validateImageData(imageData);
+    // Validate image data (throw mode for backward compatibility)
+    validateImageData(imageData, true);
     
     // Strip EXIF metadata and sanitize image
     console.log('[SECURITY] Stripping EXIF metadata from quality check image');
@@ -761,8 +765,8 @@ app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req
       });
     }
 
-    // Validate image data
-    validateImageData(imageData);
+    // Validate image data (throw mode for backward compatibility)
+    validateImageData(imageData, true);
     
     // Strip EXIF metadata and sanitize image
     console.log('[SECURITY] Stripping EXIF metadata from analysis image');
@@ -919,8 +923,8 @@ app.post('/api/generate-transformation', authenticateUserMiddleware, transformat
       });
     }
     
-    // Validate image data
-    validateImageData(imageData);
+    // Validate image data (throw mode for backward compatibility)
+    validateImageData(imageData, true);
     
     let creditsRemaining = null;
     const creditsUnlimited = disableTransformationLimits;

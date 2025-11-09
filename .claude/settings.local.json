@@ -75,13 +75,30 @@
       "Bash(cat src/types/faceShape.ts)",
       "Bash(cat src/shared/reportSnapshot.ts)",
       "Bash(cat src/services/faceShapeService.ts)",
-      "Bash(cat src/services/demographicsService.ts)"
+      "Bash(cat src/services/demographicsService.ts)",
+      "mcp__supabase__get_logs",
+      "mcp__supabase__apply_migration",
+      "mcp__chrome-devtools__press_key",
+      "Bash(tree -L 3 -I 'node_modules|dist|.git' src/)",
+      "Bash(netstat -tuln)",
+      "Bash(cd /d/building apps/face ai/face-ai-dev/backend)",
+      "Bash(cat server.log)",
+      "Bash(cat /tmp/backend.log)",
+      "Bash(node -c ../api/style-recommendations.js)",
+      "Bash(node -c server.js)",
+      "Bash(curl -X POST http://localhost:3001/api/style-recommendations -H \"Content-Type: application/json\" -H \"Authorization: Bearer test\" -d '{\"\"\"\"imageData\"\"\"\":\"\"\"\"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==\"\"\"\",\"\"\"\"mimeType\"\"\"\":\"\"\"\"image/png\"\"\"\",\"\"\"\"requestType\"\"\"\":\"\"\"\"outfit\"\"\"\"}')",
+      "Bash(curl -X POST http://localhost:3001/api/style-recommendations -H \"Content-Type: application/json\" -H \"Authorization: Bearer test\" -d @-)",
+      "Bash(node -e \"import(''''@google/genai'''').then(m => console.log(Object.keys(m).join(''''\\n'''')))\")",
+      "Bash(node -e \"import(''@google/genai'').then(m => console.log(Object.keys(m).filter(k => k.toLowerCase().includes(''gen'') || k.toLowerCase().includes(''ai'')).join(''\\n'')))\")"
     ]
   },
   "enableAllProjectMcpServers": true,
   "enabledMcpjsonServers": [
     "shadcn",
     "chrome-devtools",
-    "sequential-thinking"
+    "sequential-thinking",
+    "deepwiki",
+    "vercel",
+    "supabase"
   ]
 }

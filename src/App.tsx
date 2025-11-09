@@ -7,6 +7,7 @@ import { UserProfile } from './pages/UserProfile';
 import { ReportDetail } from './pages/ReportDetail';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { WeeklyCheckIn } from './pages/WeeklyCheckIn';
+import { StyleCheckPage } from './pages/StyleCheckPage';
 import { Login } from './components/Login';
 import { Signup } from './components/Signup';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -68,6 +69,9 @@ function Navigation() {
               <>
                 <Link to="/analysis" className="text-sm font-normal text-neutral-700 hover:text-black transition-colors focus-ring rounded-lg px-3 py-2">
                   Analyze
+                </Link>
+                <Link to="/style-check" className="text-sm font-normal text-neutral-700 hover:text-black transition-colors focus-ring rounded-lg px-3 py-2">
+                  Style Check
                 </Link>
                 <Link to="/profile" className="text-sm font-normal text-neutral-700 hover:text-black transition-colors flex items-center gap-2 focus-ring rounded-lg px-3 py-2">
                   <User className="w-4 h-4" />
@@ -141,6 +145,7 @@ function AppContent() {
           <Route path="/analysis" element={<ProtectedRoute><DirectAnalysisPage /></ProtectedRoute>} />
           <Route path="/analyzing" element={<ProtectedRoute><AnalyzingPage /></ProtectedRoute>} />
           <Route path="/results" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />
+          <Route path="/style-check" element={<ProtectedRoute><StyleCheckPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
           <Route path="/report/:reportId" element={<ProtectedRoute><ReportDetail /></ProtectedRoute>} />
           <Route path="/check-in/:reportId" element={<ProtectedRoute><WeeklyCheckIn /></ProtectedRoute>} />
