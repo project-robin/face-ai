@@ -38,7 +38,10 @@ export default async function handler(req, res) {
     // Authenticate user
     const user = await authenticateUser(req);
 
-    const { imageData, mimeType, faceData } = req.body ?? {};
+    const requestBody = req.body ?? {};
+    const imageData = requestBody.imageData;
+    const mimeType = requestBody.mimeType;
+    const faceDataFromRequest = requestBody.faceData ?? null;
 
     if (!imageData || !mimeType) {
       return res.status(400).json({ 
@@ -102,6 +105,7 @@ export default async function handler(req, res) {
 
     // Inject user profile into prompt for personalized analysis
     const personalizedPrompt = injectProfileIntoPrompt(COMBINED_ANALYSIS_PROMPT, userProfile);
+    const faceData = faceDataFromRequest;
 
     // Pull grounded context from Gemini File Search (RAG) if store configured
     const storeName = process.env.STYLE_GUIDES_STORE_NAME || process.env.FILE_SEARCH_STORE_ID;
