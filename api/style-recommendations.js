@@ -69,13 +69,17 @@ export default async function handler(req, res) {
     }
 
     // Step 3: Get File Search Store name
-    const storeName = process.env.STYLE_GUIDES_STORE_NAME;
+    const storeName = process.env.STYLE_GUIDES_STORE_NAME || process.env.FILE_SEARCH_STORE_ID;
     if (!storeName) {
-      console.error('[STYLE-RECS] STYLE_GUIDES_STORE_NAME not configured');
+      console.error('[STYLE-RECS] File search store env vars missing (STYLE_GUIDES_STORE_NAME or FILE_SEARCH_STORE_ID)');
       return res.status(503).json({
         error: 'Style recommendation service not configured. Please contact support.',
         code: 'SERVICE_NOT_CONFIGURED'
       });
+    }
+
+    if (!process.env.STYLE_GUIDES_STORE_NAME && process.env.FILE_SEARCH_STORE_ID) {
+      console.warn('[STYLE-RECS] Using legacy FILE_SEARCH_STORE_ID env variable for file search store');
     }
 
     // Step 4: Get user context (DNA analysis + style profile)

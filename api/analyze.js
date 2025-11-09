@@ -6,6 +6,7 @@ import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetec
 import { callGeminiSignatureAnalysisSDK, callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
 import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
+import { queryWithFileSearch } from '../shared/gemini/geminiFileSearchClient.js';
 
 const STORAGE_BUCKET = 'analysis-photos';
 
@@ -102,10 +103,51 @@ export default async function handler(req, res) {
     // Inject user profile into prompt for personalized analysis
     const personalizedPrompt = injectProfileIntoPrompt(COMBINED_ANALYSIS_PROMPT, userProfile);
 
+    // Pull grounded context from Gemini File Search (RAG) if store configured
+    const storeName = process.env.STYLE_GUIDES_STORE_NAME || process.env.FILE_SEARCH_STORE_ID;
+    let fileSearchContext = null;
+
+    if (!storeName) {
+      console.warn('[ANALYSIS] File Search: store env vars missing (STYLE_GUIDES_STORE_NAME or FILE_SEARCH_STORE_ID) – skipping RAG context');
+    } else {
+      try {
+        console.log('[ANALYSIS] File Search: requesting grounded context', {
+          storeName,
+          hasUserProfile: !!userProfile,
+          hasFaceData: !!faceData
+        });
+
+        const ragPrompt = `Provide the most relevant facial aesthetics principles, grooming guidance, and evidence-backed improvement recommendations from our style guides that can support an AI facial analysis. Focus on information that helps evaluate facial structure, grooming, and style decisions. User context: ${JSON.stringify({ demographics: userProfile, faceData })}`;
+
+        fileSearchContext = await queryWithFileSearch({
+          prompt: ragPrompt,
+          storeName,
+          imageData: sanitizedBase64,
+          mimeType: sanitizedMimeType
+        });
+
+        const snippet = fileSearchContext?.text?.slice(0, 240) || '';
+        console.log('[ANALYSIS] ✅ File Search context fetched', {
+          citationCount: fileSearchContext?.citations?.length || 0,
+          model: fileSearchContext?.model,
+          textPreview: snippet.replace(/\s+/g, ' ').trim()
+        });
+      } catch (ragError) {
+        console.warn('[ANALYSIS] File Search lookup failed – continuing without RAG context', {
+          message: ragError.message,
+          stack: ragError.stack
+        });
+      }
+    }
+
+    const promptWithContext = fileSearchContext?.text
+      ? `${personalizedPrompt}\n\n# FILE SEARCH CONTEXT\n${fileSearchContext.text}\n\nUse the cited insights above (with citations) when crafting your clinical and signature analysis.`
+      : personalizedPrompt;
+
     // Call Gemini API using Vercel AI SDK (type-safe with Zod validation)
     // Using combined analysis (legacy + signature) for comprehensive results
     const analysisResult = await callGeminiSignatureAnalysisSDK({
-      prompt: personalizedPrompt,
+      prompt: promptWithContext,
       imageData: sanitizedBase64,
       mimeType: sanitizedMimeType
     });
@@ -124,6 +166,13 @@ export default async function handler(req, res) {
     const enrichedAnalysis = {
       ...analysisResult,
       demographics,
+      fileSearchContext: fileSearchContext
+        ? {
+            summary: fileSearchContext.text,
+            citations: fileSearchContext.citations,
+            model: fileSearchContext.model,
+          }
+        : null,
     };
 
     // Persist report so it exists even if client navigation is interrupted
