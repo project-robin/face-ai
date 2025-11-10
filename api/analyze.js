@@ -3,10 +3,11 @@ import { authenticateUser, supabase } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { COMBINED_ANALYSIS_PROMPT } from '../shared/prompts/combinedAnalysisPrompt.js';
 import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
-import { callGeminiSignatureAnalysisSDK, callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
+import { callGeminiCombinedAnalysis, callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
 import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
 import { queryWithFileSearch } from '../shared/gemini/geminiFileSearchClient.js';
+import { normalizeFaceGeometry, faceGeometryToPromptString } from '../shared/mediapipe/faceGeometryFormatter.js';
 
 const STORAGE_BUCKET = 'analysis-photos';
 
@@ -104,79 +105,86 @@ export default async function handler(req, res) {
     }
 
     // Inject user profile into prompt for personalized analysis
-    const personalizedPrompt = injectProfileIntoPrompt(COMBINED_ANALYSIS_PROMPT, userProfile);
-    const faceData = faceDataFromRequest;
+    let personalizedPrompt = injectProfileIntoPrompt(COMBINED_ANALYSIS_PROMPT, userProfile);
+    const normalizedGeometry = normalizeFaceGeometry(faceDataFromRequest);
 
-    // Pull grounded context from Gemini File Search (RAG) if store configured
-    const storeName = process.env.STYLE_GUIDES_STORE_NAME || process.env.FILE_SEARCH_STORE_ID;
-    let fileSearchContext = null;
+    const promptFaceData = normalizedGeometry
+      ? faceGeometryToPromptString(normalizedGeometry)
+      : 'null';
+    personalizedPrompt = personalizedPrompt.replace('{{FACE_DATA}}', promptFaceData);
 
-    if (!storeName) {
-      console.warn('[ANALYSIS] File Search: store env vars missing (STYLE_GUIDES_STORE_NAME or FILE_SEARCH_STORE_ID) – skipping RAG context');
+    // Enable file search tool for grounded analysis
+    // The file search tool is now passed directly to the model (not a separate API call)
+    // This enables automatic retrieval and citation in a single API call
+    const fileSearchEnabled = !!(
+      process.env.STYLE_GUIDES_STORE_NAME && 
+      process.env.FILE_SEARCH_ENABLED !== 'false'
+    );
+
+    if (fileSearchEnabled) {
+      console.log('[ANALYSIS] File Search tool enabled - responses will be grounded in style guides');
     } else {
-      try {
-        console.log('[ANALYSIS] File Search: requesting grounded context', {
-          storeName,
-          hasUserProfile: !!userProfile,
-          hasFaceData: !!faceData
-        });
-
-        const ragPrompt = `Provide the most relevant facial aesthetics principles, grooming guidance, and evidence-backed improvement recommendations from our style guides that can support an AI facial analysis. Focus on information that helps evaluate facial structure, grooming, and style decisions. User context: ${JSON.stringify({ demographics: userProfile, faceData })}`;
-
-        fileSearchContext = await queryWithFileSearch({
-          prompt: ragPrompt,
-          storeName,
-          imageData: sanitizedBase64,
-          mimeType: sanitizedMimeType
-        });
-
-        const snippet = fileSearchContext?.text?.slice(0, 240) || '';
-        console.log('[ANALYSIS] ✅ File Search context fetched', {
-          citationCount: fileSearchContext?.citations?.length || 0,
-          model: fileSearchContext?.model,
-          textPreview: snippet.replace(/\s+/g, ' ').trim()
-        });
-      } catch (ragError) {
-        console.warn('[ANALYSIS] File Search lookup failed – continuing without RAG context', {
-          message: ragError.message,
-          stack: ragError.stack
-        });
-      }
+      console.warn('[ANALYSIS] File Search disabled - using ungrounded analysis');
     }
 
-    const promptWithContext = fileSearchContext?.text
-      ? `${personalizedPrompt}\n\n# FILE SEARCH CONTEXT\n${fileSearchContext.text}\n\nUse the cited insights above (with citations) when crafting your clinical and signature analysis.`
-      : personalizedPrompt;
+    // Prompt already instructs model to use file search tool
+    // No need for separate RAG call - tool is passed to model in callGeminiCombinedAnalysis
 
     // Call Gemini API using Vercel AI SDK (type-safe with Zod validation)
     // Using combined analysis (legacy + signature) for comprehensive results
-    const analysisResult = await callGeminiSignatureAnalysisSDK({
-      prompt: promptWithContext,
+    const combinedResult = await callGeminiCombinedAnalysis({
+      prompt: personalizedPrompt,
       imageData: sanitizedBase64,
-      mimeType: sanitizedMimeType
+      mimeType: sanitizedMimeType,
+      faceGeometry: normalizedGeometry || undefined,
     });
 
+    const analysisWithGeometry = {
+      ...combinedResult,
+      faceGeometry: normalizedGeometry ?? null,
+    };
+
+    const analysisUsage = combinedResult?.__usage || null;
+    if (analysisUsage) {
+      console.log('[ANALYSIS] Gemini usage (combined analysis)', {
+        model: analysisUsage.model,
+        promptTokens: analysisUsage.promptTokens,
+        responseTokens: analysisUsage.responseTokens,
+        totalTokens: analysisUsage.totalTokens
+      });
+    }
+
     let demographics = null;
+    let demographicsUsage = null;
     try {
       demographics = await callGeminiDemographicDetectionSDK({
         prompt: DEMOGRAPHIC_DETECTION_PROMPT,
         imageData: sanitizedBase64,
         mimeType: sanitizedMimeType,
       });
+      demographicsUsage = demographics?.__usage || null;
+      if (demographicsUsage) {
+        console.log('[ANALYSIS] Gemini usage (demographic detection)', {
+          model: demographicsUsage.model,
+          promptTokens: demographicsUsage.promptTokens,
+          responseTokens: demographicsUsage.responseTokens,
+          totalTokens: demographicsUsage.totalTokens
+        });
+      }
     } catch (demographicError) {
       console.error('[API] Demographic detection failed, continuing without demographics:', demographicError);
     }
 
     const enrichedAnalysis = {
-      ...analysisResult,
+      ...analysisWithGeometry,
       demographics,
-      fileSearchContext: fileSearchContext
-        ? {
-            summary: fileSearchContext.text,
-            citations: fileSearchContext.citations,
-            model: fileSearchContext.model,
-          }
-        : null,
+      fileSearchContext: combinedResult.fileSearchContext || null,
+      groundingMetadata: combinedResult.fileSearchContext ? {
+        isGrounded: combinedResult.fileSearchContext.isGrounded || false,
+        citationCount: combinedResult.fileSearchContext.citationCount || 0,
+        citations: combinedResult.fileSearchContext.citations || [],
+        retrievedAt: new Date().toISOString()
+      } : null,
     };
 
     // Persist report so it exists even if client navigation is interrupted
@@ -236,6 +244,20 @@ export default async function handler(req, res) {
       reportId: insertedReport.id,
       imageUrl: imagePublicUrl,
       analysis: enrichedAnalysis,
+      usageSummary: {
+        analysis: analysisUsage ? {
+          model: analysisUsage.model,
+          promptTokens: analysisUsage.promptTokens,
+          responseTokens: analysisUsage.responseTokens,
+          totalTokens: analysisUsage.totalTokens
+        } : null,
+        demographics: demographicsUsage ? {
+          model: demographicsUsage.model,
+          promptTokens: demographicsUsage.promptTokens,
+          responseTokens: demographicsUsage.responseTokens,
+          totalTokens: demographicsUsage.totalTokens
+        } : null
+      }
     });
   } catch (error) {
     console.error('Analysis error:', error);

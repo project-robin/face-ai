@@ -67,7 +67,7 @@ async function detectDemographicsRequest(
     throw new Error('A reference image is required for demographic detection.');
   }
 
-  const response = await fetch(getApiUrl('/api/utils?action=detect-demographics'), {
+  const response = await fetch(getApiUrl('/api/detect-demographics'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

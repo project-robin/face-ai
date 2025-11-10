@@ -22,11 +22,11 @@ export default defineConfig({
       // Content Security Policy
       'Content-Security-Policy': [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.googletagmanager.com https://www.clarity.ms",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: https: blob:",
-        "connect-src 'self' http://localhost:3001 https://*.supabase.co https://generativelanguage.googleapis.com https://storage.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://www.googletagmanager.com https://www.clarity.ms https://www.google-analytics.com",
+        "connect-src 'self' http://localhost:3001 https://*.supabase.co https://generativelanguage.googleapis.com https://storage.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://www.google-analytics.com",
         "worker-src 'self' blob:",
       ].join('; '),
       
@@ -51,12 +51,12 @@ export default defineConfig({
     headers: {
       'Content-Security-Policy': [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.googletagmanager.com https://www.clarity.ms",
-        "script-src-elem 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.googletagmanager.com https://www.clarity.ms",
+        "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms",
+        "script-src-elem 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://storage.googleapis.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' https://fonts.gstatic.com",
         "img-src 'self' data: https: blob:",
-        "connect-src 'self' https://*.supabase.co https://storage.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://www.googletagmanager.com https://www.clarity.ms https://www.google-analytics.com",
+        "connect-src 'self' https://*.supabase.co https://storage.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://www.google-analytics.com",
         "worker-src 'self' blob:",
       ].join('; '),
       'X-Content-Type-Options': 'nosniff',

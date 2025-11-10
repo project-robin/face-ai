@@ -15,7 +15,7 @@
  * }
  */
 
-import { queryWithFileSearch } from '../shared/gemini/geminiFileSearchClient.js';
+import { generateWithFileSearch, extractCitations } from '../shared/gemini/geminiClient.js';
 import { buildStyleRecommendationPrompt } from '../shared/prompts/styleRecommendationPrompt.js';
 import { authenticateUser, supabase } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
@@ -68,21 +68,7 @@ export default async function handler(req, res) {
       });
     }
 
-    // Step 3: Get File Search Store name
-    const storeName = process.env.STYLE_GUIDES_STORE_NAME || process.env.FILE_SEARCH_STORE_ID;
-    if (!storeName) {
-      console.error('[STYLE-RECS] File search store env vars missing (STYLE_GUIDES_STORE_NAME or FILE_SEARCH_STORE_ID)');
-      return res.status(503).json({
-        error: 'Style recommendation service not configured. Please contact support.',
-        code: 'SERVICE_NOT_CONFIGURED'
-      });
-    }
-
-    if (!process.env.STYLE_GUIDES_STORE_NAME && process.env.FILE_SEARCH_STORE_ID) {
-      console.warn('[STYLE-RECS] Using legacy FILE_SEARCH_STORE_ID env variable for file search store');
-    }
-
-    // Step 4: Get user context (DNA analysis + style profile)
+    // Step 3: Get user context (DNA analysis + style profile)
     console.log('[STYLE-RECS] Fetching user context...');
     
     // Get latest analysis for DNA data
@@ -123,62 +109,65 @@ export default async function handler(req, res) {
       styleProfile: styleProfile || null
     };
 
-    // Step 5: Build AI prompt with context
+    // Step 4: Build AI prompt with context and explicit instruction
     console.log('[STYLE-RECS] Building prompt for request type:', requestType);
-    const prompt = buildStyleRecommendationPrompt(userContext, requestType);
+    const basePrompt = buildStyleRecommendationPrompt(userContext, requestType);
+    const finalPrompt = `
+      ${basePrompt}
 
-    // Step 6: Query File Search
-    console.log('[STYLE-RECS] Querying File Search...');
+      IMPORTANT: You MUST use the provided style guide documents to answer this query. 
+      Your primary goal is to find the best recommendations from the retrieved documents that match the user's profile and image.
+      Do not use your general knowledge. Ground all recommendations in the provided context.
+      Analyze the user's outfit in the image and provide specific, actionable improvements based on the style guides.
+    `;
+
+    // Step 5: Query using the modern, unified file search client
+    console.log('[STYLE-RECS] Querying with modern File Search client...');
     const startTime = Date.now();
 
-    const result = await queryWithFileSearch({
-      prompt: prompt,
-      storeName: storeName,
+    const result = await generateWithFileSearch({
+      prompt: finalPrompt,
       imageData: imageData,
-      mimeType: mimeType
+      mimeType: mimeType,
+      model: 'gemini-2.5-flash',
+      enableFileSearch: true,
+      temperature: 0.5, // Slightly higher temp for creative recommendations
+      maxTokens: 4096   // Generous token limit for detailed advice
     });
 
     const duration = Date.now() - startTime;
     console.log('[STYLE-RECS] Query completed in', duration + 'ms');
 
-    // Step 7: Parse and structure response
-    let recommendations;
-    try {
-      // Try to parse as JSON if AI returned structured format
-      recommendations = JSON.parse(result.text);
-    } catch {
-      // Fallback: Return as plain text
-      recommendations = {
-        overall_assessment: result.text.substring(0, 300),
-        recommendations_text: result.text,
-        structured: false
-      };
+    // Step 6: Extract data from the unified response
+    const recommendations = result.json;
+    const citations = extractCitations(result.grounding.metadata);
+
+    // Step 7: Save recommendation to database (for future learning)
+    if (latestReport?.id) {
+      try {
+        await supabase
+          .from('analysis_reports')
+          .update({
+            style_recommendations: {
+              type: requestType,
+              recommendations: recommendations,
+              citations: citations,
+              model: result.model,
+              timestamp: new Date().toISOString()
+            }
+          })
+          .eq('id', latestReport.id);
+      } catch (saveError) {
+        console.warn('[STYLE-RECS] Failed to save recommendations:', saveError.message);
+        // Don't fail the request if saving fails
+      }
     }
 
-    // Step 8: Save recommendation to database (for future learning)
-    try {
-      await supabase
-        .from('analysis_reports')
-        .update({
-          style_recommendations: {
-            type: requestType,
-            recommendations: recommendations,
-            citations: result.citations,
-            model: result.model,
-            timestamp: new Date().toISOString()
-          }
-        })
-        .eq('id', latestReport?.id);
-    } catch (saveError) {
-      console.warn('[STYLE-RECS] Failed to save recommendations:', saveError.message);
-      // Don't fail the request if saving fails
-    }
-
-    // Step 9: Return response
+    // Step 8: Return response
     console.log('[STYLE-RECS] Success:', {
       userId: user.id,
       requestType: requestType,
-      citationCount: result.citations?.length || 0,
+      citationCount: citations.length,
       duration: duration
     });
 
@@ -186,16 +175,17 @@ export default async function handler(req, res) {
       success: true,
       requestType: requestType,
       recommendations: recommendations,
-      citations: result.citations,
-      sources: result.citations?.map(c => ({
+      citations: citations,
+      sources: citations.map(c => ({
         guide: c.source || 'Style Guide',
         excerpt: c.excerpt?.substring(0, 200) || '',
-        relevance: c.score || 0
+        relevance: c.relevanceScore || 0
       })),
       metadata: {
         model: result.model,
         queryTime: duration,
-        citationCount: result.citations?.length || 0,
+        citationCount: citations.length,
+        isGrounded: citations.length > 0,
         hasUserContext: !!latestReport
       }
     });
@@ -224,11 +214,11 @@ export default async function handler(req, res) {
         code: 'QUOTA_EXCEEDED'
       });
     }
-
-    if (error.message?.includes('not found')) {
-      return res.status(503).json({
-        error: 'Style guides not available. Please contact support.',
-        code: 'GUIDES_NOT_FOUND'
+    
+    if (error.message?.includes('Invalid JSON response')) {
+      return res.status(500).json({
+        error: 'Failed to get a valid structured response from the AI. The model may be overloaded.',
+        code: 'INVALID_JSON_RESPONSE'
       });
     }
 

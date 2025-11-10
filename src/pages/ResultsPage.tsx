@@ -220,9 +220,10 @@ export function ResultsPage() {
         setSavedReportId(data.id);
         setRemoteImageUrl(data.image_url ?? null);
 
-        // Load and merge MediaPipe face shape data from database columns
-        // The /api/merge-face-shape endpoint saves face shape to separate columns
-        const dbDemographics = (data.analysis_data as AnalysisResult)?.demographics ?? null;
+        // Load face geometry from server-provided analysis_data
+        const analysisData = data.analysis_data as any;
+        const faceGeometry = analysisData?.faceGeometry;
+        const dbDemographics = analysisData?.demographics ?? null;
 
         const mergedDbDemographics = dbDemographics ? {
           ...dbDemographics,
@@ -233,13 +234,19 @@ export function ResultsPage() {
         } : null;
 
         setDemographics(mergedDbDemographics);
-        setDemographicsStatus((data.analysis_data as AnalysisResult)?.demographics ? 'success' : 'idle');
+        setDemographicsStatus(analysisData?.demographics ? 'success' : 'idle');
         setReportId(data.id);
 
-        // Load landmarks from database if available
-        if (data.face_shape_landmarks && Array.isArray(data.face_shape_landmarks)) {
+        // Load landmarks from faceGeometry (new) or fallback to legacy face_shape_landmarks column
+        if (faceGeometry?.landmarks478 && Array.isArray(faceGeometry.landmarks478)) {
+          setFaceLandmarks(faceGeometry.landmarks478 as number[][]);
+          console.log('[ResultsPage] Loaded', faceGeometry.landmarks478.length, 'landmarks from faceGeometry');
+        } else if (data.face_shape_landmarks && Array.isArray(data.face_shape_landmarks)) {
+          // Legacy fallback for reports created before faceGeometry integration
           setFaceLandmarks(data.face_shape_landmarks as number[][]);
-          console.log('[ResultsPage] Loaded', data.face_shape_landmarks.length, 'landmarks from database');
+          console.log('[ResultsPage] Loaded', data.face_shape_landmarks.length, 'landmarks from legacy column');
+        } else {
+          console.warn('[ResultsPage] No landmarks available for this report');
         }
 
         if ((data.analysis_data as AnalysisResult)?.demographics && user) {

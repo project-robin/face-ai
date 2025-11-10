@@ -95,10 +95,19 @@ export function ReportDetail() {
       } else if (data) {
         setReport(data);
         
-        // Load landmarks from database if available
-        if (data.face_shape_landmarks && Array.isArray(data.face_shape_landmarks)) {
+        // Load landmarks from faceGeometry (new) or fallback to legacy face_shape_landmarks column
+        const analysisData = data.analysis_data as any;
+        const faceGeometry = analysisData?.faceGeometry;
+        
+        if (faceGeometry?.landmarks478 && Array.isArray(faceGeometry.landmarks478)) {
+          setFaceLandmarks(faceGeometry.landmarks478 as number[][]);
+          console.log('[ReportDetail] Loaded', faceGeometry.landmarks478.length, 'landmarks from faceGeometry');
+        } else if (data.face_shape_landmarks && Array.isArray(data.face_shape_landmarks)) {
+          // Legacy fallback for reports created before faceGeometry integration
           setFaceLandmarks(data.face_shape_landmarks as number[][]);
-          console.log('[ReportDetail] Loaded', data.face_shape_landmarks.length, 'landmarks from database');
+          console.log('[ReportDetail] Loaded', data.face_shape_landmarks.length, 'landmarks from legacy column');
+        } else {
+          console.warn('[ReportDetail] No landmarks available for this report');
         }
         
         // Load transformations for this report

@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Gauge, Loader2, Ruler, Sparkle, Sparkles, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { analyzeImage, checkImageQuality } from '../services/geminiService';
-import { detectFaceShape, isMediaPipeSupported } from '../services/faceShapeService';
 import { getAnalysisErrorMessage, logError } from '../utils/errorHandler';
 
 interface AnalyzingLocationState {
@@ -62,82 +61,27 @@ export function AnalyzingPage() {
           stageTimeoutsRef.current.push(timeoutId);
         });
 
-        // Step 3: Run MediaPipe + AI analysis in parallel
-        let faceShapeResult = null;
-        
-        // Try MediaPipe face shape detection (if supported)
-        const mediaPipePromise = (async () => {
-          if (!isMediaPipeSupported()) {
-            console.warn('[AnalyzingPage] MediaPipe not supported, using AI fallback');
-            return null;
-          }
-
-          try {
-            const result = await detectFaceShape(file);
-            console.log('[AnalyzingPage] MediaPipe face shape detected:', result.shape, `(${Math.round(result.confidence * 100)}%)`);
-            return result;
-          } catch (error: any) {
-            if (error.fallbackRecommended) {
-              console.warn('[AnalyzingPage] MediaPipe failed, using AI fallback:', error.message);
-              return null;
-            }
-            throw error;
-          }
-        })();
-
-        // Run AI analysis (always runs)
-        const analysisPromise = analyzeImage(file);
-
-        // Wait for both to complete
-        const [faceShape, { reportId, imageUrl, analysis }] = await Promise.all([
-          mediaPipePromise,
-          analysisPromise
-        ]);
-
-        faceShapeResult = faceShape;
+        // Step 3: Run server-side analysis (includes MediaPipe processing)
+        const { reportId, imageUrl, analysis } = await analyzeImage(file);
         console.log('[AnalyzingPage] Analysis successful:', {
           reportId,
           absScore: analysis?.abs,
           percentile: analysis?.percentile,
           featuresCount: analysis?.features?.length,
           hasDemographics: !!analysis?.demographics,
-          faceShapeMethod: faceShapeResult ? 'mediapipe' : 'ai'
+          hasFaceGeometry: !!(analysis as any)?.faceGeometry
         });
 
-        // Step 4: Update analysis object with MediaPipe face shape for ResultsPage persistence
-        if (faceShapeResult) {
-          console.log('[AnalyzingPage] MediaPipe face shape detected:', faceShapeResult.shape, `(${Math.round(faceShapeResult.confidence * 100)}%)`);
-
-          // Update analysis.demographics with MediaPipe face shape
-          if (analysis.demographics) {
-            analysis.demographics.faceShape = faceShapeResult.shape;
-            analysis.demographics.faceShapeConfidence = faceShapeResult.confidence;
-            analysis.demographics.faceShapeMeasurements = faceShapeResult.measurements;
-          } else {
-            analysis.demographics = {
-              ethnicity: null,
-              ethnicityConfidence: null,
-              skinType: null,
-              skinTypeConfidence: null,
-              fitzpatrickType: null,
-              hairType: null,
-              hairTypeConfidence: null,
-              faceShape: faceShapeResult.shape,
-              faceShapeConfidence: faceShapeResult.confidence,
-              faceShapeMeasurements: faceShapeResult.measurements
-            };
-          }
-
-          // ALSO update signature face shape if it exists (for Style DNA consistency)
-          const analysisAny = analysis as any;
-          if (analysisAny.signature && analysisAny.signature.faceShape) {
-            console.log('[AnalyzingPage] Updating signature faceShape from', analysisAny.signature.faceShape, 'to', faceShapeResult.shape);
-            analysisAny.signature.faceShape = faceShapeResult.shape;
-          } else if (analysisAny.signature) {
-            // If signature exists but doesn't have faceShape, add it
-            console.log('[AnalyzingPage] Adding faceShape to signature:', faceShapeResult.shape);
-            analysisAny.signature.faceShape = faceShapeResult.shape;
-          }
+        // Step 4: Extract landmarks from server-provided faceGeometry
+        const faceGeometry = (analysis as any)?.faceGeometry;
+        const faceLandmarks = faceGeometry?.landmarks478 || null;
+        
+        if (faceGeometry) {
+          console.log('[AnalyzingPage] Server-provided face geometry:', {
+            confidence: faceGeometry.confidence,
+            landmarksCount: faceGeometry.landmarks478?.length,
+            processingTimeMs: faceGeometry.processingTimeMs
+          });
         }
 
         stageTimeoutsRef.current.forEach(timeoutId => window.clearTimeout(timeoutId));
@@ -163,7 +107,7 @@ export function AnalyzingPage() {
               originalImage: file, 
               reportId, 
               imageUrl,
-              faceLandmarks: faceShapeResult?.landmarks || null  // Pass 478 landmarks for visualization
+              faceLandmarks  // Pass 478 landmarks from server-provided geometry
             },
           });
         }

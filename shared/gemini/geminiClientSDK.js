@@ -32,6 +32,83 @@ import {
   CombinedAnalysisSchema
 } from '../schemas/analysisSchemas.js';
 import { generateImageTransformation } from './geminiImageClientREST.js';
+import { generateWithFileSearch, extractCitations } from './geminiClient.js';
+
+function normalizeUsageMetadata(result) {
+  const usage = result?.response?.usage ?? result?.response?.modelUsage ?? result?.usage ?? null;
+  const metadata = result?.response?.usageMetadata ?? null;
+
+  if (!usage && !metadata) {
+    return null;
+  }
+
+  const promptTokens = usage?.promptTokens
+    ?? usage?.inputTokens
+    ?? usage?.promptTokenCount
+    ?? metadata?.promptTokenCount
+    ?? metadata?.inputTokenCount
+    ?? null;
+
+  const responseTokens = usage?.candidatesTokens
+    ?? usage?.outputTokens
+    ?? usage?.completionTokens
+    ?? metadata?.candidatesTokenCount
+    ?? metadata?.outputTokenCount
+    ?? metadata?.completionTokenCount
+    ?? null;
+
+  const totalTokens = usage?.totalTokens
+    ?? metadata?.totalTokenCount
+    ?? (promptTokens != null && responseTokens != null ? promptTokens + responseTokens : null);
+
+  return {
+    promptTokens: promptTokens ?? null,
+    responseTokens: responseTokens ?? null,
+    totalTokens: totalTokens ?? null,
+    raw: {
+      usage: usage ?? null,
+      usageMetadata: metadata ?? null
+    }
+  };
+}
+
+function logGeminiUsage(context, usage) {
+  if (!usage) return;
+
+  console.log('[GEMINI USAGE]', {
+    operation: context.operation,
+    model: context.model,
+    promptTokens: usage.promptTokens ?? null,
+    responseTokens: usage.responseTokens ?? null,
+    totalTokens: usage.totalTokens ?? null
+  });
+}
+
+function attachUsageMetadata(target, usageWithContext) {
+  if (!usageWithContext) return;
+
+  Object.defineProperty(target, '__usage', {
+    value: usageWithContext,
+    enumerable: false,
+    configurable: true
+  });
+}
+
+function captureUsage(result, { model, operation }) {
+  const normalized = normalizeUsageMetadata(result);
+  if (!normalized) {
+    return null;
+  }
+
+  const enriched = {
+    model,
+    operation,
+    ...normalized
+  };
+
+  logGeminiUsage({ model, operation }, normalized);
+  return enriched;
+}
 
 /**
  * Get Gemini API key from environment
@@ -84,6 +161,9 @@ export async function callGeminiAnalysisSDK({ prompt, imageData, mimeType }) {
       topP: 1,
       maxTokens: 4096,
     });
+
+    const usage = captureUsage(result, { model: 'gemini-2.5-flash', operation: 'analysis' });
+    attachUsageMetadata(result.object, usage);
 
     // Return the validated object
     return result.object;
@@ -143,6 +223,9 @@ export async function callGeminiDemographicDetectionSDK({ prompt, imageData, mim
       maxTokens: 1024,       // Increased from 512 for detailed reasoning
     });
 
+    const usage = captureUsage(result, { model: 'gemini-2.5-flash', operation: 'demographic-detection' });
+    attachUsageMetadata(result.object, usage);
+
     return result.object;
   } catch (error) {
     console.error('Vercel AI SDK Demographic Detection error:', error);
@@ -192,6 +275,9 @@ export async function callGeminiQualityCheckSDK({ prompt, imageData, mimeType })
       temperature: 0.2,
       maxTokens: 256,
     });
+
+    const usage = captureUsage(result, { model: 'gemini-2.5-flash', operation: 'quality-check' });
+    attachUsageMetadata(result.object, usage);
 
     // Return the validated object
     return result.object;
@@ -392,124 +478,80 @@ export async function callGeminiAgingForecastFullSDK({ prompt }) {
 }
 
 /**
- * PROJECT PHOENIX: Call Gemini API for combined analysis
- * Returns BOTH legacy (clinical) and signature (celebratory) analysis
- * Ensures backward compatibility with InteractiveDashboard component
+ * Call Gemini API for COMBINED analysis (Legacy + Signature)
+ * Returns BOTH the clinical metrics used by the legacy dashboard as well as the
+ * signature/glow narrative in a single, validated payload. This helper is the
+ * single entry point for the results page pipeline.
  * @param {Object} params - Parameters
- * @param {string} params.prompt - Signature discovery prompt
+ * @param {string} params.prompt - Combined analysis prompt (already profile + RAG enriched)
  * @param {string} params.imageData - Base64 encoded image data
  * @param {string} params.mimeType - MIME type of the image
+ * @param {Object} [params.faceGeometry] - Optional structured MediaPipe geometry JSON
  * @returns {Promise<Object>} Combined analysis with legacy.features/topActions and signature data
  */
-export async function callGeminiSignatureAnalysisSDK({ prompt, imageData, mimeType }) {
+export async function callGeminiCombinedAnalysis({ prompt, imageData, mimeType, faceGeometry }) {
   try {
-    const model = google('gemini-2.5-flash', {
-      apiKey: getGeminiApiKey(),
+    console.log('[COMBINED ANALYSIS] Starting combined analysis with file search grounding');
+
+    if (faceGeometry) {
+      console.log('[COMBINED ANALYSIS] MediaPipe geometry supplied (confidence %s)', (faceGeometry.confidence * 100).toFixed(1));
+    }
+
+    // Use unified client with file search tool.
+    // The client now handles parsing and returns a JSON object directly.
+    const result = await generateWithFileSearch({
+      prompt: prompt,
+      imageData: imageData,
+      mimeType: mimeType,
+      model: 'gemini-2.5-flash',
+      enableFileSearch: process.env.FILE_SEARCH_ENABLED !== 'false',
+      // Temperature is now set to a low value inside generateWithFileSearch
+      maxTokens: 8192
     });
 
-    const result = await generateObject({
-      model: model,
-      schema: CombinedAnalysisSchema,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            {
-              type: 'file',
-              data: imageData,
-              mediaType: mimeType,
-            },
-          ],
-        },
-      ],
-      temperature: 0.5,
-      topK: 32,
-      topP: 1,
-      maxTokens: 4096,
+    // The result from the client now contains the parsed JSON object.
+    const analysisObject = result.json;
+
+    // Attach grounding metadata
+    analysisObject.fileSearchContext = {
+      citations: extractCitations(result.grounding.metadata),
+      citationCount: result.grounding.citations.length,
+      isGrounded: result.grounding.citations.length > 0,
+      model: result.model
+    };
+
+    console.log('[COMBINED ANALYSIS] Successfully received and parsed legacy and signature data');
+    console.log('[COMBINED ANALYSIS] Legacy score:', analysisObject.legacy?.abs);
+    console.log('[COMBINED ANALYSIS] Features count:', analysisObject.legacy?.features?.length);
+    console.log('[COMBINED ANALYSIS] Signature archetype:', analysisObject.signature?.aestheticArchetype);
+    console.log('[COMBINED ANALYSIS] Citations:', analysisObject.fileSearchContext.citationCount);
+
+    // Attach usage metadata
+    attachUsageMetadata(analysisObject, {
+      model: 'gemini-2.5-flash',
+      operation: 'combined-analysis',
+      promptTokens: result.usage.promptTokens,
+      responseTokens: result.usage.responseTokens,
+      totalTokens: result.usage.totalTokens
     });
 
-    return result.object;
+    return analysisObject;
+
   } catch (error) {
-    console.error('Vercel AI SDK Signature Analysis error:', error);
-    
+    console.error('[COMBINED ANALYSIS] Error:', error);
+
     if (error.message?.includes('API key')) {
       throw new Error('Invalid Gemini API key');
     }
-    
+
     if (error.message?.includes('quota')) {
       throw new Error('Gemini API quota exceeded');
     }
-    
-    if (error.message?.includes('schema')) {
-      throw new Error('Invalid response format from Gemini API');
-    }
-    
-    throw new Error(`Signature analysis failed: ${error.message}`);
-  }
-}
 
-/**
- * Call Gemini API for COMBINED analysis (Legacy + Signature)
- * Returns BOTH clinical analysis and celebratory style analysis in single response
- * This solves data structure mismatch - ensures InteractiveDashboard gets features/topActions
- * @param {Object} params - Parameters
- * @param {string} params.prompt - Combined analysis prompt
- * @param {string} params.imageData - Base64 encoded image data
- * @param {string} params.mimeType - MIME type of the image
- * @returns {Promise<Object>} Validated combined analysis with both legacy and signature data
- */
-export async function callGeminiCombinedAnalysisSDK({ prompt, imageData, mimeType }) {
-  try {
-    const model = google('gemini-2.5-flash', {
-      apiKey: getGeminiApiKey(),
-    });
-
-    console.log('[COMBINED ANALYSIS] Starting combined analysis with both Legacy + Signature formats');
-
-    const result = await generateObject({
-      model: model,
-      schema: CombinedAnalysisSchema,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            {
-              type: 'file',
-              data: imageData,
-              mediaType: mimeType,
-            },
-          ],
-        },
-      ],
-      temperature: 0.4,
-      topK: 32,
-      topP: 1,
-      maxTokens: 8192, // Increased for combined output
-    });
-
-    console.log('[COMBINED ANALYSIS] Successfully received both legacy and signature data');
-    console.log('[COMBINED ANALYSIS] Legacy score:', result.object.legacy?.abs);
-    console.log('[COMBINED ANALYSIS] Features count:', result.object.legacy?.features?.length);
-    console.log('[COMBINED ANALYSIS] Signature archetype:', result.object.signature?.aestheticArchetype);
-
-    return result.object;
-  } catch (error) {
-    console.error('Vercel AI SDK Combined Analysis error:', error);
-    
-    if (error.message?.includes('API key')) {
-      throw new Error('Invalid Gemini API key');
-    }
-    
-    if (error.message?.includes('quota')) {
-      throw new Error('Gemini API quota exceeded');
-    }
-    
-    if (error.message?.includes('schema')) {
+    if (error.message?.includes('Invalid JSON')) {
       throw new Error('Invalid response format from Gemini API - expected both legacy and signature data');
     }
-    
+
     throw new Error(`Combined analysis failed: ${error.message}`);
   }
 }

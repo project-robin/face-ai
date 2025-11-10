@@ -21,18 +21,8 @@ import { COMBINED_ANALYSIS_PROMPT } from '../shared/prompts/combinedAnalysisProm
 import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
 import { QUALITY_CHECK_PROMPT } from '../shared/prompts/qualityCheckPrompt.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
-import {
-  callGeminiSignatureAnalysisSDK,
-  callGeminiCombinedAnalysisSDK,
-  callGeminiQualityCheckSDK,
-  callGeminiTransformationSDK,
-  callGeminiAgingForecastSDK,
-  callGeminiHabitImpactSDK,
-  callGeminiProductRecommendationsSDK,
-  callGeminiModerationSDK,
-  callGeminiAgingForecastFullSDK,
-  callGeminiDemographicDetectionSDK
-} from '../shared/gemini/geminiClientSDK.js';
+import { callGeminiCombinedAnalysis, callGeminiDemographicDetectionSDK, callGeminiQualityCheckSDK } from '../shared/gemini/geminiClientSDK.js';
+import { normalizeFaceGeometry, faceGeometryToPromptString } from '../shared/mediapipe/faceGeometryFormatter.js';
 import { generateKieImageTransformation, isKieIntegrationEnabled } from '../shared/kie/kieImageClient.js';
 
 const app = express();
@@ -271,86 +261,6 @@ async function fetchImageAsBase64(imageUrl) {
     base64: buffer.toString('base64'),
     mimeType,
   };
-}
-
-/**
- * Format MediaPipe face data for Gemini prompt injection
- */
-function formatFaceDataForPrompt(faceData) {
-  if (!faceData || !faceData.measurements) {
-    return null;
-  }
-  
-  const m = faceData.measurements;
-  
-  return {
-    detectionMethod: faceData.method || 'mediapipe',
-    faceShape: faceData.shape,
-    faceShapeConfidence: Math.round((faceData.confidence || 0) * 100),
-    lengthToWidthRatio: m.lengthToWidthRatio?.toFixed(2) || 'N/A',
-    jawAngle: m.jawAngle?.toFixed(1) || 'N/A',
-    cheekboneWidth: m.cheekboneWidth?.toFixed(4) || 'N/A',
-    foreheadWidth: m.foreheadWidth?.toFixed(4) || 'N/A',
-    chinWidth: m.chinWidth?.toFixed(4) || 'N/A',
-    jawlineWidth: m.jawlineWidth?.toFixed(4) || 'N/A',
-    cheekboneProminence: (m.cheekboneWidth / m.faceWidth).toFixed(2),
-    foreheadToJawRatio: (m.foreheadWidth / (m.jawlineWidth || m.chinWidth || 1)).toFixed(2),
-    jawlineToCheekRatio: m.jawlineToCheekRatio?.toFixed(2) || 'N/A',
-    skinRegions: m.skinRegions || {},
-    processingTime: faceData.processingTime || 0
-  };
-}
-
-/**
- * Inject MediaPipe face data into Gemini prompt template
- */
-function injectFaceDataIntoPrompt(promptTemplate, faceData) {
-  const formatted = formatFaceDataForPrompt(faceData);
-  
-  if (!formatted) {
-    // Remove placeholder if no data
-    return promptTemplate.replace('{{FACE_DATA}}', 'No MediaPipe data available. Perform visual analysis from image only.');
-  }
-  
-  // Build face data section for prompt
-  const faceDataSection = `
-**Detection Method:** ${formatted.detectionMethod}
-**Face Shape:** ${formatted.faceShape} (${formatted.faceShapeConfidence}% confidence)
-
-**Facial Proportions:**
-- Length/Width Ratio: ${formatted.lengthToWidthRatio}
-- Jaw Angle: ${formatted.jawAngle}°
-- Cheekbone Prominence: ${formatted.cheekboneProminence}
-- Forehead/Jaw Balance: ${formatted.foreheadToJawRatio}
-- Jawline/Cheek Ratio: ${formatted.jawlineToCheekRatio}
-
-**Detailed Measurements:**
-- Cheekbone Width: ${formatted.cheekboneWidth}
-- Forehead Width: ${formatted.foreheadWidth}
-- Jawline Width: ${formatted.jawlineWidth}
-- Chin Width: ${formatted.chinWidth}
-
-**Skin Regions Available:** ${Object.keys(formatted.skinRegions).length} regions detected
-
-**Usage Instructions:**
-Use these OBJECTIVE measurements to inform your analysis:
-1. Reference face shape (${formatted.faceShape}) for hairstyle, glasses, and accessory recommendations
-2. Use jaw angle (${formatted.jawAngle}°) for attractiveness assessment (< 110° = square/strong, > 130° = soft/rounded)
-3. Use facial proportions for feature harmony evaluation
-4. Use skin regions for color palette recommendations
-5. Ground your analysis in these measurements, not just visual assessment
-
-**Processing Time:** ${formatted.processingTime}ms
-`;
-  
-  console.log('[BACKEND] Injecting face data into prompt:', {
-    faceShape: formatted.faceShape,
-    confidence: formatted.faceShapeConfidence,
-    jawAngle: formatted.jawAngle,
-    regions: Object.keys(formatted.skinRegions).length
-  });
-  
-  return promptTemplate.replace('{{FACE_DATA}}', faceDataSection);
 }
 
 // Health check endpoint
@@ -652,13 +562,12 @@ app.post('/api/merge-face-shape', authenticateUserMiddleware, async (req, res) =
     
     analysisData.demographics = updatedDemographics;
 
-    // Update report with face shape data (including landmarks)
+    // Update report with face geometry data
     const updateData = {
+      analysis_data: analysisData,  // Update JSONB with merged demographics
       face_shape: faceShape,
       face_shape_confidence: confidence,
       face_shape_measurements: measurements,
-      face_shape_method: 'mediapipe',
-      analysis_data: analysisData,  // Update JSONB with merged demographics
       updated_at: new Date().toISOString()
     };
 
@@ -671,7 +580,8 @@ app.post('/api/merge-face-shape', authenticateUserMiddleware, async (req, res) =
     const { error: updateError } = await supabase
       .from('analysis_reports')
       .update(updateData)
-      .eq('id', reportId);
+      .eq('id', reportId)
+      .eq('user_id', req.user.id);
 
     if (updateError) {
       console.error('[MERGE] Database update failed:', updateError);
@@ -791,13 +701,17 @@ app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req
       console.log('[BACKEND] Profile fetch failed, continuing without demographics:', profileErr);
     }
 
+    // Normalize MediaPipe geometry (if provided)
+    const normalizedGeometry = normalizeFaceGeometry(faceData);
+
     // Inject user profile into prompt for personalized analysis
     let personalizedPrompt = injectProfileIntoPrompt(COMBINED_ANALYSIS_PROMPT, userProfile);
 
-    // Inject MediaPipe face data into prompt if available
-    if (faceData && faceData.measurements) {
-      personalizedPrompt = injectFaceDataIntoPrompt(personalizedPrompt, faceData);
-    }
+    // Replace legacy face data placeholder with structured JSON snippet (for backward-compatible prompt)
+    const promptFaceData = normalizedGeometry
+      ? faceGeometryToPromptString(normalizedGeometry)
+      : 'null';
+    personalizedPrompt = personalizedPrompt.replace('{{FACE_DATA}}', promptFaceData);
 
     // PROJECT PHOENIX: Upload image to Supabase Storage first
     const imageBuffer = Buffer.from(sanitizedImageData, 'base64');
@@ -829,34 +743,67 @@ app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req
 
     // Call Gemini API using Vercel AI SDK (type-safe with Zod validation)
     // COMBINED ANALYSIS: Returns BOTH Legacy (clinical) + Signature (celebratory) in one call
-    const result = await callGeminiCombinedAnalysisSDK({
+    const analysisResult = await callGeminiCombinedAnalysis({
       prompt: personalizedPrompt,
       imageData: sanitizedImageData,
-      mimeType: sanitizedMimeType
+      mimeType: sanitizedMimeType,
+      faceGeometry: normalizedGeometry || undefined,
     });
-    
+
+    const existingDemographics = analysisResult?.demographics ?? null;
+    const mediapipeFaceShape = typeof faceData?.shape === 'string' ? faceData.shape : null;
+    const mediapipeConfidence = typeof faceData?.confidence === 'number' ? faceData.confidence : null;
+    const mediapipeMeasurements = faceData?.measurements ?? normalizedGeometry?.measurements ?? null;
+
+    let demographicsWithFaceShape = existingDemographics;
+    if (mediapipeFaceShape || mediapipeConfidence || mediapipeMeasurements) {
+      demographicsWithFaceShape = {
+        ...(existingDemographics ?? {}),
+        faceShape: mediapipeFaceShape ?? existingDemographics?.faceShape ?? null,
+        faceShapeConfidence: mediapipeConfidence ?? existingDemographics?.faceShapeConfidence ?? null,
+        faceShapeMeasurements:
+          mediapipeMeasurements ?? existingDemographics?.faceShapeMeasurements ?? null,
+      };
+    }
+
+    console.log('[BACKEND] Face shape merge summary:', {
+      mediapipeFaceShape,
+      existingFaceShape: existingDemographics?.faceShape ?? null,
+      finalFaceShape: demographicsWithFaceShape?.faceShape ?? null,
+      hasMeasurements: !!(demographicsWithFaceShape?.faceShapeMeasurements),
+    });
+
+    const enrichedAnalysisResult = {
+      ...analysisResult,
+      demographics: demographicsWithFaceShape,
+      faceGeometry: normalizedGeometry ?? null,
+    };
+
     // CRITICAL DEBUG: Log actual Gemini response
     console.log('[BACKEND] Gemini Combined Analysis returned:', {
-      legacyScore: result.legacy?.abs,
-      legacyPercentile: result.legacy?.percentile,
-      legacyFeaturesCount: result.legacy?.features?.length,
-      legacyTopActionsCount: result.legacy?.topActions?.length,
-      signatureArchetype: result.signature?.aestheticArchetype,
-      signatureTraitsCount: result.signature?.signatureTraits?.length,
-      hasBothFormats: !!(result.legacy && result.signature)
+      legacyScore: enrichedAnalysisResult.legacy?.abs,
+      legacyPercentile: enrichedAnalysisResult.legacy?.percentile,
+      legacyFeaturesCount: enrichedAnalysisResult.legacy?.features?.length,
+      legacyTopActionsCount: enrichedAnalysisResult.legacy?.topActions?.length,
+      signatureArchetype: enrichedAnalysisResult.signature?.aestheticArchetype,
+      signatureTraitsCount: enrichedAnalysisResult.signature?.signatureTraits?.length,
+      hasBothFormats: !!(enrichedAnalysisResult.legacy && enrichedAnalysisResult.signature),
+      hasFaceGeometry: !!enrichedAnalysisResult.faceGeometry,
     });
+
+    // Combined response powers the single Results page: legacy drives clinical metrics, signature feeds celebratory UI
 
     // Persist report to database
     // Extract scores from legacy analysis for database columns
     const insertPayload = {
       user_id: req.user.id,
       image_url: imagePublicUrl,
-      overall_score: result.legacy?.abs || 0,           // From legacy.abs
-      percentile: result.legacy?.percentile || null,     // From legacy.percentile
-      attractiveness_score: result.legacy?.sexualAppeal || 0,  // From legacy.sexualAppeal
-      facial_harmony: result.legacy?.shortTerm || 0,     // From legacy.shortTerm
-      skin_quality: result.legacy?.longTerm || 0,        // From legacy.longTerm
-      analysis_data: result,  // Save BOTH legacy + signature in analysis_data JSON
+      overall_score: enrichedAnalysisResult.legacy?.abs || 0,           // From legacy.abs
+      percentile: enrichedAnalysisResult.legacy?.percentile || null,     // From legacy.percentile
+      attractiveness_score: enrichedAnalysisResult.legacy?.sexualAppeal || 0,  // From legacy.sexualAppeal
+      facial_harmony: enrichedAnalysisResult.legacy?.shortTerm || 0,     // From legacy.shortTerm
+      skin_quality: enrichedAnalysisResult.legacy?.longTerm || 0,        // From legacy.longTerm
+      analysis_data: enrichedAnalysisResult,  // Save BOTH legacy + signature + geometry in analysis_data JSON
       playbook_data: null,
     };
 
@@ -882,7 +829,7 @@ app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req
     }
     
     logSecurityEvent('signature_analysis_completed', {
-      archetype: result.aestheticArchetype,
+      archetype: enrichedAnalysisResult.signature?.aestheticArchetype,
       reportId: insertedReport.id,
     }, req.user.id);
     
@@ -890,7 +837,7 @@ app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req
     res.json({
       reportId: insertedReport.id,
       imageUrl: imagePublicUrl,
-      analysis: result
+      analysis: enrichedAnalysisResult,
     });
   } catch (error) {
     console.error('Analysis error:', error);

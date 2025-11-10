@@ -1,4 +1,17 @@
 /**
+ * @deprecated This file is deprecated. Use shared/gemini/geminiClient.js instead.
+ * 
+ * MIGRATION GUIDE:
+ * - Old: queryWithFileSearch({ prompt, storeName, imageData, mimeType })
+ * - New: generateWithFileSearch({ prompt, imageData, mimeType, enableFileSearch: true })
+ * 
+ * The new unified client passes file search as a TOOL to the model (not a separate API call),
+ * enabling automatic retrieval and citation in a single API call.
+ * 
+ * This file is kept for backward compatibility only and will be removed in the next major version.
+ * 
+ * ---
+ * 
  * Gemini File Search Client (REST API)
  * 
  * PURPOSE: Provides RAG (Retrieval Augmented Generation) capabilities using Gemini's
@@ -26,6 +39,11 @@
  * - STYLE_GUIDES_STORE_NAME (optional - will be created if not exists)
  * - FILE_SEARCH_MODEL (optional - defaults to gemini-2.5-flash)
  */
+
+// Log deprecation warning
+console.warn('[DEPRECATED] geminiFileSearchClient.js is deprecated. Use geminiClient.js instead.');
+console.warn('[DEPRECATED] Migration: queryWithFileSearch() → generateWithFileSearch()');
+console.warn('[DEPRECATED] This file will be removed in the next major version.');
 
 import fs from 'fs';
 import path from 'path';

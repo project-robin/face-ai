@@ -32,7 +32,7 @@ export function DirectAnalysisPage() {
       if (!user || !session) return;
       try {
         const token = session.access_token;
-        const response = await fetch(getApiUrl('/api/utils?action=quota-status'), {
+        const response = await fetch(getApiUrl('/api/quota-status'), {
           headers: {
             'Authorization': `Bearer ${token}`
           }
