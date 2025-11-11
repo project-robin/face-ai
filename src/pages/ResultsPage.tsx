@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ResultsView } from '../components/ResultsView';
+import { SignatureResultsView } from '../components/SignatureResults';
 import { AnalysisResult } from '../services/geminiService';
 import { SignatureAnalysis } from '../types/signature';
 import { useAuth } from '../contexts/AuthContext';
@@ -83,7 +84,7 @@ async function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
-type TabType = 'analysis' | 'playbook' | 'timeline' | 'products' | 'community' | 'forecast';
+type TabType = 'analysis' | 'signature' | 'playbook' | 'timeline' | 'products' | 'community' | 'forecast';
 
 interface ResultsLocationState {
   results?: AnalysisResult;
@@ -988,7 +989,7 @@ export function ResultsPage() {
                 {(() => {
                   const { signature } = extractAnalysisFormatCanonical(resultsForView);
                   return signature ? (
-                    <TabButton active={false} onClick={() => setActiveTab('analysis')}>
+                    <TabButton active={activeTab === 'signature'} onClick={() => setActiveTab('signature')}>
                       Glow Signature
                     </TabButton>
                   ) : null;
@@ -1034,7 +1035,14 @@ export function ResultsPage() {
                 <div className="max-w-7xl mx-auto px-6 pb-12">
                   <div className="glass-card p-8">
                     <p className="text-center text-neutral-600">
-                      View your signature analysis in the <span className="text-black">Glow Signature</span> tab.
+                      View your signature analysis in the{' '}
+                      <button 
+                        onClick={() => setActiveTab('signature')} 
+                        className="text-black underline font-medium hover:text-neutral-700 transition-colors"
+                      >
+                        Glow Signature
+                      </button>{' '}
+                      tab.
                     </p>
                   </div>
                 </div>
@@ -1043,8 +1051,24 @@ export function ResultsPage() {
             return null;
           })()}
           
-          {/* Signature tab content intentionally disabled for now to keep TabType strict.
-              Glow Signature is accessible via the canonical snapshot in ReportDetail. */}
+          {activeTab === 'signature' && resultsForView && (() => {
+            const { signature } = extractAnalysisFormat(resultsForView);
+            if (signature) {
+              return (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1 }}
+                >
+                  <SignatureResultsView 
+                    analysis={signature} 
+                    userImage={previewImageUrl || ''}
+                  />
+                </motion.div>
+              );
+            }
+            return null;
+          })()}
           
           {activeTab === 'playbook' && playbook && resultsForView && (() => {
             const { legacy, signature } = extractAnalysisFormatCanonical(resultsForView);

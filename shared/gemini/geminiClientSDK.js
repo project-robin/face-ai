@@ -512,11 +512,14 @@ export async function callGeminiCombinedAnalysis({ prompt, imageData, mimeType, 
     // The result from the client now contains the parsed JSON object.
     const analysisObject = result.json;
 
-    // Attach grounding metadata
+    // Safely attach grounding metadata
+    const citations = result.grounding?.citations ?? [];
+    const metadata = result.grounding?.metadata ?? null;
+
     analysisObject.fileSearchContext = {
-      citations: extractCitations(result.grounding.metadata),
-      citationCount: result.grounding.citations.length,
-      isGrounded: result.grounding.citations.length > 0,
+      citations: extractCitations(metadata),
+      citationCount: citations.length,
+      isGrounded: citations.length > 0,
       model: result.model
     };
 
