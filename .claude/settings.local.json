@@ -16,7 +16,17 @@
       "Bash(find:*)",
       "Bash(tree:*)",
       "Bash(curl:*)",
-      "Bash(node:*)"
+      "Bash(node:*)",
+      "mcp__chrome-devtools__new_page",
+      "mcp__chrome-devtools__navigate_page",
+      "mcp__chrome-devtools__take_snapshot",
+      "mcp__chrome-devtools__take_screenshot",
+      "Bash(pkill -f \"npm run dev\")",
+      "Bash(taskkill /F /IM node.exe)",
+      "mcp__chrome-devtools__fill",
+      "mcp__chrome-devtools__click",
+      "mcp__filesystem__read_text_file",
+      "mcp__chrome-devtools__list_console_messages"
     ]
   },
   "enableAllProjectMcpServers": true,

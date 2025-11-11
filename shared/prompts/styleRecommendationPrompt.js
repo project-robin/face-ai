@@ -14,17 +14,20 @@
 export function buildStyleRecommendationPrompt(userContext, requestType = 'overall') {
   const { dnaAnalysis, demographics, styleProfile } = userContext;
   
-  const basePrompt = `You are an expert fashion and style consultant with deep knowledge of facial aesthetics, color theory, and evidence-based styling principles.
+  const basePrompt = `You are an expert fashion and style consultant analyzing user photos against comprehensive style guide documents.
 
-Your role is to provide personalized, actionable style recommendations that:
-1. Complement the user's unique facial features and coloring
-2. Are grounded in style guides (use File Search for citations)
-3. Respect the user's preferences and style evolution
-4. Provide specific, actionable advice (not generic tips)
-5. Include citations from style guides to build trust
+RETRIEVAL-FIRST APPROACH:
+You MUST search the style guide documents (via File Search tool) to find specific recommendations. Do NOT rely on general knowledge.
 
-CRITICAL: Always include citations from the style guides. Format citations as:
-📚 Reference: [Guide Name], pg. [X] - "[Brief quote or principle]"`;
+Your analysis process:
+1. SEARCH the style guides for recommendations matching the user's features
+2. RETRIEVE specific advice, color palettes, and styling principles from the documents
+3. CITE the sources for every recommendation you make
+4. GROUND all advice in the retrieved style guide content
+
+CRITICAL: If the style guides don't contain relevant information, explicitly state: "The available style guides do not cover this specific scenario." Do not make up recommendations from general knowledge.
+
+Every recommendation MUST include a citation showing which style guide it came from.`;
 
   // Add user DNA context
   let contextPrompt = `\n\nUSER DNA PROFILE:`;
@@ -77,96 +80,107 @@ CRITICAL: Always include citations from the style guides. Format citations as:
   
   switch (requestType) {
     case 'hairstyle':
-      taskPrompt = `\n\nTASK: Provide hairstyle recommendations
+      taskPrompt = `\n\nTASK: Search hairstyle guides for recommendations
       
-Analyze the user's image and recommend:
-1. Hairstyle that complements their face shape
-2. Hair color that works with their skin tone
-3. Styling techniques for their hair type
-4. Products for their specific needs
+REQUIRED SEARCHES:
+1. What hairstyles does the Hairstyle Guide recommend for ${dnaAnalysis?.faceShape || 'this'} face shape?
+2. What hair colors does the Color Guide suggest for ${dnaAnalysis?.skinTone || 'this'} skin tone?
+3. What styling techniques are documented in the guides?
+4. What products are recommended in the guides?
 
-Use the Hairstyle Guide from File Search for evidence-based recommendations.
-Include specific style names and examples.`;
+For each recommendation, you MUST cite which guide and section it came from.
+Include specific hairstyle names and examples found in the retrieved documents.`;
       break;
       
     case 'outfit':
-      taskPrompt = `\n\nTASK: Analyze the user's current outfit and provide feedback
+      taskPrompt = `\n\nTASK: Search style guides to analyze the user's outfit
 
-For each clothing item visible:
-1. What works well (be specific - why does it work?)
-2. What could be improved (specific suggestions)
-3. Alternative recommendations with reasoning
-4. Color coordination analysis
+REQUIRED SEARCHES:
+1. Look up clothing recommendations for ${dnaAnalysis?.faceShape || 'their'} face shape in the style guides
+2. Find color palette recommendations for ${dnaAnalysis?.skinTone || 'their'} skin tone
+3. Search for current fashion trends and styling principles
+4. Retrieve outfit coordination rules from the guides
 
-Use the Clothing Style Guide and Color Theory Guide from File Search.
-Be constructive and encouraging while providing actionable improvements.`;
+For each clothing item visible, compare against retrieved style guide recommendations:
+- What matches the style guide advice? (cite the guide)
+- What could be improved based on the guides? (cite the guide)
+- What specific alternatives do the guides suggest? (cite the guide)
+
+CITATION REQUIREMENT: Every single recommendation must reference which style guide it came from.`;
       break;
       
     case 'grooming':
-      taskPrompt = `\n\nTASK: Provide grooming recommendations
+      taskPrompt = `\n\nTASK: Search grooming guides for recommendations
 
-Analyze and recommend:
-1. Skincare routine for their skin type
-2. Facial hair styling (if applicable)
-3. Eyebrow grooming
-4. Other grooming enhancements
+REQUIRED SEARCHES:
+1. What skincare routines does the Grooming Guide recommend for this skin type?
+2. What facial hair styles are suggested in the guides?
+3. What eyebrow grooming techniques are documented?
+4. What other grooming practices are mentioned?
 
-Use the Grooming Best Practices Guide from File Search.
-Focus on evidence-based, practical advice.`;
+Every recommendation must cite the specific grooming guide section it came from.
+Focus on evidence-based advice retrieved from the documents.`;
       break;
       
     case 'overall':
     default:
-      taskPrompt = `\n\nTASK: Provide comprehensive style recommendations
+      taskPrompt = `\n\nTASK: Search all style guides for comprehensive recommendations
 
-Analyze the image and provide:
-1. Overall style assessment
-2. What's working well
-3. Key improvements (prioritized by impact)
-4. Specific product/styling recommendations
+REQUIRED SEARCHES:
+1. Search hairstyle guides for recommendations matching user's face shape
+2. Search clothing guides for outfit suggestions matching user's features
+3. Search color guides for palettes matching user's skin tone
+4. Search grooming guides for facial care recommendations
+5. Search accessory guides for complementary accessories
 
-Use all available style guides (Hairstyle, Clothing, Color Theory, Grooming, Accessories).
-Be comprehensive but prioritize the top 3-5 most impactful changes.`;
+Based on retrieved documents:
+- Provide overall style assessment (cite sources)
+- Identify what's working (cite which guide confirms this)
+- Prioritize top 3-5 improvements (cite guide recommendations)
+- Suggest specific products mentioned in the guides (cite sources)
+
+EVERY statement must reference retrieved style guide content.`;
       break;
   }
   
   const outputFormat = `\n\nOUTPUT FORMAT:
-Return your response in this structure:
+Return your response as valid JSON in this exact structure:
 
 {
-  "overall_assessment": "Brief 2-3 sentence summary",
+  "overall_assessment": "Brief 2-3 sentence summary based on retrieved style guides",
   "what_works": [
-    "Specific things that are working well (with reasoning)"
+    "Specific things that are working well (cite which guide confirms this)"
   ],
   "improvements": [
     {
       "category": "hair" | "clothing" | "grooming" | "accessories",
       "current": "Description of current state",
-      "suggestion": "Specific improvement",
-      "reason": "Why this will work for this user",
+      "suggestion": "Specific improvement from style guides",
+      "reason": "Why this will work based on retrieved guide principles",
       "priority": "high" | "medium" | "low",
       "citation": {
-        "source": "Guide name",
-        "page": "Page number or section",
-        "principle": "Relevant principle or quote"
+        "source": "Exact guide name from File Search results",
+        "page": "Page number or section if available",
+        "principle": "Exact quote or principle from the retrieved document"
       }
     }
   ],
   "quick_wins": [
-    "Simple changes that can be made immediately"
+    "Simple changes from style guides (cite source)"
   ],
   "long_term": [
-    "Bigger changes to consider over time"
+    "Bigger changes from style guides (cite source)"
   ],
-  "confidence": 0.85
+  "confidence": 0.85,
+  "sources_used": ["List of style guide names that were actually retrieved and used"]
 }
 
-REMEMBER: 
-- Always include citations from File Search results
-- Be specific, not generic
-- Respect user's style preferences
-- Provide actionable, achievable recommendations
-- Be encouraging and constructive`;
+CRITICAL REQUIREMENTS: 
+- EVERY recommendation must include a citation from File Search results
+- Do NOT make recommendations from general knowledge
+- If no relevant style guide content is found, state this explicitly
+- Be specific with guide names and sections in citations
+- Provide actionable recommendations based on retrieved content`;
 
   return basePrompt + contextPrompt + taskPrompt + outputFormat;
 }

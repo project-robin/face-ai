@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "shadcn": {
-      "command": "cmd",
-      "args": ["/c", "npx", "-y", "@modelcontextprotocol/server-shadcn"]
+      "shadcn": {
+      "command": "npx",
+      "args": ["shadcn@latest", "mcp"]
     },
     "sequential-thinking": {
       "command": "cmd",

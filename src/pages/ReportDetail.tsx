@@ -59,7 +59,14 @@ export function ReportDetail() {
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
   const [transformations, setTransformations] = useState<any[]>([]);
+  const [styleRecommendationResult, setStyleRecommendationResult] = useState<any>(null);
   const hasSetInitialTab = useRef(false);
+
+  const handleStyleRecommendationComplete = (data: any) => {
+    console.log('[ReportDetail] Style recommendation complete:', data);
+    setStyleRecommendationResult(data);
+  };
+
   const [showLandmarkViz, setShowLandmarkViz] = useState(false);
   const [faceLandmarks, setFaceLandmarks] = useState<number[][] | null>(null);
 
@@ -348,6 +355,9 @@ export function ReportDetail() {
                       <StyleIntelligenceHeader
                         signature={signature}
                         demographics={reportDemographics}
+                        reportId={report.id}
+                        onAnalysisComplete={handleStyleRecommendationComplete}
+                        styleRecommendationResult={styleRecommendationResult}
                       />
                     );
                   }
@@ -487,7 +497,11 @@ export function ReportDetail() {
                 transition={{ delay: 0.1 }}
               >
                 <ResultsView
-                  results={legacy}
+                  results={{
+                    ...legacy,
+                    // Override citations if a new recommendation has been made
+                    citations: styleRecommendationResult?.citations ?? legacy.citations,
+                  }}
                   onReset={() => navigate('/analysis')}
                 />
               </motion.div>

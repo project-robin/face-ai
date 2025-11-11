@@ -309,3 +309,50 @@ export async function checkBackendHealth(): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Get AI-powered style recommendations for a given image.
+ * @param imageFile - The image file to analyze.
+ * @param requestType - The type of recommendation to request.
+ * @returns The style recommendation result.
+ */
+export async function getStyleRecommendation(
+  imageFile: File,
+  requestType: 'outfit' | 'hairstyle' | 'grooming' | 'overall' = 'outfit'
+): Promise<any> {
+  try {
+    const validation = await validateImageFileUtil(imageFile);
+    if (!validation.valid) {
+      throw new Error(validation.error || 'Invalid image file.');
+    }
+
+    const token = await getAuthToken();
+    const base64Image = await fileToBase64(imageFile);
+
+    const response = await fetch(`${API_URL}/api/style-recommendations`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        imageData: base64Image,
+        mimeType: imageFile.type,
+        requestType: requestType,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({ error: 'API request failed' }));
+      throw new Error(errorBody.error || 'Failed to get style recommendation.');
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('[getStyleRecommendation] Error:', error);
+    if (error instanceof Error) {
+      throw error;
+    }
+    throw new Error('An unexpected error occurred while getting style recommendations.');
+  }
+}

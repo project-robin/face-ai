@@ -12,7 +12,13 @@ export function EnhancementCard({ enhancement }: EnhancementCardProps) {
     significant: { icon: '●', color: 'text-neutral-600', label: 'Major transformation', bgColor: 'glass-card-sage' }
   };
 
-  const config = impactConfig[enhancement.expectedImpact];
+  // Defensive check for expectedImpact - fallback to 'moderate' if invalid/missing
+  const validImpactLevels = ['subtle', 'moderate', 'significant'];
+  const expectedImpact = validImpactLevels.includes(enhancement.expectedImpact)
+    ? enhancement.expectedImpact
+    : 'moderate';
+
+  const config = impactConfig[expectedImpact];
 
   return (
     <motion.div
@@ -56,7 +62,11 @@ export function EnhancementCard({ enhancement }: EnhancementCardProps) {
             <p className="text-[10px] md:text-xs font-normal text-neutral-500 uppercase tracking-wider">Action Steps</p>
             <div className="space-y-2 md:space-y-3">
               {enhancement.actions.map((action, idx) => {
-                const actionConfig = impactConfig[action.impact];
+                // Defensive check for action.impact - fallback to 'moderate' if invalid/missing
+                const actionImpact = validImpactLevels.includes(action.impact)
+                  ? action.impact
+                  : 'moderate';
+                const actionConfig = impactConfig[actionImpact];
                 return (
                   <motion.div
                     key={idx}

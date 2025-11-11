@@ -229,13 +229,25 @@ export async function generateWithFileSearch(params) {
     console.log('[GEMINI-CLIENT] Generating content with model:', model);
     const startTime = Date.now();
 
+    // CRITICAL: Do NOT use JSON mode when file search is enabled
+    // JSON mode disables tool usage, preventing file search from working
+    const generationConfig = {
+      temperature,
+      maxOutputTokens: 16384
+    };
+    
+    // Only force JSON mode when file search is disabled
+    // When file search is enabled, we rely on prompt engineering + extractJSON()
+    if (!enableFileSearch || !modelConfig.tools) {
+      generationConfig.response_mime_type = 'application/json';
+      console.log('[GEMINI-CLIENT] JSON mode enabled (file search disabled)');
+    } else {
+      console.log('[GEMINI-CLIENT] JSON mode disabled to allow file search tool usage');
+    }
+
     const result = await geminiModel.generateContent({
       contents: [{ role: 'user', parts: contentParts }],
-      generationConfig: {
-        temperature,
-        maxOutputTokens: 16384,
-        response_mime_type: 'application/json'
-      }
+      generationConfig
     });
     
     const duration = Date.now() - startTime;
@@ -279,12 +291,19 @@ export async function generateWithFileSearch(params) {
     }
     
     const groundingMetadata = candidate.groundingMetadata || null;
-    const citations = groundingMetadata?.fileSearchResults || [];
+    
+    // Extract citations from grounding metadata
+    // The structure can vary, so we check multiple possible locations
+    const groundingChunks = groundingMetadata?.groundingChunks || [];
+    const searchEntryPoint = groundingMetadata?.searchEntryPoint;
+    const retrievalMetadata = groundingMetadata?.retrievalMetadata;
     
     console.log('[GEMINI-CLIENT] Response:', {
       textLength: responseText.length,
-      citationCount: citations.length,
-      isGrounded: citations.length > 0
+      hasGroundingMetadata: !!groundingMetadata,
+      groundingChunksCount: groundingChunks.length,
+      hasSearchEntryPoint: !!searchEntryPoint,
+      hasRetrievalMetadata: !!retrievalMetadata
     });
     
     // Extract and parse JSON from response
@@ -302,9 +321,10 @@ export async function generateWithFileSearch(params) {
       json: parsedObject, // Return the parsed object directly
       grounding: {
         metadata: groundingMetadata,
-        citations,
-        chunks: groundingMetadata?.groundingChunks || [],
-        supports: groundingMetadata?.groundingSupports || []
+        chunks: groundingChunks,
+        supports: groundingMetadata?.groundingSupports || [],
+        searchEntryPoint: searchEntryPoint,
+        retrievalMetadata: retrievalMetadata
       },
       usage: {
         promptTokens: response.usageMetadata?.promptTokenCount || 0,
@@ -332,6 +352,7 @@ export async function generateWithFileSearch(params) {
  * 
  * Converts raw grounding metadata into a clean, structured format
  * suitable for saving to database and displaying to users.
+ * Handles multiple possible metadata structures from Gemini API.
  * 
  * @param {Object|null} groundingMetadata - Raw grounding metadata from Gemini response
  * @returns {Array<Object>} Array of formatted citation objects
@@ -341,23 +362,55 @@ export async function generateWithFileSearch(params) {
  * // Returns: [{ index: 1, source: 'Style Guide', excerpt: '...', relevanceScore: 0.95 }]
  */
 export function extractCitations(groundingMetadata) {
-  if (!groundingMetadata?.fileSearchResults) {
+  if (!groundingMetadata) {
     return [];
   }
   
-  return groundingMetadata.fileSearchResults.map((result, index) => {
-    const document = result.document || {};
-    const chunk = result.chunk || {};
-    
-    return {
-      index: index + 1,
-      source: document.displayName || document.name || 'Unknown Source',
-      excerpt: chunk.text?.substring(0, 500) || '',
-      relevanceScore: result.score || 0,
-      uri: document.uri || null,
-      chunkId: chunk.id || null
-    };
-  });
+  const citations = [];
+  
+  // Method 1: Check for fileSearchResults (legacy structure)
+  if (groundingMetadata.fileSearchResults && Array.isArray(groundingMetadata.fileSearchResults)) {
+    groundingMetadata.fileSearchResults.forEach((result, index) => {
+      const document = result.document || {};
+      const chunk = result.chunk || {};
+      
+      citations.push({
+        index: index + 1,
+        source: document.displayName || document.name || 'Unknown Source',
+        excerpt: chunk.text?.substring(0, 500) || '',
+        relevanceScore: result.score || 0,
+        uri: document.uri || null,
+        chunkId: chunk.id || null
+      });
+    });
+  }
+  
+  // Method 2: Check for groundingChunks (current structure)
+  if (groundingMetadata.groundingChunks && Array.isArray(groundingMetadata.groundingChunks)) {
+    groundingMetadata.groundingChunks.forEach((chunk, index) => {
+      const web = chunk.web || {};
+      const retrievedContext = chunk.retrievedContext || {};
+      
+      citations.push({
+        index: citations.length + 1,
+        source: retrievedContext.title || web.title || 'Style Guide',
+        excerpt: retrievedContext.text?.substring(0, 500) || '',
+        relevanceScore: 1.0, // No score available in this structure
+        uri: retrievedContext.uri || web.uri || null,
+        chunkId: null
+      });
+    });
+  }
+  
+  // Method 3: Check for retrievalMetadata
+  if (groundingMetadata.retrievalMetadata && !citations.length) {
+    console.log('[GEMINI-CLIENT] Found retrievalMetadata, structure:', 
+      Object.keys(groundingMetadata.retrievalMetadata));
+  }
+  
+  console.log(`[GEMINI-CLIENT] Extracted ${citations.length} citations from grounding metadata`);
+  
+  return citations;
 }
 
 /**

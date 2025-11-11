@@ -590,9 +590,13 @@ export function InteractiveDashboard({ results, onReset }: InteractiveDashboardP
             <div>
               <h3 className="text-h3 font-normal text-black mb-4">Scientific Citations</h3>
               <div className="space-y-2">
-                {results.citations.map((citation, idx) => (
-                  <p key={idx} className="text-xs text-neutral-600">{citation}</p>
-                ))}
+                {results.citations && results.citations.length > 0 ? (
+                  results.citations.map((citation, idx) => (
+                    <p key={idx} className="text-xs text-neutral-600">{citation}</p>
+                  ))
+                ) : (
+                  <p className="text-xs text-neutral-500">No citations were provided for this recommendation.</p>
+                )}
               </div>
             </div>
             <div className="flex flex-col justify-between">

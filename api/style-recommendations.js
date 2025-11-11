@@ -124,16 +124,23 @@ export default async function handler(req, res) {
     // Step 5: Query using the modern, unified file search client
     console.log('[STYLE-RECS] Querying with modern File Search client...');
     const startTime = Date.now();
+    let result;
 
-    const result = await generateWithFileSearch({
-      prompt: finalPrompt,
-      imageData: imageData,
-      mimeType: mimeType,
-      model: 'gemini-2.5-flash',
-      enableFileSearch: true,
-      temperature: 0.5, // Slightly higher temp for creative recommendations
-      maxTokens: 4096   // Generous token limit for detailed advice
-    });
+    try {
+      result = await generateWithFileSearch({
+        prompt: finalPrompt,
+        imageData: imageData,
+        mimeType: mimeType,
+        model: 'gemini-2.5-flash',
+        enableFileSearch: true,
+        temperature: 0.5, // Slightly higher temp for creative recommendations
+        maxTokens: 4096   // Generous token limit for detailed advice
+      });
+    } catch (generationError) {
+      console.error('[STYLE-RECS] AI generation failed:', generationError.message);
+      // This catch block handles errors from generateWithFileSearch, including JSON parsing errors.
+      throw new Error('Failed to get a valid structured response from the AI. The model may be overloaded.');
+    }
 
     const duration = Date.now() - startTime;
     console.log('[STYLE-RECS] Query completed in', duration + 'ms');
@@ -141,6 +148,17 @@ export default async function handler(req, res) {
     // Step 6: Extract data from the unified response
     const recommendations = result.json;
     const citations = extractCitations(result.grounding.metadata);
+
+    // Add a final, hyper-specific validation to ensure the data contract is met.
+    if (
+      !recommendations || 
+      typeof recommendations !== 'object' || 
+      typeof recommendations.overall_assessment !== 'string' ||
+      !Array.isArray(recommendations.improvements)
+    ) {
+        console.error('[STYLE-RECS] Invalid or incomplete recommendations object from AI:', recommendations);
+        throw new Error('Received an invalid data structure from the AI.');
+    }
 
     // Step 7: Save recommendation to database (for future learning)
     if (latestReport?.id) {
