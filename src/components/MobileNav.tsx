@@ -48,6 +48,7 @@ export function MobileNav() {
   const navItems = user ? [
     { to: '/', label: 'Home', icon: Home },
     { to: '/analysis', label: 'Analyze', icon: Sparkles },
+    { to: '/style-check', label: 'Style Check', icon: Sparkles },
     { to: '/profile', label: 'Profile', icon: User },
     { to: '/contact', label: 'Contact', icon: Mail },
   ] : [
