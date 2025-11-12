@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { StyleCheckPreview } from './StyleCheckPreview';
 import { StyleCheckCard } from './StyleCheckCard';
-import { cn } from '@/lib/utils';
 
 interface Citation {
   source?: string;
