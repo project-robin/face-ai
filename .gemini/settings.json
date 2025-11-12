@@ -2,6 +2,9 @@
   "mcpServers": {
     "deepwiki": {
       "url": "https://mcp.deepwiki.com/sse"
+    },"gsap-master": {
+      "command": "npx",
+      "args": ["bruzethegreat-gsap-master-mcp-server@latest"]
     }
   }
 }

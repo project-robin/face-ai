@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import {
   Upload,
   FileCheck2,
@@ -22,9 +22,13 @@ import {
   Clock,
   Bookmark,
   Share,
-  XCircle
+  XCircle,
+  Scissors,
+  Watch
 } from 'lucide-react';
 import { getStyleRecommendation } from '../services/geminiService';
+import { useAuth } from '../contexts/AuthContext';
+import { CategoryCard } from '../components/StyleCheck/CategoryCard';
 
 export function StyleCheckPage() {
   const [uploadState, setUploadState] = useState<'idle' | 'analyzing' | 'results' | 'error'>('idle');
@@ -33,6 +37,7 @@ export function StyleCheckPage() {
   const [errorType, setErrorType] = useState<string | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [confidenceScore, setConfidenceScore] = useState<number>(7);
+  const { profile } = useAuth();
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -74,7 +79,7 @@ export function StyleCheckPage() {
     reader.readAsDataURL(file);
 
     try {
-      const result = await getStyleRecommendation(file, 'outfit');
+      const result = await getStyleRecommendation(file, 'outfit', profile);
 
       // CRITICAL: Preserve file search functionality
       // Validate the structure of the API response before using it
@@ -90,9 +95,18 @@ export function StyleCheckPage() {
         verdict: recommendations.overall_assessment,
         summary: 'Your outfit has been analyzed using evidence-based style principles.',
         recommendations: recommendations.improvements.map((item: any) => ({
+          current: item.current || 'Current style',
           suggestion: item.suggestion,
+          reason: item.reason || 'Based on style analysis',
           category: item.category || 'general',
-          priority: item.priority || 'medium'
+          priority: item.priority || 'medium',
+          citation: item.citation || { 
+            source: 'Style Analysis', 
+            category: 'general', 
+            excerpt: '', 
+            relevanceScore: 0 
+          },
+          citationValidated: item.citationValidated || false
         })),
         citations: citations, // Preserve citations from file search
         verdictColor: getVerdictColor(recommendations.overall_assessment),
@@ -507,8 +521,16 @@ const ResultsView = ({ result, imagePreview, onReset, confidenceScore }: { resul
     return 'Needs Refinement';
   };
 
+  // Group recommendations by category
+  const categorizedRecs = {
+    hairstyle: result.recommendations?.filter((r: any) => r.category === 'hair' || r.category === 'hairstyle') || [],
+    clothing: result.recommendations?.filter((r: any) => r.category === 'clothing' || r.category === 'outfit') || [],
+    accessories: result.recommendations?.filter((r: any) => r.category === 'accessories' || r.category === 'accessory') || [],
+    color: result.recommendations?.filter((r: any) => r.category === 'color' || r.category === 'general') || []
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Verdict Header */}
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
@@ -553,109 +575,80 @@ const ResultsView = ({ result, imagePreview, onReset, confidenceScore }: { resul
         </p>
       </motion.div>
 
-      {/* Main Content: Image + Key Insights */}
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Image Section */}
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.2 }}
-          className="glass-card p-4"
-        >
-          {imagePreview && (
-            <img
-              src={imagePreview}
-              alt="Analyzed outfit"
-              className="w-full rounded-lg object-cover"
-            />
-          )}
-        </motion.div>
-
-        {/* Key Insights Section */}
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.3 }}
-          className="space-y-3"
-        >
-          <h3 className="text-lg font-medium text-neutral-800 mb-4">
-            Quick Assessment
-          </h3>
-
-          {[
-            { label: 'Color Harmony', status: verdictColor === 'success' ? 'good' : 'neutral', icon: Palette },
-            { label: 'Fit & Proportion', status: 'neutral', icon: Scaling },
-            { label: 'Occasion Match', status: verdictColor === 'success' ? 'good' : 'neutral', icon: CheckCircle2 },
-            { label: 'Personal Style', status: verdictColor === 'success' ? 'good' : 'neutral', icon: Sparkles },
-          ].map((insight, idx) => (
-            <motion.div
-              key={insight.label}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.4 + idx * 0.1 }}
-              className="flex items-center gap-3 p-3 bg-white/50 rounded-lg"
-            >
-              <insight.icon className={`w-5 h-5 ${
-                insight.status === 'good' ? 'text-success-500' :
-                'text-neutral-600'
-              }`} />
-              <span className="text-sm text-neutral-700">{insight.label}</span>
-              {insight.status === 'good' && (
-                <Check className="w-4 h-4 text-success-500 ml-auto" />
-              )}
-            </motion.div>
-          ))}
-        </motion.div>
-      </div>
-
-      {/* Detailed Recommendations */}
-      {result.recommendations && result.recommendations.length > 0 && (
+      {/* Image Preview (Smaller, Inline) */}
+      {imagePreview && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          className="glass-card p-8"
+          transition={{ delay: 0.2 }}
+          className="glass-card p-4 flex justify-center"
         >
-          <h3 className="text-xl font-medium text-neutral-800 mb-4">
-            Enhancement Suggestions
-          </h3>
+          <img
+            src={imagePreview}
+            alt="Analyzed outfit"
+            className="w-64 h-64 rounded-lg object-cover"
+          />
+        </motion.div>
+      )}
 
-          <div className="space-y-4">
-            {result.recommendations.map((rec: any, index: number) => (
+      {/* Category Cards Grid */}
+      <div className="grid md:grid-cols-2 gap-4">
+        <CategoryCard
+          category="hairstyle"
+          title="Hairstyle"
+          icon={Scissors}
+          recommendations={categorizedRecs.hairstyle}
+          defaultExpanded={categorizedRecs.hairstyle.length > 0}
+        />
+        
+        <CategoryCard
+          category="clothing"
+          title="Outfit & Clothing"
+          icon={Shirt}
+          recommendations={categorizedRecs.clothing}
+          defaultExpanded={categorizedRecs.clothing.length > 0}
+        />
+        
+        <CategoryCard
+          category="accessories"
+          title="Accessories"
+          icon={Watch}
+          recommendations={categorizedRecs.accessories}
+          defaultExpanded={categorizedRecs.accessories.length > 0}
+        />
+        
+        <CategoryCard
+          category="color"
+          title="Color Coordination"
+          icon={Palette}
+          recommendations={categorizedRecs.color}
+          defaultExpanded={categorizedRecs.color.length > 0}
+        />
+      </div>
+
+      {/* Quick Wins Section (if applicable) */}
+      {result.quick_wins && result.quick_wins.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="glass-card p-6"
+        >
+          <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center gap-2">
+            <Lightbulb className="w-5 h-5 text-warning-600" />
+            Quick Wins
+          </h3>
+          <div className="grid md:grid-cols-2 gap-3">
+            {result.quick_wins.map((win: string, index: number) => (
               <motion.div
                 key={index}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.6 + index * 0.1 }}
-                className="glass-card-sage p-5 hover:shadow-soft-lg transition-all"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.5 + index * 0.05 }}
+                className="flex items-start gap-2 p-3 bg-success-50 rounded-lg"
               >
-                <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0">
-                    <div className="w-10 h-10 rounded-full bg-success-100 flex items-center justify-center">
-                      <Lightbulb className="w-5 h-5 text-success-600" />
-                    </div>
-                  </div>
-
-                  <div className="flex-1">
-                    <h4 className="font-medium text-neutral-800 mb-2">
-                      Suggestion {index + 1}
-                    </h4>
-                    <p className="text-sm text-neutral-700 leading-relaxed">
-                      {rec.suggestion}
-                    </p>
-
-                    {/* Citations with file search support */}
-                    {result.citations?.[index] && (
-                      <div className="mt-3 pt-3 border-t border-white/30">
-                        <button className="flex items-center gap-2 text-xs text-sage-600 hover:text-sage-700 group">
-                          <BookOpen className="w-3 h-3" />
-                          <span>Based on: {result.citations[index].source || 'Style Guide'}</span>
-                          <ChevronRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <Check className="w-4 h-4 text-success-600 flex-shrink-0 mt-0.5" />
+                <span className="text-sm text-neutral-700">{win}</span>
               </motion.div>
             ))}
           </div>
@@ -666,7 +659,7 @@ const ResultsView = ({ result, imagePreview, onReset, confidenceScore }: { resul
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 0.8 }}
+        transition={{ delay: 0.6 }}
         className="grid md:grid-cols-3 gap-3"
       >
         <button

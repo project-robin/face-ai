@@ -348,18 +348,73 @@ export async function generateWithFileSearch(params) {
 }
 
 /**
+ * Extract category from document title or content
+ * @param {string} title - Document title
+ * @param {string} excerpt - Text excerpt
+ * @returns {string} Category: hairstyle, clothing, accessories, color, or general
+ */
+function detectCategory(title, excerpt) {
+  const combined = `${title} ${excerpt}`.toLowerCase();
+  
+  // Priority order: most specific first
+  if (/hairstyle|hair.?cut|hair.?style|bangs|layers|hair.?color|hair.?length/i.test(combined)) {
+    return 'hairstyle';
+  }
+  if (/clothing|outfit|shirt|pant|dress|jacket|blazer|fashion|garment|top|bottom|wear/i.test(combined)) {
+    return 'clothing';
+  }
+  if (/accessor|jewelry|watch|bag|shoe|belt|scarf|hat|glasses|necklace/i.test(combined)) {
+    return 'accessories';
+  }
+  if (/color.?theory|color.?palette|skin.?tone|undertone|hue|shade|warm|cool|neutral/i.test(combined)) {
+    return 'color';
+  }
+  
+  return 'general';
+}
+
+/**
+ * Map source title to clean, user-friendly name
+ * @param {string} rawTitle - Raw title from grounding metadata
+ * @param {string} category - Detected category
+ * @returns {string} Clean source name
+ */
+function mapSourceTitle(rawTitle, category) {
+  const title = rawTitle.toLowerCase();
+  
+  // Exact matches
+  if (title.includes('hairstyle guide')) return 'Hairstyle Guide';
+  if (title.includes('clothing style guide')) return 'Clothing Style Guide';
+  if (title.includes('accessory matching guide')) return 'Accessory Matching Guide';
+  if (title.includes('color theory guide')) return 'Color Theory Guide';
+  
+  // Fallback based on category
+  const categoryMap = {
+    'hairstyle': 'Hairstyle Guide',
+    'clothing': 'Clothing Style Guide',
+    'accessories': 'Accessory Matching Guide',
+    'color': 'Color Theory Guide',
+    'general': 'Style Guide'
+  };
+  
+  return categoryMap[category] || 'Style Guide';
+}
+
+/**
  * Extract and format citations for database storage
  * 
  * Converts raw grounding metadata into a clean, structured format
  * suitable for saving to database and displaying to users.
  * Handles multiple possible metadata structures from Gemini API.
  * 
+ * NOW WITH CATEGORY DETECTION to prevent citation mismatches.
+ * 
  * @param {Object|null} groundingMetadata - Raw grounding metadata from Gemini response
- * @returns {Array<Object>} Array of formatted citation objects
+ * @returns {Array<Object>} Array of formatted citation objects with categories
  * 
  * @example
  * const citations = extractCitations(result.grounding.metadata);
- * // Returns: [{ index: 1, source: 'Style Guide', excerpt: '...', relevanceScore: 0.95 }]
+ * // Returns: [{ index: 1, source: 'Hairstyle Guide', category: 'hairstyle', excerpt: '...', relevanceScore: 0.95 }]
  */
 export function extractCitations(groundingMetadata) {
   if (!groundingMetadata) {
@@ -373,14 +428,22 @@ export function extractCitations(groundingMetadata) {
     groundingMetadata.fileSearchResults.forEach((result, index) => {
       const document = result.document || {};
       const chunk = result.chunk || {};
+      const rawTitle = document.displayName || document.name || '';
+      const excerpt = chunk.text || '';
+      
+      // Detect category from content
+      const category = detectCategory(rawTitle, excerpt);
+      const source = mapSourceTitle(rawTitle, category);
       
       citations.push({
         index: index + 1,
-        source: document.displayName || document.name || 'Unknown Source',
-        excerpt: chunk.text?.substring(0, 500) || '',
+        source: source,
+        category: category,
+        excerpt: excerpt.substring(0, 500),
         relevanceScore: result.score || 0,
         uri: document.uri || null,
-        chunkId: chunk.id || null
+        chunkId: chunk.id || null,
+        rawTitle: rawTitle
       });
     });
   }
@@ -390,14 +453,22 @@ export function extractCitations(groundingMetadata) {
     groundingMetadata.groundingChunks.forEach((chunk, index) => {
       const web = chunk.web || {};
       const retrievedContext = chunk.retrievedContext || {};
+      const rawTitle = retrievedContext.title || web.title || '';
+      const excerpt = retrievedContext.text || '';
+      
+      // Detect category from content
+      const category = detectCategory(rawTitle, excerpt);
+      const source = mapSourceTitle(rawTitle, category);
       
       citations.push({
         index: citations.length + 1,
-        source: retrievedContext.title || web.title || 'Style Guide',
-        excerpt: retrievedContext.text?.substring(0, 500) || '',
+        source: source,
+        category: category,
+        excerpt: excerpt.substring(0, 500),
         relevanceScore: 1.0, // No score available in this structure
         uri: retrievedContext.uri || web.uri || null,
-        chunkId: null
+        chunkId: null,
+        rawTitle: rawTitle
       });
     });
   }
@@ -408,7 +479,8 @@ export function extractCitations(groundingMetadata) {
       Object.keys(groundingMetadata.retrievalMetadata));
   }
   
-  console.log(`[GEMINI-CLIENT] Extracted ${citations.length} citations from grounding metadata`);
+  console.log(`[GEMINI-CLIENT] Extracted ${citations.length} citations with categories:`, 
+    citations.slice(0, 5).map(c => ({ source: c.source, category: c.category })));
   
   return citations;
 }

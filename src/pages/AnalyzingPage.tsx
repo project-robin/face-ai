@@ -4,6 +4,8 @@ import { Gauge, Loader2, Ruler, Sparkle, Sparkles, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { analyzeImage, checkImageQuality } from '../services/geminiService';
 import { getAnalysisErrorMessage, logError } from '../utils/errorHandler';
+import { useAuth } from '../contexts/AuthContext';
+import { profileService } from '../services/supabaseClient';
 
 interface AnalyzingLocationState {
   file?: File;
@@ -15,6 +17,7 @@ export function AnalyzingPage() {
   const locationState = (location.state as AnalyzingLocationState | undefined) ?? {};
   const navigate = useNavigate();
   const file: File | undefined = locationState.file;
+  const { user, profile, refreshProfile } = useAuth();
   const [activeStage, setActiveStage] = useState(0);
   const [marqueeIndex, setMarqueeIndex] = useState(0);
   const stageTimeoutsRef = useRef<number[]>([]);
@@ -62,7 +65,7 @@ export function AnalyzingPage() {
         });
 
         // Step 3: Run server-side analysis (includes MediaPipe processing)
-        const { reportId, imageUrl, analysis } = await analyzeImage(file);
+        const { reportId, imageUrl, analysis } = await analyzeImage(file, profile);
         console.log('[AnalyzingPage] Analysis successful:', {
           reportId,
           absScore: analysis?.abs,
@@ -71,6 +74,22 @@ export function AnalyzingPage() {
           hasDemographics: !!analysis?.demographics,
           hasFaceGeometry: !!(analysis as any)?.faceGeometry
         });
+
+        // Persist analysis data to user profile
+        if (analysis?.demographics && user) {
+          try {
+            await profileService.updateAnalysisData(user.id, {
+              face_shape: analysis.demographics.faceShape,
+              skin_tone: analysis.demographics.skinTone,
+              skin_undertone: analysis.demographics.skinUndertone,
+            });
+            await refreshProfile();
+            console.log('[AnalyzingPage] User profile updated with analysis data.');
+          } catch (error) {
+            console.error('[AnalyzingPage] Failed to update profile with analysis data:', error);
+            // Non-critical error, so we don't block navigation
+          }
+        }
 
         // Step 4: Extract landmarks from server-provided faceGeometry
         const faceGeometry = (analysis as any)?.faceGeometry;

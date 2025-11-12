@@ -87,7 +87,7 @@ export interface AnalyzeImageResponse {
 
 import { getFaceData } from './faceShapeService';
 
-export async function analyzeImage(imageFile: File): Promise<AnalyzeImageResponse> {
+export async function analyzeImage(imageFile: File, profile: any): Promise<AnalyzeImageResponse> {
   try {
     // Unified, comprehensive validation (size, type, magic bytes, dimensions)
     const validation = await validateImageFileUtil(imageFile);
@@ -120,6 +120,7 @@ export async function analyzeImage(imageFile: File): Promise<AnalyzeImageRespons
         imageData: base64Image,
         mimeType: imageFile.type,
         faceData, // Include face data if available
+        userProfile: profile,
       }),
     });
     
@@ -295,6 +296,8 @@ export async function checkImageQuality(imageFile: File): Promise<ImageQualityCh
   }
 }
 
+import { createStyleCheckPrompt } from '../utils/promptBuilder';
+
 /**
  * Health check for backend API
  */
@@ -314,11 +317,13 @@ export async function checkBackendHealth(): Promise<boolean> {
  * Get AI-powered style recommendations for a given image.
  * @param imageFile - The image file to analyze.
  * @param requestType - The type of recommendation to request.
+ * @param profile - The user's profile data.
  * @returns The style recommendation result.
  */
 export async function getStyleRecommendation(
   imageFile: File,
-  requestType: 'outfit' | 'hairstyle' | 'grooming' | 'overall' = 'outfit'
+  requestType: 'outfit' | 'hairstyle' | 'grooming' | 'overall' = 'outfit',
+  profile: any
 ): Promise<any> {
   try {
     const validation = await validateImageFileUtil(imageFile);
@@ -329,6 +334,9 @@ export async function getStyleRecommendation(
     const token = await getAuthToken();
     const base64Image = await fileToBase64(imageFile);
 
+    // Generate the prompt using the centralized builder
+    const prompt = createStyleCheckPrompt(profile);
+
     const response = await fetch(`${API_URL}/api/style-recommendations`, {
       method: 'POST',
       headers: {
@@ -338,7 +346,7 @@ export async function getStyleRecommendation(
       body: JSON.stringify({
         imageData: base64Image,
         mimeType: imageFile.type,
-        requestType: requestType,
+        prompt: prompt, // Send the structured prompt
       }),
     });
 

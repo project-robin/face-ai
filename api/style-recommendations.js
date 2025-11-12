@@ -74,7 +74,7 @@ export default async function handler(req, res) {
     // Get latest analysis for DNA data
     const { data: latestReport, error: reportError } = await supabase
       .from('analysis_reports')
-      .select('analysis_data, created_at')
+      .select('analysis_data, demographics, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -87,7 +87,7 @@ export default async function handler(req, res) {
     // Get user profile for demographics
     const { data: userProfile } = await supabase
       .from('user_profiles')
-      .select('*')
+      .select('age, gender, ethnicity, lifestyle_factors, health_goals, onboarding_completed')
       .eq('id', user.id)
       .single();
 
@@ -104,7 +104,11 @@ export default async function handler(req, res) {
       demographics: {
         age: userProfile?.age,
         gender: userProfile?.gender,
-        ethnicity: userProfile?.ethnicity
+        ethnicity: userProfile?.ethnicity,
+        lifestyle_factors: userProfile?.lifestyle_factors,
+        health_goals: userProfile?.health_goals,
+        skinType: latestReport?.demographics?.skinType,
+        fitzpatrickType: latestReport?.demographics?.fitzpatrickType
       },
       styleProfile: styleProfile || null
     };
@@ -160,6 +164,69 @@ export default async function handler(req, res) {
         throw new Error('Received an invalid data structure from the AI.');
     }
 
+    // NEW: Validate and match citations to recommendation categories
+    console.log('[STYLE-RECS] Validating citation-recommendation matches...');
+    
+    const validatedRecommendations = recommendations.improvements.map((rec, index) => {
+      const recCategory = rec.category || 'general'; // e.g., 'hair', 'clothing', 'accessories'
+      
+      // Map recommendation categories to citation categories
+      const categoryMap = {
+        'hair': 'hairstyle',
+        'hairstyle': 'hairstyle',
+        'clothing': 'clothing',
+        'outfit': 'clothing',
+        'accessories': 'accessories',
+        'accessory': 'accessories',
+        'color': 'color',
+        'grooming': 'grooming'
+      };
+      
+      const expectedCitationCategory = categoryMap[recCategory.toLowerCase()] || 'general';
+      
+      // Find citations matching this recommendation's category
+      const matchingCitations = citations.filter(citation => {
+        // Exact category match
+        if (citation.category === expectedCitationCategory) return true;
+        // Color applies to all categories
+        if (citation.category === 'color') return true;
+        return false;
+      });
+      
+      // If no matching citations, find the closest one or use generic
+      let assignedCitation;
+      if (matchingCitations.length > 0) {
+        assignedCitation = matchingCitations[0];
+      } else {
+        // Try to find any citation from a related category or use generic
+        const fallbackCitation = citations.find(c => c.category === 'general') || citations[0];
+        assignedCitation = fallbackCitation || { 
+          source: 'Style Analysis', 
+          category: expectedCitationCategory || 'general', 
+          excerpt: '',
+          relevanceScore: 0
+        };
+      }
+      
+      const citationValidated = matchingCitations.length > 0;
+      
+      if (!citationValidated) {
+        console.warn(`[STYLE-RECS] Citation mismatch for ${recCategory} recommendation: assigned ${assignedCitation.source}`);
+      }
+      
+      return {
+        ...rec,
+        citation: assignedCitation,  // Attach specific citation
+        citationValidated: citationValidated
+      };
+    });
+
+    console.log('[STYLE-RECS] Citation validation complete:', {
+      totalRecommendations: validatedRecommendations.length,
+      validated: validatedRecommendations.filter(r => r.citationValidated).length,
+      mismatched: validatedRecommendations.filter(r => !r.citationValidated).length
+    });
+
     // Step 7: Save recommendation to database (for future learning)
     if (latestReport?.id) {
       try {
@@ -168,7 +235,10 @@ export default async function handler(req, res) {
           .update({
             style_recommendations: {
               type: requestType,
-              recommendations: recommendations,
+              recommendations: {
+                ...recommendations,
+                improvements: validatedRecommendations  // Save validated version
+              },
               citations: citations,
               model: result.model,
               timestamp: new Date().toISOString()
@@ -192,10 +262,14 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       requestType: requestType,
-      recommendations: recommendations,
+      recommendations: {
+        ...recommendations,
+        improvements: validatedRecommendations  // Return validated recommendations
+      },
       citations: citations,
       sources: citations.map(c => ({
         guide: c.source || 'Style Guide',
+        category: c.category || 'general',  // Include category
         excerpt: c.excerpt?.substring(0, 200) || '',
         relevance: c.relevanceScore || 0
       })),
@@ -204,7 +278,10 @@ export default async function handler(req, res) {
         queryTime: duration,
         citationCount: citations.length,
         isGrounded: citations.length > 0,
-        hasUserContext: !!latestReport
+        hasUserContext: !!latestReport,
+        citationValidationRate: validatedRecommendations.length > 0
+          ? validatedRecommendations.filter(r => r.citationValidated).length / validatedRecommendations.length
+          : 0
       }
     });
 

@@ -26,7 +26,8 @@
       "mcp__chrome-devtools__fill",
       "mcp__chrome-devtools__click",
       "mcp__filesystem__read_text_file",
-      "mcp__chrome-devtools__list_console_messages"
+      "mcp__chrome-devtools__list_console_messages",
+      "mcp__filesystem__read_file"
     ]
   },
   "enableAllProjectMcpServers": true,

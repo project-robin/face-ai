@@ -52,6 +52,10 @@ Every recommendation MUST include a citation showing which style guide it came f
     if (demographics.age) contextPrompt += `\n- Age: ${demographics.age}`;
     if (demographics.gender) contextPrompt += `\n- Gender: ${demographics.gender}`;
     if (demographics.ethnicity) contextPrompt += `\n- Ethnicity: ${demographics.ethnicity}`;
+    if (demographics.lifestyle_factors) contextPrompt += `\n- Lifestyle: ${demographics.lifestyle_factors}`;
+    if (demographics.health_goals) contextPrompt += `\n- Goals: ${demographics.health_goals}`;
+    if (demographics.skinType) contextPrompt += `\n- Skin Type: ${demographics.skinType}`;
+    if (demographics.fitzpatrickType) contextPrompt += `\n- Fitzpatrick Type: ${demographics.fitzpatrickType}`;
   }
   
   // Add style profile if exists (learned preferences)
@@ -80,43 +84,67 @@ Every recommendation MUST include a citation showing which style guide it came f
   
   switch (requestType) {
     case 'hairstyle':
-      taskPrompt = `\n\nTASK: Search hairstyle guides for recommendations
-      
+      taskPrompt = `\n\nTASK: Search ONLY hairstyle guides for recommendations
+
+CRITICAL: Search ONLY documents related to hairstyles and hair care. DO NOT use clothing or accessory guides.
+
 REQUIRED SEARCHES:
 1. What hairstyles does the Hairstyle Guide recommend for ${dnaAnalysis?.faceShape || 'this'} face shape?
 2. What hair colors does the Color Guide suggest for ${dnaAnalysis?.skinTone || 'this'} skin tone?
-3. What styling techniques are documented in the guides?
-4. What products are recommended in the guides?
+3. What styling techniques are documented in the hairstyle guides?
+4. What products are recommended in the hairstyle guides?
+
+CITATION REQUIREMENT:
+- Every hairstyle recommendation MUST cite "Hairstyle Guide" or similar hairstyle-specific source
+- Color recommendations MUST cite "Color Theory Guide"
+- DO NOT cite "Clothing Style Guide" or "Accessory Guide" for hairstyle advice
+- If a recommendation cannot be found in hairstyle guides, do not make it up
 
 For each recommendation, you MUST cite which guide and section it came from.
 Include specific hairstyle names and examples found in the retrieved documents.`;
       break;
       
     case 'outfit':
-      taskPrompt = `\n\nTASK: Search style guides to analyze the user's outfit
+      taskPrompt = `\n\nTASK: Search ONLY clothing and fashion guides to analyze the user's outfit
+
+CRITICAL: Search ONLY documents related to clothing, outfits, and fashion. DO NOT use hairstyle guides unless specifically asked.
 
 REQUIRED SEARCHES:
-1. Look up clothing recommendations for ${dnaAnalysis?.faceShape || 'their'} face shape in the style guides
-2. Find color palette recommendations for ${dnaAnalysis?.skinTone || 'their'} skin tone
-3. Search for current fashion trends and styling principles
-4. Retrieve outfit coordination rules from the guides
+1. Look up clothing recommendations for ${dnaAnalysis?.faceShape || 'their'} face shape in the Clothing Style Guide
+2. Find color palette recommendations for ${dnaAnalysis?.skinTone || 'their'} skin tone in the Color Theory Guide
+3. Search for styling principles and outfit coordination in fashion guides
+4. Retrieve fit and proportion rules from the Clothing Style Guide
 
 For each clothing item visible, compare against retrieved style guide recommendations:
-- What matches the style guide advice? (cite the guide)
-- What could be improved based on the guides? (cite the guide)
-- What specific alternatives do the guides suggest? (cite the guide)
+- What matches the style guide advice? (cite "Clothing Style Guide")
+- What could be improved based on the guides? (cite "Clothing Style Guide")
+- What specific alternatives do the guides suggest? (cite "Clothing Style Guide")
 
-CITATION REQUIREMENT: Every single recommendation must reference which style guide it came from.`;
+CITATION REQUIREMENT:
+- Every clothing recommendation MUST cite "Clothing Style Guide"
+- Color recommendations MUST cite "Color Theory Guide"
+- DO NOT cite "Hairstyle Guide" for outfit advice
+- DO NOT cite "Accessory Guide" unless specifically about accessories
+- If a recommendation cannot be found in clothing guides, do not make it up
+
+Every single recommendation must reference which style guide it came from.`;
       break;
       
     case 'grooming':
-      taskPrompt = `\n\nTASK: Search grooming guides for recommendations
+      taskPrompt = `\n\nTASK: Search ONLY grooming guides for recommendations
+
+CRITICAL: Search ONLY documents related to grooming, skincare, and personal care. DO NOT use clothing or hairstyle guides.
 
 REQUIRED SEARCHES:
 1. What skincare routines does the Grooming Guide recommend for this skin type?
-2. What facial hair styles are suggested in the guides?
+2. What facial hair styles are suggested in the grooming guides?
 3. What eyebrow grooming techniques are documented?
 4. What other grooming practices are mentioned?
+
+CITATION REQUIREMENT:
+- Every grooming recommendation MUST cite "Grooming Guide" or similar grooming-specific source
+- DO NOT cite "Clothing Style Guide" or "Hairstyle Guide" for grooming advice
+- If a recommendation cannot be found in grooming guides, do not make it up
 
 Every recommendation must cite the specific grooming guide section it came from.
 Focus on evidence-based advice retrieved from the documents.`;
@@ -124,14 +152,20 @@ Focus on evidence-based advice retrieved from the documents.`;
       
     case 'overall':
     default:
-      taskPrompt = `\n\nTASK: Search all style guides for comprehensive recommendations
+      taskPrompt = `\n\nTASK: Search all style guides for comprehensive recommendations, BUT keep citations category-specific
+
+CRITICAL: When making recommendations, ONLY cite guides relevant to that specific category:
+- Hairstyle advice → cite "Hairstyle Guide" ONLY
+- Clothing advice → cite "Clothing Style Guide" ONLY
+- Accessory advice → cite "Accessory Matching Guide" ONLY
+- Color advice → cite "Color Theory Guide" ONLY
 
 REQUIRED SEARCHES:
-1. Search hairstyle guides for recommendations matching user's face shape
-2. Search clothing guides for outfit suggestions matching user's features
-3. Search color guides for palettes matching user's skin tone
-4. Search grooming guides for facial care recommendations
-5. Search accessory guides for complementary accessories
+1. Search Hairstyle Guide for recommendations matching user's face shape
+2. Search Clothing Style Guide for outfit suggestions matching user's features
+3. Search Color Theory Guide for palettes matching user's skin tone
+4. Search Grooming Guide for facial care recommendations (if applicable)
+5. Search Accessory Matching Guide for complementary accessories
 
 Based on retrieved documents:
 - Provide overall style assessment (cite sources)
@@ -139,7 +173,13 @@ Based on retrieved documents:
 - Prioritize top 3-5 improvements (cite guide recommendations)
 - Suggest specific products mentioned in the guides (cite sources)
 
-EVERY statement must reference retrieved style guide content.`;
+CITATION VALIDATION:
+- NEVER cite "Hairstyle Guide" for clothing recommendations
+- NEVER cite "Clothing Style Guide" for hairstyle recommendations
+- NEVER cite "Accessory Guide" for hairstyle or clothing (unless about accessories)
+- Each recommendation should have ONE clear, relevant citation
+
+EVERY statement must reference retrieved style guide content FROM THE CORRECT CATEGORY.`;
       break;
   }
   

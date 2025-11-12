@@ -135,7 +135,7 @@ export const profileService = {
   updateProfile: async (userId: string, updates: { full_name?: string; avatar_url?: string }) => {
     const { data, error } = await supabase
       .from('user_profiles')
-      .update({ ...updates, updated_at: new Date().toISOString() })
+      .update({ ...updates })
       .eq('id', userId)
       .select()
       .single();
@@ -158,7 +158,25 @@ export const profileService = {
   ) => {
     const { data, error } = await supabase
       .from('user_profiles')
-      .update({ ...demographics, updated_at: new Date().toISOString() })
+      .update({ ...demographics })
+      .eq('id', userId)
+      .select()
+      .single();
+    return { data, error };
+  },
+
+  // Update user profile with analysis data
+  updateAnalysisData: async (
+    userId: string,
+    analysisData: {
+      face_shape?: string;
+      skin_tone?: string;
+      skin_undertone?: string;
+    }
+  ) => {
+    const { data, error } = await supabase
+      .from('user_profiles')
+      .update({ ...analysisData })
       .eq('id', userId)
       .select()
       .single();
