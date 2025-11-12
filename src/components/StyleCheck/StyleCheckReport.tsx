@@ -11,6 +11,7 @@ import {
   Sparkles,
   X
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { StyleCheckPreview } from './StyleCheckPreview';
 import { StyleCheckCard } from './StyleCheckCard';
 
