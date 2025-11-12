@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  ChevronUp,
   CheckCircle2,
   Download,
   ExternalLink,
+  Info,
+  Menu,
   Sparkles,
   X
 } from 'lucide-react';
 import { StyleCheckPreview } from './StyleCheckPreview';
 import { StyleCheckCard } from './StyleCheckCard';
+import { cn } from '@/lib/utils';
 
 interface Citation {
   source?: string;
@@ -59,12 +63,98 @@ const VERDICT_STYLES: Record<string, string> = {
   error: 'bg-rose-50 border-rose-200 text-rose-700',
 };
 
+const AUTO_HIDE_DELAY = 3000; // Auto-hide header after 3 seconds of inactivity
+
 export function StyleCheckReport({
   imageUrl,
   analysisResult,
   onReset,
   profileName,
 }: StyleCheckReportProps) {
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const headerSectionId = useId();
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true);
+  const [isHeaderPinned, setIsHeaderPinned] = useState(false);
+
+  const cancelHide = useCallback(() => {
+    if (hideTimerRef.current) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleHide = useCallback(() => {
+    if (prefersReducedMotion || isHeaderPinned) {
+      cancelHide();
+      return;
+    }
+
+    cancelHide();
+    hideTimerRef.current = window.setTimeout(() => {
+      setIsHeaderVisible(false);
+    }, AUTO_HIDE_DELAY);
+  }, [cancelHide, isHeaderPinned, prefersReducedMotion]);
+
+  useEffect(() => {
+    if (!isHeaderVisible) {
+      cancelHide();
+      return;
+    }
+
+    scheduleHide();
+    return cancelHide;
+  }, [cancelHide, isHeaderVisible, scheduleHide]);
+
+  const handleGlobalInteraction = useCallback(() => {
+    if (prefersReducedMotion || isHeaderPinned) {
+      cancelHide();
+      return;
+    }
+
+    setIsHeaderVisible(true);
+    scheduleHide();
+  }, [cancelHide, isHeaderPinned, prefersReducedMotion, scheduleHide]);
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      return;
+    }
+
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll'];
+    events.forEach((event) => window.addEventListener(event, handleGlobalInteraction, { passive: true }));
+
+    return () => {
+      events.forEach((event) => window.removeEventListener(event, handleGlobalInteraction));
+    };
+  }, [handleGlobalInteraction, prefersReducedMotion]);
+
+  const handleHeaderInteraction = useCallback(() => {
+    setIsHeaderPinned(true);
+    setIsHeaderVisible(true);
+    cancelHide();
+  }, [cancelHide]);
+
+  const handleCollapseHeader = useCallback(() => {
+    setIsHeaderPinned(false);
+    setIsHeaderVisible(false);
+    cancelHide();
+  }, [cancelHide]);
+
+  const handleRevealHeader = useCallback(() => {
+    setIsHeaderVisible(true);
+    setIsHeaderPinned(false);
+    if (!prefersReducedMotion) {
+      scheduleHide();
+    } else {
+      cancelHide();
+    }
+    window.requestAnimationFrame(() => {
+      headerRef.current?.focus();
+    });
+  }, [cancelHide, prefersReducedMotion, scheduleHide]);
+
   const groupedRecommendations = useMemo(() => {
     const result: Record<string, Recommendation[]> = {};
     (analysisResult.recommendations || []).forEach((recommendation) => {
@@ -166,9 +256,56 @@ export function StyleCheckReport({
     };
   }, [expandedRecommendation]);
 
+  const [announcement, setAnnouncement] = useState('');
+
+  useEffect(() => {
+    setAnnouncement(
+      isHeaderVisible
+        ? 'Report header expanded.'
+        : 'Report header hidden. Use the show header toggle to reopen it.'
+    );
+  }, [isHeaderVisible]);
+
+  const headerAnimationClasses = prefersReducedMotion
+    ? 'opacity-100 translate-y-0'
+    : isHeaderVisible
+    ? 'opacity-100 translate-y-0'
+    : 'opacity-0 -translate-y-full';
+  const headerPointerClasses = isHeaderVisible ? 'pointer-events-auto' : 'pointer-events-none';
+
   return (
     <div className="relative min-h-screen bg-background-light text-[#100d1c]">
-      <header className="z-40 border-b border-white/30 bg-background-light/95 backdrop-blur lg:sticky lg:top-0">
+      <span className="sr-only" aria-live="polite">{announcement}</span>
+      {/* Mini affordance - always visible when header is hidden, sticky at top */}
+      {!isHeaderVisible ? (
+        <button
+          type="button"
+          onClick={handleRevealHeader}
+          aria-label="Show Style Check header"
+          aria-controls={headerSectionId}
+          aria-expanded={isHeaderVisible}
+          className="fixed left-1/2 top-2 z-30 flex h-9 -translate-x-1/2 items-center gap-2 rounded-full border border-neutral-300/70 bg-white/90 px-4 py-2 text-xs font-medium text-neutral-700 shadow-lg backdrop-blur-sm transition-all hover:bg-white hover:shadow-xl focus-ring"
+        >
+          <Menu className="h-4 w-4" aria-hidden="true" />
+          Show header
+        </button>
+      ) : null}
+      <header
+        id={headerSectionId}
+        ref={headerRef}
+        tabIndex={-1}
+        aria-hidden={!isHeaderVisible}
+        data-visible={isHeaderVisible}
+        className={cn(
+          'z-40 border-b border-white/30 bg-background-light/95 backdrop-blur transition-all duration-500 ease-out lg:sticky lg:top-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-black/10',
+          headerAnimationClasses,
+          headerPointerClasses
+        )}
+        onPointerEnter={handleHeaderInteraction}
+        onFocusCapture={handleHeaderInteraction}
+        onPointerDown={handleHeaderInteraction}
+        onKeyDownCapture={handleHeaderInteraction}
+      >
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 md:h-16 md:px-8">
           <div className="flex items-center gap-3">
             <button
@@ -177,8 +314,9 @@ export function StyleCheckReport({
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white text-neutral-700 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-ring md:h-9 md:w-9"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only">Back to upload</span>
             </button>
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium uppercase tracking-[0.3em] text-neutral-500">
                 <span>Style Check</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-black px-2 py-0.5 text-[10px] tracking-[0.25em] text-white">
@@ -203,6 +341,17 @@ export function StyleCheckReport({
             >
               Start Over
             </button>
+            {!prefersReducedMotion ? (
+              <button
+                type="button"
+                onClick={handleCollapseHeader}
+                aria-label="Hide header"
+                className="inline-flex items-center gap-1 rounded-full border border-black/10 bg-white/70 px-2.5 py-1 text-[11px] font-medium text-neutral-600 transition hover:bg-white focus-ring"
+              >
+                <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                Hide
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
@@ -237,48 +386,15 @@ export function StyleCheckReport({
             </div>
 
             <div className="glass-card w-full rounded-2xl border border-white/25 p-6">
-              <div className="space-y-5">
-                <div className="space-y-4">
-                  <div className="flex min-w-0 flex-wrap items-start justify-between gap-4 md:flex-nowrap">
-                    <div className="flex min-w-0 flex-1 flex-col gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-neutral-400">Overview</p>
-                      <p
-                        className="text-sm leading-relaxed text-neutral-700 md:text-[0.97rem]"
-                        style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-                      >
-                        {analysisResult.summary || 'Your outfit has been analyzed using evidence-based style principles.'}
-                      </p>
-                    </div>
-                    <div className="flex min-w-0 flex-col items-end gap-2 text-right">
-                      <div className={`inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium ${verdictClass}`}>
-                        <Sparkles className="h-3 w-3" aria-hidden="true" />
-                        <span className="break-words text-balance">
-                          {analysisResult.verdict || 'Style insight ready'}
-                        </span>
-                      </div>
-                      {hasConfidence && confidenceScore !== null ? (
-                        <div className="min-w-[140px] rounded-full border border-black/10 px-3 py-1 text-left text-[11px] font-medium text-neutral-600">
-                          <span className="mr-2 uppercase tracking-[0.25em] text-neutral-400">Confidence</span>
-                          <span className="font-semibold text-neutral-800">{confidenceScore}/10</span>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                  {analysisResult.positiveElements?.length ? (
-                    <div className="flex flex-wrap gap-2">
-                      {analysisResult.positiveElements.slice(0, 3).map((item, index) => (
-                        <span
-                          key={`${item}-${index}`}
-                          className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-600"
-                          title={item}
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                          {truncateText(item, 72)}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
+              <div className="space-y-6">
+                <OverviewNote
+                  summary={analysisResult.summary || 'Your outfit has been analyzed using evidence-based style principles.'}
+                  verdictLabel={analysisResult.verdict || 'Style insight ready'}
+                  verdictClassName={verdictClass}
+                  positiveElements={(analysisResult.positiveElements || []).slice(0, 3)}
+                  hasConfidence={Boolean(hasConfidence && confidenceScore !== null)}
+                  confidenceScore={confidenceScore}
+                />
 
                 {priorityRecommendations.length ? (
                   <div className="space-y-4">
@@ -288,35 +404,53 @@ export function StyleCheckReport({
                       </h2>
                       <span className="text-xs text-neutral-400 md:flex-shrink-0">Tap to view steps</span>
                     </div>
-                    <ol className="space-y-4">
+                    {/* Priority items with fixed icon container and fluid text layout - mobile-first */}
+                    <ol className="space-y-3">
                       {priorityRecommendations.map((recommendation, index) => {
                         const badge = getPriorityBadge(recommendation.priority);
                         return (
-                          <li key={`${activeTab}-priority-${index}`} className="rounded-2xl border border-black/5 bg-white/80 p-4">
-                            <div className="flex min-w-0 items-start gap-3">
-                              <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black text-sm font-semibold text-white">
+                          <li
+                            key={`${activeTab}-priority-${index}`}
+                            className="rounded-2xl border border-neutral-200/60 bg-white/85 p-3.5 shadow-sm backdrop-blur-sm transition-shadow hover:shadow-md md:p-4"
+                          >
+                            {/* Flex container with gap - icon is fixed width, text container is flexible with min-width: 0 */}
+                            <div className="flex items-start gap-3">
+                              {/* Fixed-size icon container - 36x36px on mobile */}
+                              <div
+                                className="flex shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-sm font-semibold text-white shadow-sm"
+                                style={{ width: '2.25rem', height: '2.25rem', minWidth: '2.25rem' }}
+                                aria-hidden="true"
+                              >
                                 {index + 1}
                               </div>
-                              <div className="min-w-0 flex-1 space-y-2">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <p className="flex-1 break-words text-base font-medium text-neutral-900">
+                              {/* Text container - min-width: 0 allows proper shrinking in flexbox */}
+                              <div className="flex-1 space-y-2" style={{ minWidth: 0 }}>
+                                {/* Title row - badge inline or stacked below on narrow screens */}
+                                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-2">
+                                  <p className="flex-1 text-[15px] font-medium leading-snug text-neutral-900" style={{ minWidth: 0 }}>
                                     {truncateText(recommendation.suggestion, 90)}
                                   </p>
-                                  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${badge.className}`}>
-                                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span
+                                    className={cn(
+                                      'inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+                                      badge.className
+                                    )}
+                                  >
                                     {badge.label}
                                   </span>
                                 </div>
-                                <p className="break-words text-sm text-neutral-600">
+                                {/* Reason text - accessible color */}
+                                <p className="text-sm leading-relaxed text-neutral-700" style={{ minWidth: 0 }}>
                                   {truncateText(recommendation.reason, 160)}
                                 </p>
+                                {/* Action button */}
                                 <button
                                   type="button"
                                   onClick={() => handleOpenDetails(recommendation)}
-                                  className="inline-flex items-center gap-2 text-sm font-medium text-neutral-800 transition hover:-translate-y-0.5 hover:text-black"
+                                  className="inline-flex items-center gap-1.5 text-[13px] font-medium text-neutral-800 transition hover:text-black focus-ring"
                                 >
                                   View detailed guidance
-                                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                                 </button>
                               </div>
                             </div>
@@ -326,7 +460,7 @@ export function StyleCheckReport({
                     </ol>
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-black/5 bg-white/80 p-4 text-sm text-neutral-600">
+                  <div className="rounded-2xl border border-white/30 bg-white/70 p-4 text-sm text-neutral-600">
                     You're in great shape for this category. Keep exploring the insights below for fine-tuning.
                   </div>
                 )}
@@ -520,4 +654,106 @@ export function StyleCheckReport({
       ) : null}
     </div>
   );
+}
+
+interface OverviewNoteProps {
+  summary: string;
+  verdictLabel: string;
+  verdictClassName: string;
+  positiveElements: string[];
+  hasConfidence: boolean;
+  confidenceScore: number | null;
+}
+
+// Mobile-first glassmorphic overview card with subtle styling and accessible contrast
+function OverviewNote({
+  summary,
+  verdictLabel,
+  verdictClassName,
+  positiveElements,
+  hasConfidence,
+  confidenceScore,
+}: OverviewNoteProps) {
+  return (
+    <section
+      aria-label="Overview"
+      className="relative overflow-hidden rounded-2xl border border-neutral-200/60 bg-[rgba(255,250,245,0.75)] p-4 text-neutral-800 shadow-sm backdrop-blur-sm md:rounded-3xl md:p-5"
+      style={{ maxWidth: '100%' }}
+    >
+      <div className="flex items-start gap-3 md:gap-4">
+        {/* Subtle left accent - neutral warm tone */}
+        <span
+          aria-hidden="true"
+          className="hidden h-full w-[3px] self-stretch rounded-full bg-gradient-to-b from-amber-300/40 to-neutral-300/40 sm:block"
+        />
+        <div className="flex-1 space-y-3 md:space-y-4">
+          {/* Header badges - accessible contrast, minimal design */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.3em] text-neutral-500">
+              <Info className="h-3.5 w-3.5 text-neutral-600" aria-hidden="true" />
+              <span>Overview</span>
+            </div>
+            {/* Verdict badge - subtle translucent styling instead of loud colors */}
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300/70 bg-white/80 px-3 py-1 text-[11px] font-medium text-neutral-700 shadow-sm">
+              <Sparkles className="h-3 w-3 text-amber-500" aria-hidden="true" />
+              <span className="max-w-[160px] truncate" title={verdictLabel}>
+                {verdictLabel}
+              </span>
+            </div>
+            {hasConfidence && confidenceScore !== null ? (
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300/70 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-neutral-700 shadow-sm">
+                <span className="text-neutral-500">Score</span>
+                <span className="font-semibold text-neutral-800">{confidenceScore}/10</span>
+              </div>
+            ) : null}
+          </div>
+          {/* Left-aligned text with consistent line-length, WCAG AA contrast */}
+          <p className="max-w-prose text-left text-sm leading-relaxed text-neutral-800 md:text-[0.97rem]" style={{ lineHeight: '1.65' }}>
+            {summary}
+          </p>
+          {/* Positive elements pills - minimal glassmorphic style */}
+          {positiveElements.length ? (
+            <div className="flex flex-wrap gap-2" aria-label="Positive elements">
+              {positiveElements.map((item, index) => (
+                <span
+                  key={`${item}-${index}`}
+                  className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-emerald-200/60 bg-emerald-50/70 px-3 py-1 text-xs font-medium text-emerald-800 shadow-sm"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-emerald-600" aria-hidden="true" />
+                  <span className="max-w-[180px] truncate" title={item}>
+                    {item}
+                  </span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function usePrefersReducedMotion() {
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
+    updatePreference();
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', updatePreference);
+      return () => mediaQuery.removeEventListener('change', updatePreference);
+    }
+
+    mediaQuery.addListener(updatePreference);
+    return () => mediaQuery.removeListener(updatePreference);
+  }, []);
+
+  return prefersReducedMotion;
 }
