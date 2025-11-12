@@ -188,24 +188,44 @@ export default async function handler(req, res) {
       const matchingCitations = citations.filter(citation => {
         // Exact category match
         if (citation.category === expectedCitationCategory) return true;
-        // Color applies to all categories
+        // Color applies to all categories (color is universal)
         if (citation.category === 'color') return true;
         return false;
       });
-      
-      // If no matching citations, find the closest one or use generic
+
+      // If no matching citations, find the best available one
       let assignedCitation;
       if (matchingCitations.length > 0) {
-        assignedCitation = matchingCitations[0];
+        // Sort by relevance score and pick the best one
+        assignedCitation = matchingCitations.sort((a, b) =>
+          (b.relevanceScore || 0) - (a.relevanceScore || 0)
+        )[0];
       } else {
-        // Try to find any citation from a related category or use generic
-        const fallbackCitation = citations.find(c => c.category === 'general') || citations[0];
-        assignedCitation = fallbackCitation || { 
-          source: 'Style Analysis', 
-          category: expectedCitationCategory || 'general', 
-          excerpt: '',
-          relevanceScore: 0
+        // Find any citation from the guide(s) that match this category name
+        const categoryGuides = {
+          'hairstyle': ['Hairstyle', 'Hair'],
+          'clothing': ['Clothing', 'Clothes', 'Outfit', 'Fashion'],
+          'accessories': ['Accessory', 'Accessories', 'Watch', 'Jewelry', 'Bag'],
+          'color': ['Color', 'Colour', 'Palette']
         };
+
+        const guideKeywords = categoryGuides[expectedCitationCategory] || [];
+        const categorySpecificCitation = citations.find(c => {
+          const source = (c.source || '').toLowerCase();
+          return guideKeywords.some(keyword => source.includes(keyword.toLowerCase()));
+        });
+
+        if (categorySpecificCitation) {
+          assignedCitation = categorySpecificCitation;
+        } else {
+          // Final fallback - just use first available citation
+          assignedCitation = citations[0] || {
+            source: 'Style Analysis',
+            category: expectedCitationCategory || 'general',
+            excerpt: '',
+            relevanceScore: 0
+          };
+        }
       }
       
       const citationValidated = matchingCitations.length > 0;

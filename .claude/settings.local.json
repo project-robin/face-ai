@@ -27,7 +27,9 @@
       "mcp__chrome-devtools__click",
       "mcp__filesystem__read_text_file",
       "mcp__chrome-devtools__list_console_messages",
-      "mcp__filesystem__read_file"
+      "mcp__filesystem__read_file",
+      "mcp__filesystem__list_directory",
+      "mcp__gsap-master__understand_and_create_animation"
     ]
   },
   "enableAllProjectMcpServers": true,

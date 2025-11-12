@@ -7,6 +7,7 @@ interface ImageDisplayProps {
   alt?: string;
   className?: string;
   showControls?: boolean;
+  imageClassName?: string;
 }
 
 /**
@@ -23,7 +24,8 @@ export function ImageDisplay({
   imageUrl, 
   alt = 'Uploaded photo', 
   className = '',
-  showControls = true 
+  showControls = true,
+  imageClassName = '',
 }: ImageDisplayProps) {
   const [isZoomed, setIsZoomed] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -60,7 +62,9 @@ export function ImageDisplay({
           <img
             src={imageUrl}
             alt={alt}
-            className={`w-full h-auto rounded-lg transition-opacity duration-300 ${
+            className={`w-full rounded-lg transition-opacity duration-300 ${
+              imageClassName ? imageClassName : 'h-auto'
+            } ${
               imageLoaded ? 'opacity-100' : 'opacity-0'
             }`}
             onLoad={() => setImageLoaded(true)}

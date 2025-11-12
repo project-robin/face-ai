@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Style Check - Your Personalized Style Report</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
+<script>tailwind.config = {darkMode: "class", theme: {extend: {colors: {primary: "#D0BB95", "background-light": "#f7f7f6", "background-dark": "#1d1a15"}, fontFamily: {display: "Plus Jakarta Sans"}, borderRadius: {DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px"}}}};</script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            font-size: 24px;
+        }#clothing-details-modal:not([open]) {
+            display: none;
+        }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark text-[#100d1c] dark:text-[#f9f8fc]">
+<div class="relative flex min-h-screen w-full flex-col group/design-root">
+<header class="sticky top-0 z-20 w-full bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-sm border-b border-solid border-[#e9e7f4] dark:border-[#2a273a]">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="flex items-center justify-between h-16">
+<div class="flex items-center gap-4 text-[#100d1c] dark:text-[#f9f8fc]">
+<div class="size-6 text-primary">
+<svg fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<path d="M42.4379 44C42.4379 44 36.0744 33.9038 41.1692 24C46.8624 12.9336 42.2078 4 42.2078 4L7.01134 4C7.01134 4 11.6577 12.932 5.96912 23.9969C0.876273 33.9029 7.27094 44 7.27094 44L42.4379 44Z" fill="currentColor"></path>
+</svg>
+</div>
+<h2 class="text-lg font-bold tracking-[-0.015em]">Style Check</h2>
+</div>
+<div class="hidden md:flex flex-1 justify-center gap-8">
+<div class="flex items-center gap-9">
+<a class="text-sm font-medium leading-normal hover:text-primary dark:hover:text-primary" href="#">Dashboard</a>
+<a class="text-sm font-medium leading-normal hover:text-primary dark:hover:text-primary" href="#">My Profile</a>
+<a class="text-sm font-bold leading-normal text-primary" href="#">My Style Report</a>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-10 px-4 bg-primary text-white text-sm font-bold tracking-[0.015em] hover:bg-primary/90 transition-colors">
+<span class="truncate">Save as PDF</span>
+</button>
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" data-alt="User profile picture of Amelia Chen" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuABjQ8MU54YQslwL0eW_k9ExCyER-C7cS-tlxlOC9G38Fbj91ZuMtEStEXrOKnJ1jWx77GRGcrBOxQLotlo1-TqwpMMiQ11yGK0Ot7CpO9EI9U9KG1tE5UWkAmdOL8OTnxe4iKheh417limR5LEzFK-SDgwR8yrp15DgBJL__nTRDjcReDt09oZ6qN8Jwumc3rtWJSpqYLsisavr-ViZ7cx0wEL_U9gBnKeEaBtj6ruMQBMTfYNiTlkLvh4mN95bjDQGNiSOD5QhyI");'></div>
+</div>
+</div>
+</div>
+</header>
+<main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div class="flex flex-col gap-4">
+<div class="flex flex-col gap-2">
+<p class="text-4xl font-black leading-tight tracking-[-0.033em]">Your Personalized Style Report</p>
+<p class="text-base font-normal leading-normal text-[#57499c] dark:text-[#a8a1d3]">An AI-powered style analysis for Amelia Chen</p>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-4">
+<div class="w-full aspect-[3/4] rounded-xl bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCv3HUyJnXbW8cFtTZvNrEfNGqsOqPqGpnM7eNomlRkc_V9alZDmyjf-LOAf-n0idty1EfHpgxfnDt1hI2-qbVj4UszFt_fuPyk7Q6Wytk77tH1HDAmZRrRqoxPTQv_uNSprrTWKbd1PvAXmJk8KtMrtYsaE8FzuDm0dgdqc4fBswUsGWLbKDzije6GY9DGCW_peP0EByCkaGc9qal0Gyz5WmWwtsBad7WAdRO0PhuD36SrxqjZPU9vZ3-xfwc6ashacwxJG-yhO1g");'>
+</div>
+<div class="flex flex-col gap-4">
+<div class="flex items-center space-x-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
+<button class="flex-1 text-center py-2 px-4 rounded-md text-sm font-semibold text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 transition-colors">Hairstyle</button>
+<button class="flex-1 text-center py-2 px-4 rounded-md text-sm font-semibold text-white bg-primary transition-colors">Clothing Style</button>
+<button class="flex-1 text-center py-2 px-4 rounded-md text-sm font-semibold text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 transition-colors">Accessories</button>
+<button class="flex-1 text-center py-2 px-4 rounded-md text-sm font-semibold text-gray-500 dark:text-gray-400 hover:bg-white dark:hover:bg-gray-700 transition-colors">Color</button>
+</div>
+<div class="flex-1 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-background-dark p-6">
+<a class="block w-full text-left" href="#clothing-details-modal" onclick="document.getElementById('clothing-details-modal').showModal()">
+<div class="flex justify-between items-start">
+<h3 class="text-lg font-bold text-[#100d1c] dark:text-[#f9f8fc]">Clothing Suggestion</h3>
+<div class="flex items-center gap-2 rounded-full bg-yellow-100 dark:bg-yellow-900/40 py-1 pl-2 pr-3 text-sm font-semibold text-yellow-800 dark:text-yellow-300">
+<span class="material-symbols-outlined !text-base">warning</span>
+<span>Suggestion</span>
+</div>
+</div>
+<div class="mt-4 space-y-4 text-base text-[#38335c] dark:text-[#d2cff2]">
+<p><strong class="text-[#100d1c] dark:text-[#f9f8fc]">Observation:</strong> Our AI detected you're wearing <span class="font-semibold text-primary">black pants</span>.</p>
+<p>While black is a classic choice, it can sometimes appear too harsh. For a more harmonious and flattering look, we recommend exploring alternatives that complement your natural coloring.</p>
+<p class="font-semibold text-primary hover:underline">Click to see why &amp; what to wear instead →</p>
+</div>
+</a>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+<dialog class="fixed inset-0 z-50 p-4 bg-black/50 backdrop-blur-sm max-w-full max-h-full w-full h-full" id="clothing-details-modal">
+<div class="fixed inset-0 flex items-center justify-center">
+<div class="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-xl bg-background-light dark:bg-background-dark text-[#100d1c] dark:text-[#f9f8fc] shadow-2xl">
+<button class="absolute top-4 right-4 z-10 flex items-center justify-center size-8 rounded-full bg-black/10 dark:bg-white/10 hover:bg-black/20 dark:hover:bg-white/20 transition-colors" onclick="document.getElementById('clothing-details-modal').close()">
+<span class="material-symbols-outlined !text-xl">close</span>
+</button>
+<div class="p-8 sm:p-10">
+<div class="flex flex-col md:flex-row gap-8">
+<div class="flex-1">
+<div class="flex items-center gap-3">
+<div class="flex items-center justify-center size-10 rounded-lg bg-yellow-400/20 text-yellow-500">
+<span class="material-symbols-outlined">warning</span>
+</div>
+<div>
+<h2 class="text-2xl font-bold">Clothing Suggestion</h2>
+<p class="text-[#57499c] dark:text-[#a8a1d3]">AI analysis of your uploaded photo</p>
+</div>
+</div>
+<div class="mt-6 space-y-4 text-base text-[#38335c] dark:text-[#d2cff2]">
+<p><strong class="text-[#100d1c] dark:text-[#f9f8fc]">Observation:</strong> Our AI detected you're wearing <span class="font-semibold text-primary">black pants</span>.</p>
+<p>While black is a classic choice, it can sometimes appear too harsh against your warm skin tone and soft features, potentially washing you out. For a more harmonious and flattering look, we recommend exploring alternatives that complement your natural coloring.</p>
+</div>
+<div class="mt-8 space-y-6">
+<div>
+<h3 class="text-lg font-bold text-[#100d1c] dark:text-[#f9f8fc]">What to Wear Instead</h3>
+<p class="mt-2 text-[#38335c] dark:text-[#d2cff2]">Consider swapping black pants for trousers in warmer, richer neutral shades. These colors will echo your natural palette, creating a more cohesive and sophisticated silhouette.</p>
+<ul class="mt-3 list-disc list-inside space-y-1 text-[#38335c] dark:text-[#d2cff2]">
+<li><strong class="text-[#100d1c] dark:text-[#f9f8fc]">Chocolate Brown:</strong> A rich, versatile alternative.</li>
+<li><strong class="text-[#100d1c] dark:text-[#f9f8fc]">Olive Green:</strong> Adds a touch of earthy elegance.</li>
+<li><strong class="text-[#100d1c] dark:text-[#f9f8fc]">Deep Navy:</strong> A softer, more dynamic option than black.</li>
+</ul>
+</div>
+<div>
+<h3 class="text-lg font-bold text-[#100d1c] dark:text-[#f9f8fc]">How to Style Them</h3>
+<p class="mt-2 text-[#38335c] dark:text-[#d2cff2]">Pair your new trousers with complementary tops and accessories to elevate the entire outfit.</p>
+<ul class="mt-3 list-disc list-inside space-y-1 text-[#38335c] dark:text-[#d2cff2]">
+<li>Pair <span class="font-semibold text-primary">navy pants</span> with a cream or beige silk blouse for a timeless, chic look.</li>
+<li>Style <span class="font-semibold text-primary">olive green trousers</span> with a soft white tee and gold jewelry for effortless style.</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="w-full md:w-1/3 flex-shrink-0">
+<div class="space-y-4">
+<div class="w-full aspect-[3/4] rounded-lg bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAoFyjgiYDlKpUiyWzj7VZZMPZMC6wovI6SkDgkhS0f0_L190BtrSKyeLNzSRMDLXDrdRzw8xXkHFcJVulO2liN9-UlcOC_Wm_tWs5bVjMmRKY3XSrrAa9akg8Vz76q19Aq-nAqL47oXaPYL9crObm4WUoCpGSgUBj9Pn3ZdGcE8FDBD5FjSz2ag1DB5GFaCaCAMBV_4lZhN1bx2UObQCz7BmMnQjyeolbA91h97aFT3veNXtYwv6QB3XQmTu-XGe4FQIpftKqn2Mg");'></div>
+<div class="w-full aspect-[3/4] rounded-lg bg-cover bg-center" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAoFyjgiYDlKpUiyWzj7VZZMPZMC6wovI6SkDgkhS0f0_L190BtrSKyeLNzSRMDLXDrdRzw8xXkHFcJVulO2liN9-UlcOC_Wm_tWs5bVjMmRKY3XSrrAa9akg8Vz76q19Aq-nAqL47oXaPYL9crObm4WUoCpGSgUBj9Pn3ZdGcE8FDBD5FjSz2ag1DB5GFaCaCAMBV_4lZhN1bx2UObQCz7BmMnQjyeolbA91h97aFT3veNXtYwv6QB3XQmTu-XGe4FQIpftKqn2Mg");'></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</dialog>
+</body></html>
