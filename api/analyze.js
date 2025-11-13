@@ -154,26 +154,8 @@ export default async function handler(req, res) {
       });
     }
 
-    let demographics = null;
-    let demographicsUsage = null;
-    try {
-      demographics = await callGeminiDemographicDetectionSDK({
-        prompt: DEMOGRAPHIC_DETECTION_PROMPT,
-        imageData: sanitizedBase64,
-        mimeType: sanitizedMimeType,
-      });
-      demographicsUsage = demographics?.__usage || null;
-      if (demographicsUsage) {
-        console.log('[ANALYSIS] Gemini usage (demographic detection)', {
-          model: demographicsUsage.model,
-          promptTokens: demographicsUsage.promptTokens,
-          responseTokens: demographicsUsage.responseTokens,
-          totalTokens: demographicsUsage.totalTokens
-        });
-      }
-    } catch (demographicError) {
-      console.error('[API] Demographic detection failed, continuing without demographics:', demographicError);
-    }
+    // Demographics are now part of the combined result
+    const demographics = combinedResult.demographics || null;
 
     const enrichedAnalysis = {
       ...analysisWithGeometry,
@@ -250,12 +232,6 @@ export default async function handler(req, res) {
           promptTokens: analysisUsage.promptTokens,
           responseTokens: analysisUsage.responseTokens,
           totalTokens: analysisUsage.totalTokens
-        } : null,
-        demographics: demographicsUsage ? {
-          model: demographicsUsage.model,
-          promptTokens: demographicsUsage.promptTokens,
-          responseTokens: demographicsUsage.responseTokens,
-          totalTokens: demographicsUsage.totalTokens
         } : null
       }
     });

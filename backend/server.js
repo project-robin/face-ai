@@ -18,10 +18,9 @@ import { FaceShapeMergeRequestSchema } from '../shared/schemas/faceShapeSchema.j
 import { supabase, authenticateUserMiddleware } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { COMBINED_ANALYSIS_PROMPT } from '../shared/prompts/combinedAnalysisPrompt.js';
-import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
 import { QUALITY_CHECK_PROMPT } from '../shared/prompts/qualityCheckPrompt.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
-import { callGeminiCombinedAnalysis, callGeminiDemographicDetectionSDK, callGeminiQualityCheckSDK } from '../shared/gemini/geminiClientSDK.js';
+import { callGeminiCombinedAnalysis, callGeminiQualityCheckSDK } from '../shared/gemini/geminiClientSDK.js';
 import { normalizeFaceGeometry, faceGeometryToPromptString } from '../shared/mediapipe/faceGeometryFormatter.js';
 import { generateKieImageTransformation, isKieIntegrationEnabled } from '../shared/kie/kieImageClient.js';
 

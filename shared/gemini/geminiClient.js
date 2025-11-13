@@ -229,20 +229,20 @@ export async function generateWithFileSearch(params) {
     console.log('[GEMINI-CLIENT] Generating content with model:', model);
     const startTime = Date.now();
 
-    // CRITICAL: Do NOT use JSON mode when file search is enabled
-    // JSON mode disables tool usage, preventing file search from working
+    // File Search Performance Optimization Strategy:
+    // Token limits: File search needs more tokens for citations/grounding
     const generationConfig = {
       temperature,
-      maxOutputTokens: 16384
+      maxOutputTokens: maxTokens // Use provided maxTokens parameter
     };
     
-    // Only force JSON mode when file search is disabled
-    // When file search is enabled, we rely on prompt engineering + extractJSON()
+    // Only enable JSON mode when file search is DISABLED
+    // When file search is enabled, we parse response with extractJSON()
     if (!enableFileSearch || !modelConfig.tools) {
       generationConfig.response_mime_type = 'application/json';
       console.log('[GEMINI-CLIENT] JSON mode enabled (file search disabled)');
     } else {
-      console.log('[GEMINI-CLIENT] JSON mode disabled to allow file search tool usage');
+      console.log('[GEMINI-CLIENT] File search enabled - using extractJSON() for parsing');
     }
 
     const result = await geminiModel.generateContent({

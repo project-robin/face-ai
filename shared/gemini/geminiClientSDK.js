@@ -491,22 +491,36 @@ export async function callGeminiAgingForecastFullSDK({ prompt }) {
  */
 export async function callGeminiCombinedAnalysis({ prompt, imageData, mimeType, faceGeometry }) {
   try {
-    console.log('[COMBINED ANALYSIS] Starting combined analysis with file search grounding');
+    console.log('[COMBINED ANALYSIS] Starting combined analysis');
 
     if (faceGeometry) {
       console.log('[COMBINED ANALYSIS] MediaPipe geometry supplied (confidence %s)', (faceGeometry.confidence * 100).toFixed(1));
     }
 
-    // Use unified client with file search tool.
-    // The client now handles parsing and returns a JSON object directly.
+    // PERFORMANCE OPTIMIZATION: File search adds 40s latency
+    // Only use when EXPLICITLY needed for style recommendations
+    // Facial analysis (measurements, scores) doesn't need style guides
+    const promptLower = prompt.toLowerCase();
+    const needsFileSearch = (
+      promptLower.includes('recommend hairstyle') || 
+      promptLower.includes('clothing style') ||
+      promptLower.includes('accessory') ||
+      promptLower.includes('best colors for') ||
+      promptLower.includes('style guide')
+    ) && !promptLower.includes('face shape'); // Exclude if analyzing face shape
+    
+    const useFileSearch = needsFileSearch && (process.env.FILE_SEARCH_ENABLED !== 'false');
+    
+    console.log('[COMBINED ANALYSIS] File search:', useFileSearch ? 'ENABLED (style guidance)' : 'DISABLED (faster analysis)');
+
+    // Use unified client with conditional file search
     const result = await generateWithFileSearch({
       prompt: prompt,
       imageData: imageData,
       mimeType: mimeType,
       model: 'gemini-2.5-flash',
-      enableFileSearch: process.env.FILE_SEARCH_ENABLED !== 'false',
-      // Temperature is now set to a low value inside generateWithFileSearch
-      maxTokens: 8192
+      enableFileSearch: useFileSearch,
+      maxTokens: 12288 // Sufficient for complete combined response
     });
 
     // The result from the client now contains the parsed JSON object.

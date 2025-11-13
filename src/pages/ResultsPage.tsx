@@ -14,7 +14,6 @@ import { ComingSoonModal } from '../components/ComingSoonModal';
 import { resolveFaceShape, mergeFaceShapeIntoDemographics } from '../utils/faceShapeResolver';
 import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
-import demographicsService, { DemographicDetection } from '../services/demographicsService';
 import { Sparkles, Scan } from 'lucide-react';
 import type { DemographicStatus } from '../components/insights/DemographicsSummaryCard';
 import { StyleIntelligenceHeader } from '../components/insights/StyleIntelligenceHeader';
@@ -135,12 +134,10 @@ export function ResultsPage() {
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
   const [demographics, setDemographics] = useState<DemographicDetection | null>(analysisResults?.demographics ?? null);
-  const [demographicsStatus, setDemographicsStatus] = useState<DemographicStatus>(
-    analysisResults?.demographics ? 'success' : 'idle'
-  );
-  const detectionPromiseRef = useRef<Promise<DemographicDetection | null> | null>(null);
+  const [demographicsStatus, setDemographicsStatus] = useState<'idle' | 'success'>('idle');
   const defaultTabSetRef = useRef(false);
   const profileUpdateRef = useRef(false);
+  const detectionPromiseRef = useRef<Promise<any> | null>(null);
   const [showLandmarkViz, setShowLandmarkViz] = useState(false);
   const [faceLandmarks, setFaceLandmarks] = useState<number[][] | null>(locationState.faceLandmarks ?? null);
 
@@ -283,108 +280,7 @@ export function ResultsPage() {
     };
   }, [user, reportId, analysisResults, loadingReport, refreshProfile]);
 
-  const runDemographicDetection = useCallback(
-    async (force = false): Promise<DemographicDetection | null> => {
-      if (!originalImageFile) {
-        return demographics ?? null;
-      }
 
-      if (!force && demographics && demographicsStatus === 'success') {
-        return demographics;
-      }
-
-      if (!force && detectionPromiseRef.current) {
-        return detectionPromiseRef.current;
-      }
-
-      if (force) {
-        profileUpdateRef.current = false;
-      }
-
-      const detectionTask = (async () => {
-        setDemographicsStatus('loading');
-
-        try {
-          const base64 = await readFileAsBase64(originalImageFile);
-          const result = await demographicsService.detectDemographics({
-            imageData: base64,
-            mimeType: originalImageFile.type,
-          });
-
-          if (result.status === 'invalid-image') {
-            setDemographicsStatus('error');
-            console.warn('[ResultsPage] Demographic detection invalid:', result.error);
-            return null;
-          }
-
-          const detection = result.detection;
-
-          // CRITICAL FIX: Merge AI demographics with existing MediaPipe face shape
-          // The AI demographics service returns faceShape: null (per demographicDetectionPrompt.js:39)
-          // We ALWAYS preserve the MediaPipe-detected face shape if it exists from analysis results
-          // Priority: MediaPipe (from analysisResults) > existing demographics > AI detection
-          const mediapipeFaceShape = analysisResults?.demographics?.faceShape;
-          const mediapipeFaceShapeConfidence = analysisResults?.demographics?.faceShapeConfidence;
-          const mediapipeFaceShapeMeasurements = analysisResults?.demographics?.faceShapeMeasurements;
-          
-          const existingFaceShape = demographics?.faceShape;
-          const existingFaceShapeConfidence = demographics?.faceShapeConfidence;
-          const existingFaceShapeMeasurements = demographics?.faceShapeMeasurements;
-
-          const mergedDemographics = {
-            ...detection,
-            // ALWAYS use MediaPipe data if available, never let AI overwrite it
-            faceShape: mediapipeFaceShape || existingFaceShape || detection.faceShape || null,
-            faceShapeConfidence: mediapipeFaceShapeConfidence || existingFaceShapeConfidence || detection.faceShapeConfidence || null,
-            faceShapeMeasurements: mediapipeFaceShapeMeasurements || existingFaceShapeMeasurements || null,
-          };
-
-          console.log('[ResultsPage] Demographics merge:', {
-            mediapipeFaceShape,
-            existingFaceShape,
-            aiFaceShape: detection.faceShape,
-            finalFaceShape: mergedDemographics.faceShape
-          });
-
-          setDemographics(mergedDemographics);
-          setDemographicsStatus('success');
-
-          if (
-            user &&
-            !profileUpdateRef.current &&
-            (detection.ethnicity || detection.skinType)
-          ) {
-            try {
-              await profileService.updateDemographics(user.id, {
-                ethnicity: detection.ethnicity ?? null,
-                skin_type: detection.skinType ?? null,
-              });
-              profileUpdateRef.current = true;
-              await refreshProfile();
-            } catch (updateError) {
-              console.error('[ResultsPage] Failed to persist demographics to profile:', updateError);
-            }
-          }
-
-          return detection;
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : 'Failed to detect demographics. Please try again.';
-          setDemographicsStatus('error');
-          console.error('[ResultsPage] Demographic detection error:', message);
-          return null;
-        } finally {
-          detectionPromiseRef.current = null;
-        }
-      })();
-
-      detectionPromiseRef.current = detectionTask;
-      return detectionTask;
-    },
-    [originalImageFile, demographics, demographicsStatus, user, refreshProfile]
-  );
-
-  // CRITICAL: Resolve face shape using centralized resolver to ensure consistency
   // This ensures ResultsPage always shows the same face shape as ReportDetail
   const resolvedDemographics = useMemo(() => {
     if (!analysisResults) return demographics;
@@ -465,14 +361,6 @@ export function ResultsPage() {
   }, [analysisResults, reportId]);
 
   useEffect(() => {
-    if (analysisResults && originalImageFile && demographicsStatus === 'idle') {
-      runDemographicDetection().catch(error => {
-        console.error('[ResultsPage] Demographic detection failed:', error);
-      });
-    }
-  }, [analysisResults, originalImageFile, demographicsStatus, runDemographicDetection]);
-
-  useEffect(() => {
     if (!resultsForView || defaultTabSetRef.current) {
       return;
     }
@@ -546,17 +434,7 @@ export function ResultsPage() {
 
     try {
       // Ensure demographics used for display are finalized before snapshot
-      let finalDemographics: DemographicDetection | null = demographics;
-
-      if (originalImageFile) {
-        // If no demographics yet or still idle, force a run so saved report matches UI
-        if (!finalDemographics || demographicsStatus === 'idle') {
-          finalDemographics = await runDemographicDetection(true);
-        } else if (detectionPromiseRef.current) {
-          // Wait for any in-flight detection to complete
-          finalDemographics = await detectionPromiseRef.current;
-        }
-      }
+      const finalDemographics: DemographicDetection | null = analysisResults.demographics ?? null;
 
       // Merge with any existing analysisResults.demographics so we never lose MediaPipe face shape
       const mergedForSnapshot = mergeDemographicsCanonical(
