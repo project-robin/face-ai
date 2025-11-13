@@ -3,10 +3,9 @@ import { motion } from 'framer-motion';
 interface ArchetypeShowcaseProps {
   archetype: string;
   description: string;
-  celebInspirations: string[];
 }
 
-export function ArchetypeShowcase({ archetype, description, celebInspirations }: ArchetypeShowcaseProps) {
+export function ArchetypeShowcase({ archetype, description }: ArchetypeShowcaseProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -41,31 +40,6 @@ export function ArchetypeShowcase({ archetype, description, celebInspirations }:
         >
           {description}
         </motion.p>
-
-        {celebInspirations.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            className="pt-6"
-          >
-            <p className="text-sm font-normal text-neutral-600 mb-3">Celebrity inspirations:</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              {celebInspirations.map((celeb, idx) => (
-                <motion.span
-                  key={celeb}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.6 + idx * 0.1 }}
-                  whileHover={{ scale: 1.05, y: -2 }}
-                  className="px-4 py-2 glass-card text-sm text-black cursor-default"
-                >
-                  {celeb}
-                </motion.span>
-              ))}
-            </div>
-          </motion.div>
-        )}
       </div>
     </motion.div>
   );

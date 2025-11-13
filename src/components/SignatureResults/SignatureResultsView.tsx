@@ -1,10 +1,9 @@
 import { motion } from 'framer-motion';
-import { Heart, TrendingUp } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { SignatureAnalysis } from '../../types/signature';
-import { SignatureTraitCard } from './SignatureTraitCard';
 import { ArchetypeShowcase } from './ArchetypeShowcase';
 import { StyleGuide } from './StyleGuide';
-import { EnhancementCard } from './EnhancementCard';
+import { EnhancementCarousel } from './EnhancementCarousel';
 
 interface SignatureResultsViewProps {
   analysis: SignatureAnalysis;
@@ -57,22 +56,7 @@ export function SignatureResultsView({ analysis }: SignatureResultsViewProps) {
         <ArchetypeShowcase
           archetype={analysis.aestheticArchetype}
           description={analysis.archetypeDescription}
-          celebInspirations={analysis.celebInspirations}
         />
-
-        {/* Signature Traits Grid */}
-        <section className="space-y-6">
-          <div className="flex items-center gap-2">
-            <Heart className="w-5 h-5 md:w-6 md:h-6 text-sage-100" />
-            <h2 className="text-xl md:text-2xl font-normal text-black tracking-tight">Your Signature Features</h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-            {analysis.signatureTraits.map((trait, idx) => (
-              <SignatureTraitCard key={idx} trait={trait} />
-            ))}
-          </div>
-        </section>
 
         {/* Enhancement Opportunities */}
         <section className="space-y-6">
@@ -81,11 +65,7 @@ export function SignatureResultsView({ analysis }: SignatureResultsViewProps) {
             <h2 className="text-xl md:text-2xl font-normal text-black tracking-tight">Unlock Your Potential</h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-            {analysis.enhancementOpportunities.map((enhancement, idx) => (
-              <EnhancementCard key={idx} enhancement={enhancement} />
-            ))}
-          </div>
+          <EnhancementCarousel enhancements={analysis.enhancementOpportunities} />
         </section>
 
         {/* Style Guide */}
