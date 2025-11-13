@@ -16,8 +16,7 @@ import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
 import demographicsService, { DemographicDetection } from '../services/demographicsService';
 import { Sparkles, Scan } from 'lucide-react';
-import { DemographicsSummaryCard, DemographicStatus } from '../components/insights/DemographicsSummaryCard';
-import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
+import type { DemographicStatus } from '../components/insights/DemographicsSummaryCard';
 import { StyleIntelligenceHeader } from '../components/insights/StyleIntelligenceHeader';
 import { LandmarkVisualization } from '../components/LandmarkVisualization';
 import {
@@ -101,6 +100,16 @@ export function ResultsPage() {
 
   const locationState = (location.state || {}) as ResultsLocationState;
 
+  const initialTab: TabType = (() => {
+    const initialResults = locationState.results ?? null;
+    if (initialResults) {
+      const { legacy, signature } = extractAnalysisFormat(initialResults);
+      if (signature) return 'signature';
+      if (legacy) return 'analysis';
+    }
+    return 'analysis';
+  })();
+
   const [analysisResults, setAnalysisResults] = useState<AnalysisResult | null>(locationState.results ?? null);
   const [reportId, setReportId] = useState<string | null>(locationState.reportId ?? null);
   const [remoteImageUrl, setRemoteImageUrl] = useState<string | null>(locationState.imageUrl ?? null);
@@ -122,15 +131,15 @@ export function ResultsPage() {
   const [loadingReport, setLoadingReport] = useState(false);
   const [reportLoadError, setReportLoadError] = useState<string | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TabType>('analysis');
+  const [activeTab, setActiveTab] = useState<TabType>(initialTab);
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
   const [demographics, setDemographics] = useState<DemographicDetection | null>(analysisResults?.demographics ?? null);
   const [demographicsStatus, setDemographicsStatus] = useState<DemographicStatus>(
     analysisResults?.demographics ? 'success' : 'idle'
   );
-  const [demographicsError, setDemographicsError] = useState<string | null>(null);
   const detectionPromiseRef = useRef<Promise<DemographicDetection | null> | null>(null);
+  const defaultTabSetRef = useRef(false);
   const profileUpdateRef = useRef(false);
   const [showLandmarkViz, setShowLandmarkViz] = useState(false);
   const [faceLandmarks, setFaceLandmarks] = useState<number[][] | null>(locationState.faceLandmarks ?? null);
@@ -294,7 +303,6 @@ export function ResultsPage() {
 
       const detectionTask = (async () => {
         setDemographicsStatus('loading');
-        setDemographicsError(null);
 
         try {
           const base64 = await readFileAsBase64(originalImageFile);
@@ -305,7 +313,7 @@ export function ResultsPage() {
 
           if (result.status === 'invalid-image') {
             setDemographicsStatus('error');
-            setDemographicsError(result.error);
+            console.warn('[ResultsPage] Demographic detection invalid:', result.error);
             return null;
           }
 
@@ -340,7 +348,6 @@ export function ResultsPage() {
 
           setDemographics(mergedDemographics);
           setDemographicsStatus('success');
-          setDemographicsError(null);
 
           if (
             user &&
@@ -364,7 +371,7 @@ export function ResultsPage() {
           const message =
             error instanceof Error ? error.message : 'Failed to detect demographics. Please try again.';
           setDemographicsStatus('error');
-          setDemographicsError(message);
+          console.error('[ResultsPage] Demographic detection error:', message);
           return null;
         } finally {
           detectionPromiseRef.current = null;
@@ -435,12 +442,6 @@ export function ResultsPage() {
     }
   }, [resultsForView, activeTab]); // ensure hook is type-safe
 
-  const handleRetryDemographics = useCallback(() => {
-    runDemographicDetection(true).catch(error => {
-      console.error('[ResultsPage] Retry demographic detection failed:', error);
-    });
-  }, [runDemographicDetection]);
-
   // Reset save tracking when results change (new analysis)
   // CRITICAL: This effect detects when NEW results arrive and resets the save flag
   // It uses a ref to track previous results, ensuring the flag is only reset once per new analysis
@@ -453,9 +454,9 @@ export function ResultsPage() {
       setSaveError(null);
       setDemographics(analysisResults.demographics ?? null);
       setDemographicsStatus(analysisResults.demographics ? 'success' : 'idle');
-      setDemographicsError(null);
       detectionPromiseRef.current = null;
       profileUpdateRef.current = false;
+      defaultTabSetRef.current = false;
       console.log('[ResultsPage] New results detected - reset state', {
         absScore: analysisResults.abs,
         reportId,
@@ -470,6 +471,24 @@ export function ResultsPage() {
       });
     }
   }, [analysisResults, originalImageFile, demographicsStatus, runDemographicDetection]);
+
+  useEffect(() => {
+    if (!resultsForView || defaultTabSetRef.current) {
+      return;
+    }
+
+    const { legacy, signature } = extractAnalysisFormat(resultsForView);
+    if (signature) {
+      setActiveTab('signature');
+      defaultTabSetRef.current = true;
+      return;
+    }
+
+    if (legacy) {
+      setActiveTab('analysis');
+      defaultTabSetRef.current = true;
+    }
+  }, [resultsForView]);
   
   // Transformation state
   const [showTransformation, setShowTransformation] = useState(false);
@@ -840,39 +859,27 @@ export function ResultsPage() {
         </div>
       )}
 
-      {resultsForView && (demographicsStatus !== 'idle' || resolvedDemographics) && (
+      {resultsForView && resolvedDemographics?.faceShape && faceLandmarks && faceLandmarks.length > 0 && previewImageUrl && (
         <div className="max-w-7xl mx-auto px-6 pb-6">
-          <DemographicsSummaryCard
-            status={demographicsStatus}
-            detection={resolvedDemographics}
-            error={demographicsError}
-            onRetry={originalImageFile ? handleRetryDemographics : undefined}
-          />
-          
-          {/* Face Landmark Visualization Button */}
-          {resolvedDemographics?.faceShape && faceLandmarks && faceLandmarks.length > 0 && previewImageUrl && (
-            <div className="mt-4">
-              <button
-                onClick={() => setShowLandmarkViz(true)}
-                className="glass-card px-6 py-4 w-full flex items-center justify-between hover:bg-sage-50/50 transition-colors group"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="p-3 bg-sage-100 rounded-lg group-hover:bg-sage-200 transition-colors">
-                    <Scan className="w-5 h-5 text-sage-700" />
-                  </div>
-                  <div className="text-left">
-                    <h3 className="font-medium text-black">View Face Landmarks</h3>
-                    <p className="text-sm text-neutral-600 mt-0.5">
-                      {faceLandmarks.length} MediaPipe landmarks detected • {resolvedDemographics.faceShape.charAt(0).toUpperCase() + resolvedDemographics.faceShape.slice(1)} shape
-                    </p>
-                  </div>
-                </div>
-                <svg className="w-5 h-5 text-neutral-400 group-hover:text-sage-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
+          <button
+            onClick={() => setShowLandmarkViz(true)}
+            className="glass-card px-6 py-4 w-full flex items-center justify-between hover:bg-sage-50/50 transition-colors group"
+          >
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-sage-100 rounded-lg group-hover:bg-sage-200 transition-colors">
+                <Scan className="w-5 h-5 text-sage-700" />
+              </div>
+              <div className="text-left">
+                <h3 className="font-medium text-black">View Face Landmarks</h3>
+                <p className="text-sm text-neutral-600 mt-0.5">
+                  {faceLandmarks.length} MediaPipe landmarks detected • {resolvedDemographics.faceShape.charAt(0).toUpperCase() + resolvedDemographics.faceShape.slice(1)} shape
+                </p>
+              </div>
             </div>
-          )}
+            <svg className="w-5 h-5 text-neutral-400 group-hover:text-sage-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
         </div>
       )}
 
@@ -885,17 +892,6 @@ export function ResultsPage() {
           onClose={() => setShowLandmarkViz(false)}
         />
       )}
-
-      {/* Facial Aesthetic Journey Section */}
-      {resultsForView && (() => {
-        const { legacy, signature } = extractAnalysisFormat(resultsForView);
-        return (
-          <AestheticJourneySection
-            results={legacy}
-            signatureAnalysis={signature}
-          />
-        );
-      })()}
 
       {!showTransformation && originalImageFile && resultsForView && (() => {
         const { legacy } = extractAnalysisFormat(resultsForView);
@@ -1062,7 +1058,6 @@ export function ResultsPage() {
                 >
                   <SignatureResultsView 
                     analysis={signature} 
-                    userImage={previewImageUrl || ''}
                   />
                 </motion.div>
               );

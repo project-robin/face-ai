@@ -1,15 +1,98 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, Zap, Palette, Scissors, Droplet } from 'lucide-react';
-import { SignatureAnalysis } from '../../types/signature';
+import { Sparkles, Zap, Palette, Scissors, Droplet, ChevronDown } from 'lucide-react';
+import { SignatureAnalysis, ColorPalette } from '../../types/signature';
 import type { DemographicDetection } from '../../services/demographicsService';
 import { resolveFaceShape } from '../../utils/faceShapeResolver';
+import { ColorPaletteCard } from '../SignatureResults/ColorPaletteCard';
 
 interface StyleIntelligenceHeaderProps {
   signature: SignatureAnalysis | null;
   demographics: DemographicDetection | null;
+  reportId?: string;
+  onAnalysisComplete?: (data: unknown) => void;
+  styleRecommendationResult?: unknown;
+}
+
+const ETHNICITY_LABELS: Record<string, string> = {
+  caucasian: 'Caucasian / European',
+  'east-asian': 'East Asian',
+  east_asian: 'East Asian',
+  asian: 'East Asian',
+  'south-asian': 'South Asian',
+  south_asian: 'South Asian',
+  southeast_asian: 'Southeast Asian',
+  'middle-eastern': 'Middle Eastern',
+  middle_eastern: 'Middle Eastern',
+  african: 'African / African American',
+  african_american: 'African American',
+  african_caribbean: 'African Caribbean',
+  afro_latino: 'Afro-Latino',
+  hispanic: 'Hispanic / Latino',
+  latin_american: 'Latin American',
+  indigenous: 'Indigenous',
+  pacific_islander: 'Pacific Islander',
+  mediterranean: 'Mediterranean',
+  northern_european: 'Northern European',
+  eastern_european: 'Eastern European',
+  western_european: 'Western European',
+  mixed: 'Mixed / Multiracial',
+  other: 'Other',
+  uncertain: 'Not detected',
+};
+
+const HAIR_TYPE_LABELS: Record<string, string> = {
+  straight: 'Straight',
+  wavy: 'Wavy',
+  curly: 'Curly',
+  coily: 'Coily',
+  shaved: 'Shaved',
+  bald: 'Bald',
+  covered: 'Covered',
+};
+
+const SKIN_TYPE_LABELS: Record<string, string> = {
+  oily: 'Oily',
+  very_oily: 'Very Oily',
+  dry: 'Dry',
+  very_dry: 'Very Dry',
+  combination: 'Combination',
+  normal: 'Normal',
+  balanced: 'Balanced',
+  sensitive: 'Sensitive',
+  uncertain: 'Not detected',
+};
+
+function formatDetectionValue(value: string | null | undefined, lookup: Record<string, string>, fallback = 'Not detected') {
+  if (!value) return fallback;
+  return lookup[value] || value.replace(/[-_]/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
+}
+
+function titleCase(value: string | null | undefined, fallback = 'Not detected') {
+  if (!value) return fallback;
+  return value
+    .replace(/[-_]/g, ' ')
+    .replace(/\b\w/g, char => char.toUpperCase())
+    .trim();
+}
+
+interface QuickStatProps {
+  label: string;
+  value: string;
+}
+
+function QuickStat({ label, value }: QuickStatProps) {
+  return (
+    <div className="glass-card-sage p-4">
+      <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">{label}</p>
+      <p className="text-lg font-normal text-black">{value}</p>
+    </div>
+  );
 }
 
 export function StyleIntelligenceHeader({ signature, demographics }: StyleIntelligenceHeaderProps) {
+  const [showColorPalette, setShowColorPalette] = useState(false);
+
   if (!signature) return null;
 
   // Use centralized face shape resolver for consistency
@@ -17,6 +100,14 @@ export function StyleIntelligenceHeader({ signature, demographics }: StyleIntell
     demographics: demographics ?? undefined,
     signature: signature ?? undefined,
   });
+
+  const ethnicityLabel = formatDetectionValue(demographics?.ethnicity, ETHNICITY_LABELS);
+  const hairTypeLabel = formatDetectionValue(demographics?.hairType, HAIR_TYPE_LABELS);
+  const skinTypeLabel = formatDetectionValue(demographics?.skinType, SKIN_TYPE_LABELS, 'Warm');
+  const faceShapeLabel = titleCase(resolvedFaceShape.faceShape);
+  const undertoneLabel = titleCase(signature.colorPalette.skinUndertone, 'Not detected');
+  const extendedPalette = signature.colorPalette as ColorPalette & { metalTones?: string[] };
+  const bestMetal = extendedPalette.metalTones?.[0] ?? signature.colorPalette.metallics ?? 'Gold';
 
   return (
     <motion.div
@@ -44,38 +135,13 @@ export function StyleIntelligenceHeader({ signature, demographics }: StyleIntell
         </div>
 
         {/* Quick Stats Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {/* Face Shape */}
-          <div className="glass-card-sage p-4">
-            <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Face Shape</p>
-            <p className="text-lg font-normal text-black capitalize">
-              {resolvedFaceShape.faceShape || 'Not detected'}
-            </p>
-          </div>
-
-          {/* Skin Tone */}
-          <div className="glass-card-sage p-4">
-            <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Skin Tone</p>
-            <p className="text-lg font-normal text-black">
-              {demographics?.skinType || 'Warm'}
-            </p>
-          </div>
-
-          {/* Undertone */}
-          <div className="glass-card-sage p-4">
-            <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Undertone</p>
-            <p className="text-lg font-normal text-black capitalize">
-              {signature.colorPalette.skinUndertone}
-            </p>
-          </div>
-
-          {/* Metal Tone */}
-          <div className="glass-card-sage p-4">
-            <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Best Metal</p>
-            <p className="text-lg font-normal text-black capitalize">
-              {(signature.colorPalette as any).metalTones?.[0] || signature.colorPalette.metallics || 'Gold'}
-            </p>
-          </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+          <QuickStat label="Face Shape" value={faceShapeLabel} />
+          <QuickStat label="Ethnicity" value={ethnicityLabel} />
+          <QuickStat label="Hair Type" value={hairTypeLabel} />
+          <QuickStat label="Skin Type" value={skinTypeLabel} />
+          <QuickStat label="Undertone" value={undertoneLabel} />
+          <QuickStat label="Best Metal" value={titleCase(bestMetal)} />
         </div>
       </div>
 
@@ -91,19 +157,27 @@ export function StyleIntelligenceHeader({ signature, demographics }: StyleIntell
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* Colors */}
-          <motion.div
+          <motion.button
+            type="button"
             whileHover={{ scale: 1.02 }}
-            className="card-muse p-5"
+            onClick={() => setShowColorPalette(prev => !prev)}
+            aria-expanded={showColorPalette}
+            className={`card-muse p-5 text-left w-full transition-colors ${showColorPalette ? 'ring-1 ring-sage-100' : ''}`}
           >
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-8 h-8 bg-sage-50 rounded-sm flex items-center justify-center border border-gray-300">
-                <Palette className="w-4 h-4 text-sage-100" />
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 bg-sage-50 rounded-sm flex items-center justify-center border border-gray-300">
+                  <Palette className="w-4 h-4 text-sage-100" />
+                </div>
+                <h4 className="text-base font-normal text-black">Wear These Colors</h4>
               </div>
-              <h4 className="text-base font-normal text-black">Wear These Colors</h4>
+              <ChevronDown
+                className={`w-4 h-4 text-neutral-500 transition-transform ${showColorPalette ? 'rotate-180' : ''}`}
+              />
             </div>
-            
+
             <div className="flex gap-2 mb-3">
               {signature.colorPalette.bestColors.slice(0, 5).map((color, idx) => (
                 <div
@@ -114,14 +188,15 @@ export function StyleIntelligenceHeader({ signature, demographics }: StyleIntell
                 />
               ))}
             </div>
-            
+
             <p className="text-xs text-neutral-600 mb-2">
               {signature.colorPalette.bestColors.slice(0, 3).map(c => c.name).join(', ')}
             </p>
-            <p className="text-xs text-sage-100 font-medium">
+            <p className="text-xs text-sage-100 font-medium flex items-center gap-1">
               +15% perceived attractiveness
             </p>
-          </motion.div>
+            <p className="text-[11px] text-neutral-500 mt-2">Tap to view your full palette</p>
+          </motion.button>
 
           {/* Hairstyle */}
           <motion.div
@@ -175,6 +250,16 @@ export function StyleIntelligenceHeader({ signature, demographics }: StyleIntell
           </motion.div>
         </div>
       </div>
+
+      {showColorPalette && (
+        <motion.div
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mt-5"
+        >
+          <ColorPaletteCard palette={signature.colorPalette} />
+        </motion.div>
+      )}
 
       {/* Power Features */}
       <div className="glass-card p-6">

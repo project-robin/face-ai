@@ -10,8 +10,6 @@ import { ImageDisplay } from '../components/ImageDisplay';
 import { ComingSoonModal } from '../components/ComingSoonModal';
 import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { TransformationView } from '../components/TransformationView';
-import { DemographicsSummaryCard } from '../components/insights/DemographicsSummaryCard';
-import { AestheticJourneySection } from '../components/insights/AestheticJourneySection';
 import { StyleIntelligenceHeader } from '../components/insights/StyleIntelligenceHeader';
 import { LandmarkVisualization } from '../components/LandmarkVisualization';
 import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
@@ -210,13 +208,18 @@ export function ReportDetail() {
   useEffect(() => {
     if (report && analysisResults && !hasSetInitialTab.current) {
       const { legacy, signature } = extractAnalysisFormat(analysisResults);
-      // Only switch to signature tab if there's no legacy data available
-      if (!legacy && signature) {
+      if (signature) {
         setActiveTab('signature');
+      } else if (legacy) {
+        setActiveTab('analysis');
       }
       hasSetInitialTab.current = true;
     }
   }, [report, analysisResults]);
+
+  useEffect(() => {
+    hasSetInitialTab.current = false;
+  }, [reportId]);
 
   // Build playbook dynamically if not saved in database (for old reports)
   // MUST BE BEFORE CONDITIONAL RETURNS TO AVOID HOOKS VIOLATION
@@ -393,53 +396,30 @@ export function ReportDetail() {
           </motion.div>
         )}
 
-        {reportDemographics && (
+        {reportDemographics?.faceShape && faceLandmarks && faceLandmarks.length > 0 && report.image_url && (
           <div className="mb-6 sm:mb-8">
-            <DemographicsSummaryCard status="success" detection={reportDemographics} />
-            
-            {/* Face Landmark Visualization Button */}
-            {reportDemographics?.faceShape && faceLandmarks && faceLandmarks.length > 0 && report.image_url && (
-              <div className="mt-4">
-                <button
-                  onClick={() => setShowLandmarkViz(true)}
-                  className="glass-card px-6 py-4 w-full flex items-center justify-between hover:bg-sage-50/50 transition-colors group"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-sage-100 rounded-lg group-hover:bg-sage-200 transition-colors">
-                      <Scan className="w-5 h-5 text-sage-700" />
-                    </div>
-                    <div className="text-left">
-                      <h3 className="font-medium text-black">View Face Landmarks</h3>
-                      <p className="text-sm text-neutral-600 mt-0.5">
-                        {faceLandmarks.length} MediaPipe landmarks detected • {reportDemographics.faceShape.charAt(0).toUpperCase() + reportDemographics.faceShape.slice(1)} shape
-                      </p>
-                    </div>
-                  </div>
-                  <svg className="w-5 h-5 text-neutral-400 group-hover:text-sage-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
+            <button
+              onClick={() => setShowLandmarkViz(true)}
+              className="glass-card px-6 py-4 w-full flex items-center justify-between hover:bg-sage-50/50 transition-colors group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-sage-100 rounded-lg group-hover:bg-sage-200 transition-colors">
+                  <Scan className="w-5 h-5 text-sage-700" />
+                </div>
+                <div className="text-left">
+                  <h3 className="font-medium text-black">View Face Landmarks</h3>
+                  <p className="text-sm text-neutral-600 mt-0.5">
+                    {faceLandmarks.length} MediaPipe landmarks detected • {reportDemographics.faceShape.charAt(0).toUpperCase() + reportDemographics.faceShape.slice(1)} shape
+                  </p>
+                </div>
               </div>
-            )}
+              <svg className="w-5 h-5 text-neutral-400 group-hover:text-sage-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
           </div>
         )}
 
-        {/* Your Aesthetic Journey - Standalone Section */}
-        {analysisResults && (() => {
-          const { legacy, signature } = extractAnalysisFormat(analysisResults);
-          return (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 }}
-            >
-              <AestheticJourneySection
-                results={legacy}
-                signatureAnalysis={signature}
-              />
-            </motion.div>
-          );
-        })()}
 
         {/* Tab Navigation - Mobile & Desktop Visible */}
         <motion.div
@@ -540,9 +520,8 @@ export function ReportDetail() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
               >
-                <SignatureResultsView 
-                  analysis={signature} 
-                  userImage={report.image_url || ''}
+                <SignatureResultsView
+                  analysis={signature}
                 />
               </motion.div>
             );

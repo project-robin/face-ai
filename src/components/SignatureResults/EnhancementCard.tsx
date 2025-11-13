@@ -25,34 +25,34 @@ export function EnhancementCard({ enhancement }: EnhancementCardProps) {
       initial={{ opacity: 0, x: -20, y: 10 }}
       animate={{ opacity: 1, x: 0, y: 0 }}
       whileHover={{ y: -2, scale: 1.005 }}
-      className="glass-card p-5 md:p-6 relative group transition-all duration-300"
+      className="glass-card p-4 sm:p-5 md:p-6 relative group transition-all duration-300"
     >
-      <div className="flex items-start gap-4 md:gap-5 relative z-10">
+      <div className="flex items-start gap-3 sm:gap-4 md:gap-5 relative z-10">
         <motion.div
           initial={{ scale: 0.9 }}
           animate={{ scale: 1 }}
           whileHover={{ scale: 1.05 }}
           className="w-10 h-10 md:w-12 md:h-12 bg-sage-50 rounded-full flex items-center justify-center flex-shrink-0"
         >
-          <span className="text-2xl md:text-3xl">{config.icon}</span>
+          <span className="text-xl sm:text-2xl md:text-3xl">{config.icon}</span>
         </motion.div>
 
         <div className="flex-1 space-y-4">
           {/* Header */}
           <div>
-            <h3 className="text-lg md:text-xl font-normal text-black mb-1 md:mb-2 tracking-tight">
+            <h3 className="text-base sm:text-lg md:text-xl font-normal text-black mb-1 md:mb-2 tracking-tight">
               {enhancement.area}
             </h3>
-            <p className="text-xs md:text-sm text-neutral-600 leading-relaxed">{enhancement.currentState}</p>
+            <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">{enhancement.currentState}</p>
           </div>
 
           {/* Opportunity */}
           <motion.div
             whileHover={{ scale: 1.02 }}
-            className={`${config.bgColor} p-4`}
+            className={`${config.bgColor} p-3 sm:p-4`}
           >
             <div className="text-sm font-normal text-black flex items-start gap-2">
-              <div className="w-5 h-5 bg-sage-100 rounded-full flex-shrink-0 mt-0.5"></div>
+              <div className="w-4 h-4 sm:w-5 sm:h-5 bg-sage-100 rounded-full flex-shrink-0 mt-0.5"></div>
               <span>{enhancement.opportunity}</span>
             </div>
           </motion.div>
@@ -73,13 +73,13 @@ export function EnhancementCard({ enhancement }: EnhancementCardProps) {
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: idx * 0.1 }}
-                    className="flex items-start gap-2 md:gap-3 group/action"
+                    className="flex items-start gap-2 sm:gap-3 group/action"
                   >
-                    <div className="w-6 h-6 bg-sage-50 rounded-sm flex items-center justify-center text-xs font-normal text-black flex-shrink-0 mt-0.5">
+                    <div className="w-5 h-5 sm:w-6 sm:h-6 bg-sage-50 rounded-sm flex items-center justify-center text-xs font-normal text-black flex-shrink-0 mt-0.5">
                       {idx + 1}
                     </div>
                     <div className="flex-1">
-                      <p className="text-xs md:text-sm text-black leading-relaxed">
+                      <p className="text-xs sm:text-sm text-black leading-relaxed">
                         {action.action}
                       </p>
                       <div className="flex flex-wrap gap-2 md:gap-3 mt-1 md:mt-1.5 text-[10px] md:text-xs">

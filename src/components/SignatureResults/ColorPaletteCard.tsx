@@ -7,8 +7,8 @@ interface ColorPaletteCardProps {
 
 export function ColorPaletteCard({ palette }: ColorPaletteCardProps) {
   return (
-    <div className="glass-card p-6 md:p-8 relative">
-      <div className="grid md:grid-cols-2 gap-8">
+    <div className="glass-card p-4 sm:p-6 md:p-8 relative">
+      <div className="grid gap-6 md:grid-cols-2 md:gap-8">
 
         {/* Best Colors */}
         <motion.div
@@ -20,7 +20,7 @@ export function ColorPaletteCard({ palette }: ColorPaletteCardProps) {
             <div className="w-6 h-6 bg-sage-100 rounded-full"></div>
             Colors That Make You Glow
           </h3>
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-4 gap-3 sm:gap-4">
             {palette.bestColors.map((color, idx) => (
               <motion.div
                 key={color.hex}
@@ -50,7 +50,7 @@ export function ColorPaletteCard({ palette }: ColorPaletteCardProps) {
             <div className="w-6 h-6 bg-sage-200 rounded-full"></div>
             Colors to Skip
           </h3>
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-4 gap-3 sm:gap-4">
             {palette.avoidColors.map((color, idx) => (
               <motion.div
                 key={color.hex}
@@ -76,7 +76,7 @@ export function ColorPaletteCard({ palette }: ColorPaletteCardProps) {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
-        className="mt-8 p-6 glass-card-sage"
+        className="mt-6 sm:mt-8 p-4 sm:p-6 glass-card-sage"
       >
         <p className="text-sm md:text-base text-black text-center">
           <span className="font-normal text-black">Your undertone:</span>{' '}
