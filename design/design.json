@@ -1,0 +1,108 @@
+{
+  "meta": {
+    "title": "FACE│SCIENT Creative Direction",
+    "version": "2.0",
+    "preparedAt": "2025-11-13",
+    "preparedBy": "Droid AI Design Office",
+    "changelog": "Repositioned from clinical facial analysis to confident AI styling assistant"
+  },
+  "brandNarrative": {
+    "positioning": "Your personal AI stylist who helps you discover and express your best self through intelligent analysis of your face, color palette, body type, and personal style.",
+    "keywords": [
+      "confident",
+      "explorative",
+      "welcoming",
+      "empowering",
+      "intuitive",
+      "fun",
+      "personalized"
+    ],
+    "experiencePromise": "Every interaction should feel like having a trusted styling expert by your side—approachable, insightful, and genuinely excited to help you look and feel amazing."
+  },
+  "visualPrinciples": [
+    {
+      "name": "Evidence First",
+      "directive": "Lead with clarity, organized data, and crisp typographic hierarchy that mirrors lab-grade reporting."
+    },
+    {
+      "name": "Calibrated Luxury",
+      "directive": "Balance white space, soft shadows, and glass-tinted surfaces to evoke modern atelier minimalism without clutter."
+    },
+    {
+      "name": "Guided Confidence",
+      "directive": "Motion, color, and iconography should reassure rather than excite; interactions feel deliberate, with micro-animations under 400ms."
+    }
+  ],
+  "tone": {
+    "voice": "Confident, warm, encouraging, and conversational—like a friend who happens to be a styling expert.",
+    "copyGuidelines": [
+      "Use inviting, energetic language that makes styling feel exciting and accessible.",
+      "Balance expertise with playfulness; be knowledgeable but never stuffy or overly formal.",
+      "Frame recommendations as opportunities for self-expression and discovery.",
+      "Celebrate the user's uniqueness—focus on enhancing what's already great about them.",
+      "Use second person (you/your) to create direct, personal connection."
+    ],
+    "microcopy": {
+      "ctaVerbs": ["Discover", "Transform", "Explore", "Unleash", "Create", "Express", "Try", "Build"],
+      "emptyStates": "Frame as the start of an exciting journey; spark curiosity and possibility."
+    }
+  },
+  "paletteDirection": {
+    "primary": "Neutral blacks and charcoals carry typography and CTAs.",
+    "accent": "Glow palette (gold, coral, sage, lavender) is rationed for highlights, status, and data storytelling.",
+    "neutrals": "Paper whites and low-contrast greys create a clean diagnostic canvas.",
+    "usage": [
+      "Primary actions: #000000 backgrounds with white type.",
+      "Secondary surfaces: white or white with 8-15% tint overlays.",
+      "Status: emerald for success, amber for caution, rose for issues, following Tailwind semantic ramps."
+    ]
+  },
+  "typographyDirection": {
+    "primaryFamily": "Inter",
+    "displayTreatment": "Thin to regular weights with tight negative letter-spacing for hero headlines (tracking around -2%).",
+    "bodyTreatment": "14-18px range, 160%-170% line height, neutral-700 color for readability.",
+    "hierarchy": [
+      "H1: 56-80px, weight 300-400, tight leading.",
+      "H2: 28-40px, weight 300-400, stacked with uppercase badges.",
+      "H3-H4: 20-24px, weight 400-500 for section headings.",
+      "Body: 16px (sm 14px) with generous white space."
+    ]
+  },
+  "layoutDirection": {
+    "grid": "12-column fluid grid with 1120px max content width and 24px gutters.",
+    "margins": "Desktop sections breathe with 80-96px vertical padding; mobile compresses to 48-64px.",
+    "layering": "Use stacked glass cards, blurred backgrounds, and translucent overlays to create depth without reducing contrast.",
+    "navigation": "Fixed top nav with translucent blur and subtle drop shadow keeps orientation anchored."
+  },
+  "imagery": {
+    "photography": "Portraits in soft, even lighting against neutral backgrounds; ensure accurate skin tone representation.",
+    "illustration": "Avoid illustrative gimmicks; prefer iconography from Lucide set, line weight 1.5-2px.",
+    "dataVisuals": "Favor clean radial or linear progress, pill badges, and side-by-side comparisons with annotated overlays."
+  },
+  "motionFeel": {
+    "principles": [
+      "Ease-out curves (0.4, 0, 0.2, 1) for primary transitions.",
+      "Duration 250-400ms for cards and modals; 600ms fades for hero entrances.",
+      "Subtle parallax and scroll-triggered reveals can be used in hero and feature grids"
+    ],
+    "stateChanges": "Buttons and cards lift by 1-4px with matching shadow growth; avoid harsh scale jumps."
+  },
+  "accessibilityTargets": {
+    "contrast": "Minimum 4.5:1 for interactive text, 3:1 for large display copy on light backgrounds.",
+    "focus": "Always show visible focus rings (2px black with 2px offset) per .focus-ring utility.",
+    "motion": "Respect prefers-reduced-motion; provide equivalent information without motion.",
+    "aria": "Live regions like analysis announcements must use polite queues and sr-only text for context."
+  },
+  "voiceAndMessaging": {
+    "hero": "Lead with empowering, aspirational statements that invite exploration (e.g., 'Your Style, / Elevated by AI' or 'Discover / Your Perfect Look').",
+    "proofPoints": "Emphasize personalization and results—showcase how the AI understands individual uniqueness across face shape, coloring, body type, and style preferences.",
+    "callsToAction": "Use action-oriented verbs that promise transformation and discovery (e.g., 'Discover Your Style', 'Build Your Look', 'Get Personalized Recommendations').",
+    "agentPersona": "The AI stylist should feel like a knowledgeable, encouraging friend who's genuinely invested in helping you express yourself confidently."
+  },
+  "usagePlaybook": {
+    "hero": "Combine layered gradients, pulse animation, and large typographic lockups that feel welcoming and aspirational. CTAs should feel inviting and exciting.",
+    "stylingWorkflow": "Guide users through face analysis, color palette discovery, body type assessment, and style preferences with encouraging progress indicators and celebratory micro-interactions.",
+    "recommendations": "Present styling suggestions in glass cards with visual examples, clear rationales, and 'try this' interactions. Make each recommendation feel personalized and exciting.",
+    "mobile": "Stack modules vertically, maintain 24px horizontal padding, keep sticky CTAs anchored with subtle elevation. Ensure every step feels approachable on any device."
+  }
+}

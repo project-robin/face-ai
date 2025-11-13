@@ -845,6 +845,23 @@ app.post('/api/analyze', authenticateUserMiddleware, analysisLimiter, async (req
       error: error.message,
     }, req.user?.id);
     
+    // Check if error is service overload (503)
+    if (error.message?.includes('overloaded') || error.message?.includes('temporarily overloaded')) {
+      return res.status(503).json({ 
+        error: '🚦 High traffic right now! Please wait 30 seconds and try again.',
+        code: 'SERVICE_OVERLOADED'
+      });
+    }
+    
+    // Check for quota errors
+    if (error.message?.includes('quota')) {
+      return res.status(503).json({ 
+        error: '⏳ Servers are busy. Please try again in 2-3 minutes.',
+        code: 'SERVICE_BUSY'
+      });
+    }
+    
+    // Generic analysis failure
     res.status(500).json({ 
       error: 'Failed to analyze image. Please try again.',
       code: 'ANALYSIS_FAILED'

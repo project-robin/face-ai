@@ -140,8 +140,15 @@ export async function analyzeImage(imageFile: File, profile: any): Promise<Analy
           throw new Error('Invalid image data. Please try uploading your photo again.');
         }
         throw new Error('Invalid request. Please check your image and try again.');
-      } else if (response.status === 503 && errorCode === 'API_QUOTA_EXCEEDED') {
-        throw new Error('Our AI service is temporarily at capacity. Please try again in a few minutes.');
+      } else if (response.status === 503) {
+        // Server overload - don't suggest changing photo
+        if (errorCode === 'SERVICE_OVERLOADED') {
+          throw new Error('🚦 High traffic right now! Please wait 30 seconds and try again with the same photo.');
+        }
+        if (errorCode === 'SERVICE_BUSY') {
+          throw new Error('⏳ Servers are busy. Please try again in 2-3 minutes.');
+        }
+        throw new Error('⏳ Servers are taking a breather. Please wait 30 seconds and try again.');
       } else if (response.status === 500) {
         if (errorCode === 'ANALYSIS_FAILED') {
           throw new Error('Analysis failed. Please try uploading a clear, well-lit photo with your face directly facing the camera.');

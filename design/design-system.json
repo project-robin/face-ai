@@ -1,0 +1,349 @@
+{
+  "meta": {
+    "title": "FACE│SCIENT Design System",
+    "version": "1.0",
+    "preparedAt": "2025-11-13",
+    "preparedBy": "Droid AI Design Office",
+    "source": {
+      "tailwindConfig": "../tailwind.config.js",
+      "globalStyles": "../src/index.css"
+    }
+  },
+  "guidelines": {
+    "identity": "Clinical luxury expressed through glassmorphic layers, neutral foundations, and precise typography.",
+    "tone": "Measured, evidence-backed, empathetic.",
+    "logo": {
+      "wordmark": "FACE│SCIENT",
+      "usage": "Black text (#000000) on white or translucent surfaces; maintain 12px horizontal breathing room."
+    }
+  },
+  "foundations": {
+    "colors": {
+      "neutrals": {
+        "base": "#FFFFFF",
+        "body": "#0F172A",
+        "copy": "#111827",
+        "muted": "#64748B",
+        "surface": "#F8FAFC",
+        "tint": "rgba(255,255,255,0.7)"
+      },
+      "brand": {
+        "primary": "#000000",
+        "sageTint": "rgba(152,153,144,0.15)",
+        "glowGold": "#F59E0B",
+        "glowCoral": "#FB7185",
+        "glowSage": "#10B981",
+        "glowLavender": "#C084FC",
+        "glowTeal": "#14B8A6"
+      },
+      "semantic": {
+        "success": "#10B981",
+        "warning": "#F59E0B",
+        "error": "#F43F5E",
+        "info": "#0EA5E9"
+      },
+      "usage": {
+        "primaryButton": "bg-black text-white",
+        "secondaryButton": "bg-white border-black text-black",
+        "glassCard": "border-white/20 bg-[rgba(255,255,255,0.7)]",
+        "glassCardSage": "border-white/30 bg-[rgba(152,153,144,0.15)]"
+      }
+    },
+    "typography": {
+      "fontFamily": {
+        "sans": "Inter, system-ui, -apple-system, sans-serif",
+        "display": "Inter, system-ui, sans-serif"
+      },
+      "scale": {
+        "hero": {"size": "53.33px", "lineHeight": "48px", "tracking": "-1.072px"},
+        "h1": {"desktop": "64-80px", "mobile": "40-56px", "weight": 300},
+        "h2": {"size": "26.67px", "tracking": "-0.528px"},
+        "h3": {"size": "24px", "tracking": "-0.24px"},
+        "subtitle": {"size": "18px", "lineHeight": "28px", "weight": 400},
+        "body": {"size": "16px", "lineHeight": "26px", "weight": 400},
+        "small": {"size": "14px", "lineHeight": "22px"},
+        "micro": {"size": "12px", "tracking": "0.3em", "transform": "uppercase"}
+      },
+      "rules": [
+        "Headlines use negative letter-spacing and weight 300-400.",
+        "Body copy sits on neutral-700 (#334155) for contrast.",
+        "Badges and micro labels use uppercase with 0.3em tracking."
+      ]
+    },
+    "spacing": {
+      "scale": {
+        "4": "16px",
+        "5": "20px",
+        "6": "24px",
+        "8": "32px",
+        "10": "40px",
+        "12": "48px",
+        "16": "64px",
+        "20": "80px",
+        "24": "96px",
+        "32": "128px"
+      },
+      "rhythm": "Base spacing increment is 8px; hero and headline blocks use 80-96px vertical padding on desktop, 48-64px on mobile."
+    },
+    "radii": {
+      "xs": "4px (rounded-sm)",
+      "sm": "8px (rounded-md)",
+      "md": "12px (rounded-lg)",
+      "lg": "16px (rounded-xl)",
+      "xl": "20px (rounded-2xl)",
+      "pill": "9999px"
+    },
+    "shadows": {
+      "soft": "0 2px 8px rgba(0,0,0,0.04)",
+      "softMd": "0 4px 16px rgba(0,0,0,0.06)",
+      "softLg": "0 8px 24px rgba(0,0,0,0.08)",
+      "softXl": "0 12px 32px rgba(0,0,0,0.1)",
+      "luxury": "0 10px 40px -10px rgba(124,58,237,0.3), 0 0 20px -5px rgba(245,158,11,0.1)",
+      "glassHover": "0 12px 48px rgba(0,0,0,0.12)"
+    },
+    "motion": {
+      "easings": {
+        "standard": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "gentle": "cubic-bezier(0.4, 0.0, 0.2, 1)",
+        "pulse": "cubic-bezier(0.4, 0, 0.6, 1)"
+      },
+      "durations": {
+        "fast": "200ms",
+        "base": "300ms",
+        "slow": "400ms",
+        "hero": "600ms"
+      },
+      "keyframes": {
+        "fadeIn": "0% opacity 0 → 100% opacity 1",
+        "slideUp": "0% translateY(20px) → 100% translateY(0)",
+        "float": "0%,100% translateY(0) with -10px at 50%",
+        "gradient": "Animated background gradient across 200% width"
+      }
+    },
+    "surfaceTreatments": {
+      "glass": {
+        "background": "rgba(255,255,255,0.7)",
+        "border": "1px solid rgba(255,255,255,0.2)",
+        "blur": "20px",
+        "highlight": "Inset 0 1px rgba(255,255,255,0.5)"
+      },
+      "glassSage": {
+        "background": "rgba(152,153,144,0.15)",
+        "border": "1px solid rgba(255,255,255,0.3)",
+        "blur": "24px"
+      },
+      "liquidBackground": {
+        "gradient": "135deg from #FAFAFA to #F8F8F7 with sage radial accents",
+        "layer": "::before radial gradients at 20%/30% and 80%/70%"
+      }
+    }
+  },
+  "layouts": {
+    "breakpoints": {
+      "xs": "0-639px",
+      "sm": "640px",
+      "md": "768px",
+      "lg": "1024px",
+      "xl": "1280px",
+      "2xl": "1536px"
+    },
+    "containers": {
+      "narrow": {"maxWidth": "640px", "padding": "24px"},
+      "standard": {"maxWidth": "960px", "padding": "24px"},
+      "wide": {"maxWidth": "1120px", "padding": "24px"}
+    },
+    "sections": {
+      "hero": {"paddingY": {"desktop": "160px", "mobile": "96px"}, "align": "center"},
+      "standard": {"paddingY": {"desktop": "96px", "mobile": "64px"}},
+      "muted": {"background": "neutral-50", "paddingY": "80px"}
+    },
+    "gridPatterns": {
+      "featureGrid": "1fr to 2-column at md, cards use gap-6",
+      "metricGrid": "4-column at lg, 2-column at sm",
+      "dashboardSplit": "minmax(0,1.05fr) + 1fr for analysis/report layouts"
+    },
+    "navigation": {
+      "height": "64px desktop, 56px mobile",
+      "background": "bg-white/80 with backdrop-blur-xl",
+      "border": "1px solid rgba(226,232,240,0.8)",
+      "shadow": "shadow-soft",
+      "spacing": "24px horizontal padding"
+    },
+    "footer": {
+      "background": "neutral-100",
+      "border": "1px solid #D4D4D8",
+      "padding": "48px",
+      "type": "text-xs neutral-600"
+    }
+  },
+  "components": {
+    "appShell": {
+      "header": "Fixed translucent nav (NavigationBar component) with z-index 60 and 16px blur",
+      "contentPadding": "top padding 64px to clear nav",
+      "footer": "Neutral surface with text-xs copy"
+    },
+    "navigationBar": {
+      "structure": [
+        "Left: wordmark link with px-2 py-1 hit target",
+        "Center/Right: horizontal link stack with 12px gap",
+        "Mobile: hamburger (MobileNav component)"
+      ],
+      "states": {
+        "default": "text-neutral-700, hover text-black",
+        "primaryAction": "Sign Up button using .btn-primary",
+        "authenticated": "Profile + Sign Out icons from Lucide"
+      }
+    },
+    "mobileNav": {
+      "trigger": "Icon button, 44px touch target",
+      "panel": "Full-height overlay, glass treatment with blur 24px, slide-in 300ms",
+      "links": "Stacked list with 16px spacing and focus ring"
+    },
+    "heroSection": {
+      "background": "Liquid gradient with animated radial overlays (pulse 8s)",
+      "headline": "Stacked lines, text-black with secondary neutral-700 accent",
+      "supportCopy": "max-width 640px, text-base neutral-700",
+      "ctaGroup": {
+        "primary": ".btn-primary",
+        "secondary": ".btn-secondary",
+        "layout": "Column on mobile, row with 16px gap on desktop"
+      },
+      "badge": "Uppercase microcopy inside rounded-full border neutral-200"
+    },
+    "buttons": {
+      "primary": {
+        "class": "btn-primary",
+        "style": "bg-black text-white, rounded-xl 16px, px-8 py-4, hover translateY(-1px)",
+        "shadow": "shadow-soft"
+      },
+      "secondary": {
+        "class": "btn-secondary",
+        "style": "bg-white border-2 border-black text-black, rounded-xl, hover bg-neutral-50"
+      },
+      "glass": {
+        "class": "btn-glass",
+        "style": "rgba(0,0,0,0.8) background, 10px blur, border rgba(255,255,255,0.1)",
+        "disabled": "opacity 0.4, no transform"
+      }
+    },
+    "cards": {
+      "glassCard": {
+        "class": "glass-card",
+        "uses": ["feature summaries", "report overviews"],
+        "hover": "background opacity +0.1, translateY(-2px), glassHover shadow"
+      },
+      "glassCardSage": {
+        "class": "glass-card-sage",
+        "uses": ["transform preview banner", "status callouts"],
+        "tint": "sage 15%-20%"
+      },
+      "featureCard": {
+        "class": "feature-card-glass",
+        "padding": "20-32px responsive",
+        "icon": "Lucide icon 48px center",
+        "text": "Heading text-xl, body text-base"
+      },
+      "plainCard": {
+        "class": "card-muse",
+        "use": "Legacy minimal card for secondary content"
+      }
+    },
+    "chipBadges": {
+      "micro": "Rounded-full, 0.3em tracking, uppercase, bg-white/80 border-black/10",
+      "status": {
+        "success": "bg-emerald-50 text-emerald-700 border-emerald-200",
+        "warning": "bg-amber-50 text-amber-700 border-amber-200",
+        "error": "bg-rose-50 text-rose-700 border-rose-200",
+        "neutral": "bg-neutral-100 text-neutral-600 border-neutral-200"
+      }
+    },
+    "uploadModule": {
+      "container": "rounded-3xl border-dashed border-black/10 bg-white/85 p-24",
+      "dragActive": "border-black/20 shadow-lg",
+      "icon": "40-48px Lucide Upload inside rounded 56px backdrop",
+      "controls": "Two stacked buttons (secondary, primary) each 48px tall",
+      "tips": "Glass cards listing bullet points with CheckCircle2 icons"
+    },
+    "analysisStepper": {
+      "steps": 4,
+      "icons": ["Scan", "Palette", "Shirt", "Sparkles"],
+      "active": "border-black/20 bg-white",
+      "complete": "bg-emerald-50 border-emerald-200 text-emerald-600",
+      "pending": "border-black/5 bg-white/70 text-neutral-400",
+      "statusText": "text-xs neutral-500"
+    },
+    "styleCheckReport": {
+      "layout": "Split grid: preview left, insights right",
+      "header": "Sticky glass header with auto-hide, 64px tall",
+      "tabs": "Rounded pill bar with analytics categories",
+      "priorityList": "Numbered pills, 36px square index badge",
+      "supportingCards": "StyleCheckCard with border-neutral-200 and neutral-50 background",
+      "modal": "Rounded-3xl bottom sheet on mobile, centered dialog on desktop"
+    },
+    "tabs": {
+      "style": "Rounded-sm pill buttons in glass-card wrapper",
+      "active": "bg-black text-white",
+      "inactive": "text-neutral-600 hover bg-sage-50",
+      "locked": "text-neutral-400 with lock glyph"
+    },
+    "modals": {
+      "overlay": "bg-black/50 with backdrop-blur-sm",
+      "panel": "rounded-3xl glass or white surface, max-width 640px",
+      "close": "Icon button 36px with border-black/10"
+    },
+    "tables": {
+      "usage": "Evidence lists use details/summary with border-black/5 and neutral background",
+      "type": "Text-sm neutral-700, supporting metadata text-xs"
+    },
+    "emptyStates": {
+      "pattern": "Glass card container, icon inside 48px rounded square, message text-sm neutral-600",
+      "actions": "Primary or secondary button stacked beneath copy"
+    },
+    "footer": {
+      "layout": "Flex column on mobile, row on md with 16px gaps",
+      "type": "text-xs neutral-600",
+      "links": "Hover text-black"
+    }
+  },
+  "patterns": {
+    "analysisFlow": {
+      "steps": ["Upload", "Analyzing", "Results", "Report"],
+      "feedback": "Use sr-only live updates and visual steppers",
+      "cta": "Sticky Start Analysis button appears after hero scroll"
+    },
+    "reporting": {
+      "structure": ["Overview note", "Priority actions", "Supporting insights", "Evidence"],
+      "typography": "H2 section labels uppercase micro, body text-sm neutral-700",
+      "badges": "Priority badges map to status colors"
+    },
+    "playbook": {
+      "container": "glass-card with adaptive tab navigation",
+      "pillars": "Readiness, actions, timeline",
+      "icons": "Lucide with 1.5 stroke weight"
+    },
+    "forms": {
+      "inputs": "Rounded-xl backgrounds, border-neutral-200, focus ring black",
+      "labels": "text-sm neutral-600 with 4px gap",
+      "validation": "Error text-sm text-error-600, border updates to error ramp"
+    }
+  },
+  "accessibility": {
+    "focus": "Apply .focus-ring utility: focus-visible ring-2 ring-black ring-offset-2",
+    "hitTargets": "Minimum 44px square for interactive elements",
+    "motion": "Wrap hero and card animations in prefers-reduced-motion guards",
+    "aria": {
+      "liveRegions": "Use aria-live polite announcers for route changes and analysis status",
+      "modals": "Trap focus, set aria-modal true, describe with h1"
+    },
+    "contrast": "Ensure glass surfaces maintain contrast by layering text on solid backgrounds"
+  },
+  "resources": {
+    "iconography": "Lucide React set, 1.5px stroke, neutral-700 default",
+    "assets": "Hero background uses pulse animation defined in index.css",
+    "utilities": {
+      "scrollbarHide": "Hide horizontal scrollbars on tab strips",
+      "pageTransition": "fadeIn 0.3s for route transitions",
+      "animateFadeIn": "Staggered hero reveals"
+    }
+  }
+}
