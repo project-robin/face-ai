@@ -520,7 +520,7 @@ export async function callGeminiCombinedAnalysis({ prompt, imageData, mimeType, 
       mimeType: mimeType,
       model: 'gemini-2.5-flash',
       enableFileSearch: useFileSearch,
-      maxTokens: 12288 // Sufficient for complete combined response
+      maxTokens: 16384 // Increased to prevent MAX_TOKENS truncation (was 12288)
     });
 
     // The result from the client now contains the parsed JSON object.

@@ -28,8 +28,12 @@ export function AnalyzingPage() {
     let analysisStarted = false;
 
     async function run() {
-      if (!file || analysisStarted) {
-        if (!file) navigate('/analysis', { replace: true });
+      // CRITICAL: Validate file freshness to prevent stale data from previous navigation
+      if (!file || analysisStarted || !(file instanceof File)) {
+        if (!file) {
+          console.warn('[AnalyzingPage] No file provided, redirecting to analysis');
+          navigate('/analysis', { replace: true });
+        }
         return;
       }
       analysisStarted = true;
@@ -145,8 +149,14 @@ export function AnalyzingPage() {
     return () => {
       cancelled = true;
       analysisStarted = false;
+      
+      // Cleanup: Clear navigation state to prevent stale data on next navigation
+      // This fixes the issue where navigating from homepage without refresh causes errors
+      if (location.state) {
+        window.history.replaceState({}, document.title);
+      }
     };
-  }, [file, navigate]);
+  }, [file, navigate, location.state]);
 
   useEffect(() => {
     marqueeTimerRef.current = window.setInterval(() => {

@@ -108,6 +108,18 @@ export function StyleIntelligenceHeader({ signature, demographics }: StyleIntell
   const undertoneLabel = titleCase(signature.colorPalette.skinUndertone, 'Not detected');
   const extendedPalette = signature.colorPalette as ColorPalette & { metalTones?: string[] };
   const bestMetal = extendedPalette.metalTones?.[0] ?? signature.colorPalette.metallics ?? 'Gold';
+  
+  // Map Fitzpatrick type to approximate skin color hex values
+  const fitzpatrickColorMap: Record<string, string> = {
+    'i': '#F5D4C1',    // Very fair
+    'ii': '#EAC5A9',   // Fair
+    'iii': '#D5A57A',  // Medium fair
+    'iv': '#C58C6B',   // Medium
+    'v': '#9D6B53',    // Medium dark
+    'vi': '#6F4E37',   // Dark
+  };
+  const skinColorHex = (demographics as any)?.skinColorHex || 
+                       (demographics?.fitzpatrickType ? fitzpatrickColorMap[demographics.fitzpatrickType] : null);
 
   return (
     <motion.div
@@ -138,7 +150,21 @@ export function StyleIntelligenceHeader({ signature, demographics }: StyleIntell
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
           <QuickStat label="Face Shape" value={faceShapeLabel} />
           <QuickStat label="Ethnicity" value={ethnicityLabel} />
-          <QuickStat label="Hair Type" value={hairTypeLabel} />
+          {skinColorHex ? (
+            <div className="glass-card-sage p-4">
+              <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Skin Color</p>
+              <div className="flex items-center gap-2">
+                <div 
+                  className="w-6 h-6 rounded-sm border-2 border-gray-300 shadow-sm" 
+                  style={{ backgroundColor: skinColorHex }}
+                  title={skinColorHex}
+                />
+                <p className="text-sm font-normal text-black">{skinColorHex}</p>
+              </div>
+            </div>
+          ) : (
+            <QuickStat label="Hair Type" value={hairTypeLabel} />
+          )}
           <QuickStat label="Skin Type" value={skinTypeLabel} />
           <QuickStat label="Undertone" value={undertoneLabel} />
           <QuickStat label="Best Metal" value={titleCase(bestMetal)} />

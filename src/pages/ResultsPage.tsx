@@ -11,8 +11,8 @@ import { TransformationView } from '../components/TransformationView';
 import { ImageDisplay } from '../components/ImageDisplay';
 import { motion } from 'framer-motion';
 import { ComingSoonModal } from '../components/ComingSoonModal';
+import { AnalysisWarningModal } from '../components/AnalysisWarningModal';
 import { resolveFaceShape, mergeFaceShapeIntoDemographics } from '../utils/faceShapeResolver';
-import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
 import { Sparkles, Scan } from 'lucide-react';
 import type { DemographicStatus } from '../components/insights/DemographicsSummaryCard';
@@ -140,6 +140,10 @@ export function ResultsPage() {
   const detectionPromiseRef = useRef<Promise<any> | null>(null);
   const [showLandmarkViz, setShowLandmarkViz] = useState(false);
   const [faceLandmarks, setFaceLandmarks] = useState<number[][] | null>(locationState.faceLandmarks ?? null);
+  const [analysisWarningAcknowledged, setAnalysisWarningAcknowledged] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return sessionStorage.getItem('facescient:analysisWarningAck') === 'true';
+  });
 
   const previewInBeta = true;
 
@@ -385,6 +389,7 @@ export function ResultsPage() {
   const [creditsRemaining, setCreditsRemaining] = useState<number | null>(null);
   const [creditsUnlimited, setCreditsUnlimited] = useState(false);
   const previewDisabled = previewInBeta || isGenerating || (!creditsUnlimited && creditsRemaining === 0);
+  const shouldShowAnalysisWarning = activeTab === 'analysis' && !analysisWarningAcknowledged;
 
   useEffect(() => {
     console.log('[ResultsPage] useEffect for save triggered:', {
@@ -591,6 +596,29 @@ export function ResultsPage() {
       setIsGenerating(false);
     }
   };
+
+  const handleAnalysisContinue = useCallback(() => {
+    setAnalysisWarningAcknowledged(true);
+    try {
+      sessionStorage.setItem('facescient:analysisWarningAck', 'true');
+    } catch (error) {
+      console.warn('[ResultsPage] Failed to persist analysis warning acknowledgment', error);
+    }
+  }, []);
+
+  const handleAnalysisBack = useCallback(() => {
+    navigate('/analysis', { replace: true });
+  }, [navigate]);
+
+  const handleTabRequest = useCallback((nextTab: TabType) => {
+    if (nextTab === 'playbook') {
+      setComingSoonFeature('Adaptive Playbook (Under Construction)');
+      setShowComingSoon(true);
+      return;
+    }
+
+    setActiveTab(nextTab);
+  }, [setActiveTab, setComingSoonFeature, setShowComingSoon]);
 
   if (!resultsForView) {
     if (loadingReport) {
@@ -858,28 +886,24 @@ export function ResultsPage() {
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="glass-card p-2 flex flex-wrap gap-2"
+                className="glass-card p-2"
               >
+                <div className="flex items-center gap-2 overflow-x-auto flex-nowrap snap-x snap-mandatory">
                 {(() => {
                   const { signature } = extractAnalysisFormatCanonical(resultsForView);
                   return signature ? (
-                    <TabButton active={activeTab === 'signature'} onClick={() => setActiveTab('signature')}>
+                    <TabButton active={activeTab === 'signature'} onClick={() => handleTabRequest('signature')}>
                       Glow Signature
                     </TabButton>
                   ) : null;
                 })()}
-                <TabButton active={activeTab === 'analysis'} onClick={() => setActiveTab('analysis')}>
+                <TabButton active={activeTab === 'analysis'} onClick={() => handleTabRequest('analysis')}>
                   Analysis
                 </TabButton>
                 {/* Adaptive Playbook - Show for both legacy and signature analysis */}
-                {(() => {
-                  const { legacy, signature } = extractAnalysisFormatCanonical(resultsForView);
-                  return (legacy || signature) ? (
-                    <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
-                      Adaptive Playbook
-                    </TabButton>
-                  ) : null;
-                })()}
+                <TabButton active={false} onClick={() => handleTabRequest('playbook')} locked>
+                  Playbook (Under Construction)
+                </TabButton>
                 <TabButton active={false} onClick={() => { setComingSoonFeature('Timeline Simulator'); setShowComingSoon(true); }} locked>
                   Timeline Simulator
                 </TabButton>
@@ -892,6 +916,7 @@ export function ResultsPage() {
                 <TabButton active={false} onClick={() => { setComingSoonFeature('Aging Forecaster'); setShowComingSoon(true); }} locked>
                   Aging Forecast
                 </TabButton>
+                </div>
               </motion.div>
             </div>
           )}
@@ -901,6 +926,9 @@ export function ResultsPage() {
             const { legacy, signature } = extractAnalysisFormat(resultsForView);
             
             if (legacy) {
+              if (shouldShowAnalysisWarning) {
+                return null;
+              }
               // Show InteractiveDashboard with all tabs (Overview/Roadmap/Analysis/Features)
               return <ResultsView results={legacy} onReset={() => navigate('/analysis')} />;
             } else if (signature) {
@@ -943,18 +971,6 @@ export function ResultsPage() {
             return null;
           })()}
           
-          {activeTab === 'playbook' && playbook && resultsForView && (() => {
-            const { legacy, signature } = extractAnalysisFormatCanonical(resultsForView);
-
-            if (legacy || signature) {
-              return (
-                <div className="max-w-7xl mx-auto px-6 pb-12">
-                  <AdaptivePlaybookPanel playbook={playbook} reportId={savedReportId || undefined} />
-                </div>
-              );
-            }
-            return null;
-          })()}
         </>
       )}
 
@@ -962,6 +978,11 @@ export function ResultsPage() {
         isOpen={showComingSoon} 
         onClose={() => setShowComingSoon(false)} 
         featureName={comingSoonFeature}
+      />
+      <AnalysisWarningModal
+        open={shouldShowAnalysisWarning}
+        onContinue={handleAnalysisContinue}
+        onBack={handleAnalysisBack}
       />
     </div>
   );
@@ -978,7 +999,7 @@ function TabButton({ active, onClick, children, locked }: TabButtonProps) {
   return (
     <button
       onClick={onClick}
-      className={`px-4 py-2 rounded-sm text-sm font-normal transition-all flex items-center gap-2 ${
+      className={`px-4 py-2 rounded-sm text-sm font-normal transition-all flex items-center gap-2 flex-shrink-0 snap-start ${
         active
           ? 'bg-black text-white'
           : locked

@@ -8,10 +8,10 @@ import { ResultsView } from '../components/ResultsView';
 import { SignatureResultsView } from '../components/SignatureResults';
 import { ImageDisplay } from '../components/ImageDisplay';
 import { ComingSoonModal } from '../components/ComingSoonModal';
-import { AdaptivePlaybookPanel } from '../components/AdaptivePlaybookPanel';
 import { TransformationView } from '../components/TransformationView';
 import { StyleIntelligenceHeader } from '../components/insights/StyleIntelligenceHeader';
 import { LandmarkVisualization } from '../components/LandmarkVisualization';
+import { AnalysisWarningModal } from '../components/AnalysisWarningModal';
 import { buildAdaptivePlaybook, buildAdaptivePlaybookFromSignature } from '../utils/playbookBuilder';
 import type { AdaptivePlaybook } from '../types/playbook';
 import type { AnalysisResult } from '../services/geminiService';
@@ -59,6 +59,10 @@ export function ReportDetail() {
   const [transformations, setTransformations] = useState<any[]>([]);
   const [styleRecommendationResult, setStyleRecommendationResult] = useState<any>(null);
   const hasSetInitialTab = useRef(false);
+  const [analysisWarningAcknowledged, setAnalysisWarningAcknowledged] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return sessionStorage.getItem('facescient:analysisWarningAck') === 'true';
+  });
 
   const handleStyleRecommendationComplete = (data: any) => {
     console.log('[ReportDetail] Style recommendation complete:', data);
@@ -67,6 +71,7 @@ export function ReportDetail() {
 
   const [showLandmarkViz, setShowLandmarkViz] = useState(false);
   const [faceLandmarks, setFaceLandmarks] = useState<number[][] | null>(null);
+  const shouldShowAnalysisWarning = activeTab === 'analysis' && !analysisWarningAcknowledged;
 
   const loadTransformations = useCallback(async (reportId: string) => {
     try {
@@ -428,7 +433,7 @@ export function ReportDetail() {
           transition={{ delay: 0.2 }}
           className="glass-card p-1.5 sm:p-2 mb-6 sm:mb-8"
         >
-          <div className="flex flex-wrap gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto flex-nowrap snap-x snap-mandatory">
             {(() => {
               const { signature } = extractAnalysisFormat(analysisResults);
               return signature ? (
@@ -441,8 +446,8 @@ export function ReportDetail() {
               Analysis
             </TabButton>
             {playbook && (
-              <TabButton active={activeTab === 'playbook'} onClick={() => setActiveTab('playbook')}>
-                Playbook
+              <TabButton active={false} onClick={() => { setComingSoonFeature('Playbook (Under Construction)'); setShowComingSoon(true); }} locked>
+                Playbook (Under Construction)
               </TabButton>
             )}
             {transformations.length > 0 && (
@@ -470,6 +475,9 @@ export function ReportDetail() {
           const { legacy, signature } = extractAnalysisFormat(analysisResults);
           
           if (legacy) {
+            if (shouldShowAnalysisWarning) {
+              return null;
+            }
             return (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
@@ -528,13 +536,15 @@ export function ReportDetail() {
           }
           return null;
         })()}
-        {activeTab === 'playbook' && playbook && (
+        {activeTab === 'playbook' && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
           >
-            <AdaptivePlaybookPanel playbook={playbook} reportId={reportId} />
+            <div className="glass-card p-6 text-center text-neutral-600">
+              Playbook access is currently unavailable.
+            </div>
           </motion.div>
         )}
         {activeTab === 'transformation' && transformations.length > 0 && (
@@ -555,6 +565,18 @@ export function ReportDetail() {
         isOpen={showComingSoon} 
         onClose={() => setShowComingSoon(false)} 
         featureName={comingSoonFeature}
+      />
+      <AnalysisWarningModal
+        open={shouldShowAnalysisWarning}
+        onContinue={() => {
+          setAnalysisWarningAcknowledged(true);
+          try {
+            sessionStorage.setItem('facescient:analysisWarningAck', 'true');
+          } catch (error) {
+            console.warn('[ReportDetail] Failed to persist analysis warning acknowledgment', error);
+          }
+        }}
+        onBack={() => navigate('/profile')}
       />
 
       {/* Landmark Visualization Modal */}

@@ -231,9 +231,10 @@ export async function generateWithFileSearch(params) {
 
     // File Search Performance Optimization Strategy:
     // Token limits: File search needs more tokens for citations/grounding
+    // CRITICAL: Combined analysis needs 16384 tokens to avoid MAX_TOKENS truncation
     const generationConfig = {
       temperature,
-      maxOutputTokens: maxTokens // Use provided maxTokens parameter
+      maxOutputTokens: maxTokens || 16384 // Ensure sufficient tokens for complete response
     };
     
     // Only enable JSON mode when file search is DISABLED
