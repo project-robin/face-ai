@@ -139,10 +139,25 @@ export default async function handler(req, res) {
       faceGeometry: normalizedGeometry || undefined,
     });
 
-    const analysisWithGeometry = {
-      ...combinedResult,
-      faceGeometry: normalizedGeometry ?? null,
-    };
+    // Demographics are now part of the combined result
+    let demographics = combinedResult.demographics || null;
+
+    // CRITICAL FIX: Preserve MediaPipe face shape over AI detection
+    // MediaPipe is more accurate for face shape than AI visual analysis
+    if (demographics && normalizedGeometry?.faceShape) {
+      console.log('[ANALYSIS] Preserving MediaPipe face shape over AI:', {
+        mediapipe: normalizedGeometry.faceShape,
+        mediapipeConfidence: normalizedGeometry.confidence,
+        aiAttempted: demographics.faceShape || 'none',
+      });
+      // Create new object to avoid mutation issues
+      demographics = {
+        ...demographics,
+        faceShape: normalizedGeometry.faceShape,
+        faceShapeConfidence: normalizedGeometry.confidence || null,
+        faceShapeMeasurements: normalizedGeometry.measurements || null,
+      };
+    }
 
     const analysisUsage = combinedResult?.__usage || null;
     if (analysisUsage) {
@@ -154,24 +169,9 @@ export default async function handler(req, res) {
       });
     }
 
-    // Demographics are now part of the combined result
-    const demographics = combinedResult.demographics || null;
-
-    // CRITICAL FIX: Preserve MediaPipe face shape over AI detection
-    // MediaPipe is more accurate for face shape than AI visual analysis
-    if (demographics && normalizedGeometry?.faceShape) {
-      console.log('[ANALYSIS] Preserving MediaPipe face shape over AI:', {
-        mediapipe: normalizedGeometry.faceShape,
-        mediapipeConfidence: normalizedGeometry.confidence,
-        aiAttempted: demographics.faceShape || 'none',
-      });
-      demographics.faceShape = normalizedGeometry.faceShape;
-      demographics.faceShapeConfidence = normalizedGeometry.confidence || null;
-      demographics.faceShapeMeasurements = normalizedGeometry.measurements || null;
-    }
-
     const enrichedAnalysis = {
-      ...analysisWithGeometry,
+      ...combinedResult,
+      faceGeometry: normalizedGeometry ?? null,
       demographics,
       fileSearchContext: combinedResult.fileSearchContext || null,
       groundingMetadata: combinedResult.fileSearchContext ? {
