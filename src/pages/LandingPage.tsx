@@ -14,17 +14,17 @@ export function LandingPage() {
   const [showStickyCta, setShowStickyCta] = useState(false);
 
   const features = [
-    { icon: Shield, title: 'Scientific Accuracy', description: 'Based on Farkas (1994), Powell (1984), and Wen et al. (2015) cephalometric standards' },
-    { icon: TrendingUp, title: 'Calibrated Scoring', description: 'Population-normalized scores with no inflation bias - average truly means average' },
-    { icon: Award, title: 'Comprehensive Analysis', description: '15+ facial metrics including jaw, eyes, nose, proportions, and symmetry' },
-    { icon: Target, title: 'Actionable Insights', description: 'Prioritized improvement recommendations with realistic impact assessments' },
+    { icon: Shield, title: 'Evidence You Can Trust', description: 'Every recommendation is backed by calibrated facial analytics that respect real anatomy.' },
+    { icon: TrendingUp, title: 'Personalized Glow Blueprint', description: 'See exactly where you can shine brighter with prioritized styling upgrades tailored to you.' },
+    { icon: Award, title: 'Signature Guidance', description: 'Blend face shape, color palette, and style DNA into one confident, modern direction.' },
+    { icon: Target, title: 'Next-Step Confidence', description: 'Move forward with clear, encouraging actions that feel achievable and exciting.' },
   ];
 
   const metrics = [
-    { icon: Eye, name: 'Eye Area', details: 'Canthal tilt, palpebral fissure, under-eye support, eyebrow position' },
-    { icon: Ruler, name: 'Facial Proportions', details: 'Facial thirds, rule of fifths, width-to-height ratio, facial index' },
-    { icon: Activity, name: 'Jaw & Profile', details: 'Gonial angle, chin projection, jaw definition, submental region' },
-    { icon: Smile, name: 'Features & Harmony', details: 'Nose, lips, cheekbones, symmetry, skin quality, overall balance' },
+    { icon: Eye, name: 'Radiant Eyes', details: 'Lift, framing, and energy that make your gaze feel vibrant and awake.' },
+    { icon: Ruler, name: 'Harmonized Proportions', details: 'Balance your thirds and fifths so every angle feels considered and intentional.' },
+    { icon: Activity, name: 'Defined Profile', details: 'Support your jawline, chin, and neckline for crisp, confident structure.' },
+    { icon: Smile, name: 'Glow Harmony', details: 'Layer skin, lips, and cheek definition to create effortless polish.' },
   ];
 
   useEffect(() => {
@@ -76,7 +76,7 @@ export function LandingPage() {
             className="inline-block"
           >
             <span className="text-xs uppercase tracking-wider text-neutral-600 font-normal">
-              AI-Powered Analysis
+              Your AI Stylist
             </span>
           </motion.div>
 
@@ -87,11 +87,9 @@ export function LandingPage() {
             transition={{ duration: 1, delay: 0.4 }}
             className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-normal text-black leading-tight tracking-tight"
           >
-            The Future
+            Your Style,
             <br />
-            <span className="text-neutral-700">of</span>
-            <br />
-            Facial Analysis
+            Elevated by AI
           </motion.h1>
 
           {/* Subtitle */}
@@ -101,7 +99,7 @@ export function LandingPage() {
             transition={{ duration: 0.8, delay: 0.8 }}
             className="text-base sm:text-lg text-black max-w-3xl mx-auto leading-relaxed"
           >
-            Scientific Aesthetic Analysis Platform — Precision Metrics, Proportion Studies & Evidence-Based Insights
+            Meet the stylist who knows your face, palette, and vibe. We translate precision facial analytics into empowering, easy next steps.
           </motion.p>
 
           {/* CTA Buttons - Conditional based on auth state */}
@@ -118,14 +116,14 @@ export function LandingPage() {
                   className="px-8 py-4 bg-black text-white text-base font-normal rounded-lg hover:bg-neutral-800 transition-colors flex items-center gap-2 shadow-lg"
                 >
                   <Sparkles className="w-5 h-5" />
-                  Start New Analysis
+                  Create Fresh Glow Report
                 </button>
                 <button
                   onClick={() => navigate('/profile')}
                   className="px-8 py-4 bg-white border-2 border-black text-black text-base font-normal rounded-lg hover:bg-neutral-50 transition-colors flex items-center gap-2"
                 >
                   <User className="w-5 h-5" />
-                  View Profile
+                  Return to Your Closet
                 </button>
               </>
             ) : (
@@ -134,7 +132,7 @@ export function LandingPage() {
                   onClick={() => navigate('/signup')}
                   className="px-8 py-4 bg-black text-white text-base font-normal rounded-lg hover:bg-neutral-800 transition-colors flex items-center gap-2 shadow-lg"
                 >
-                  Get Started Free
+                  Discover Your Style
                   <ArrowDown className="w-5 h-5 rotate-[-90deg]" />
                 </button>
                 <button
@@ -157,7 +155,7 @@ export function LandingPage() {
             >
               <Lock className="w-4 h-4 text-neutral-600" />
               <span className="text-sm text-neutral-600">
-                Account required to analyze photos
+                Create your account to unlock personalized styling insights.
               </span>
             </motion.div>
           )}
@@ -170,7 +168,7 @@ export function LandingPage() {
           transition={{ duration: 1, delay: 1.4 }}
           className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 pointer-events-none"
         >
-          <span className="text-xs text-neutral-600 font-normal">Learn More</span>
+          <span className="text-xs text-neutral-600 font-normal">Explore the experience</span>
           <motion.div
             animate={{ y: [0, 8, 0] }}
             transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
@@ -184,12 +182,12 @@ export function LandingPage() {
       <section className="py-16 px-6 bg-white">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
-            <p className="text-xs uppercase tracking-wider text-neutral-600 mb-4">Features</p>
+            <p className="text-xs uppercase tracking-wider text-neutral-600 mb-4">Why it feels different</p>
             <h2 className="text-4xl sm:text-5xl md:text-6xl font-normal text-black mb-6 tracking-tight">
-              Science-Backed Analysis
+              Evidence with a stylist's touch
             </h2>
             <p className="text-base sm:text-lg text-neutral-600 max-w-2xl mx-auto">
-              Our AI analyzes 15+ cephalometric measurements using established scientific standards
+              We combine clinical-grade measurement with a warm, human lens so every insight feels encouraging and actionable.
             </p>
           </div>
 
@@ -219,10 +217,10 @@ export function LandingPage() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl sm:text-5xl font-normal text-black mb-6 tracking-tight">
-              Comprehensive Analysis
+              What your glow report measures
             </h2>
             <p className="text-base text-neutral-600 max-w-2xl mx-auto">
-              15+ cephalometric parameters across 4 major categories
+              A holistic read on structure, balance, and energy so you know exactly where to focus.
             </p>
           </div>
 
@@ -259,7 +257,7 @@ export function LandingPage() {
           className="fixed bottom-8 right-8 z-50 px-8 py-4 bg-black text-white rounded-xl hover:bg-neutral-800 transition-all duration-300 flex items-center gap-3 group hover:-translate-y-1 focus-ring shadow-soft-lg"
         >
           <Sparkles className="w-5 h-5 text-white group-hover:text-neutral-200 transition-colors" />
-          <span className="text-base font-normal text-white">Start Analysis</span>
+          <span className="text-base font-normal text-white">Start Glow Analysis</span>
         </motion.button>
       )}
     </div>

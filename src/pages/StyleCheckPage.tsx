@@ -232,10 +232,10 @@ export function StyleCheckPage() {
             <div className="mt-6 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <div className="space-y-3">
                 <h1 className="text-[1.9rem] font-light leading-tight tracking-tight text-neutral-900 md:text-[2.75rem]">
-                  Refine your look with AI-driven insight
+                  Elevate your outfit with your AI stylist
                 </h1>
                 <p className="max-w-2xl text-sm text-neutral-600 md:text-base">
-                  Upload a photo and get evidence-backed recommendations tuned to our signature aesthetic.
+                  Upload a look and we’ll celebrate what’s working, then share friendly, evidence-backed upgrades tailored to you.
                 </p>
               </div>
               <div className="flex items-center justify-center gap-2 text-[11px] text-neutral-500 md:gap-3 md:text-xs">
@@ -325,7 +325,7 @@ const IdleView = ({ onFileChange, onFileDrop }: { onFileChange: (e: React.Change
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-black/5 text-neutral-700 sm:h-16 sm:w-16">
               <Upload className="h-6 w-6 sm:h-7 sm:w-7" />
             </div>
-            <h3 className="mt-5 text-xl font-medium text-neutral-900 sm:text-2xl">Drag & drop your photo</h3>
+            <h3 className="mt-5 text-xl font-medium text-neutral-900 sm:text-2xl">Drop your outfit photo</h3>
             <p className="mt-2 text-sm text-neutral-600">
               JPG, PNG, or WebP up to 10MB. Your upload stays in our secure workspace.
             </p>
@@ -361,7 +361,7 @@ const IdleView = ({ onFileChange, onFileDrop }: { onFileChange: (e: React.Change
             </p>
           </div>
           <h2 className="mt-4 text-2xl font-light leading-tight text-neutral-900 sm:mt-5 sm:text-[1.75rem] md:text-3xl">
-            Share a clear look at your style so we can fine-tune it.
+            Share a clear look so we can spotlight your style.
           </h2>
           <p className="mt-3 text-sm text-neutral-600 md:text-[0.95rem]">
             We analyze silhouette, garment pairings, palettes, and finishing touches to keep you aligned with our signature aesthetic.

@@ -626,7 +626,7 @@ export function ResultsPage() {
         <div className="min-h-screen bg-white flex items-center justify-center">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-            <p className="text-neutral-600">Loading your analysis...</p>
+            <p className="text-neutral-600">Preparing your glow session...</p>
           </div>
         </div>
       );
@@ -636,12 +636,12 @@ export function ResultsPage() {
       return (
         <div className="max-w-2xl mx-auto bg-red-50 border border-red-200 rounded-2xl p-6">
           <p className="text-red-900 font-semibold mb-3 text-lg">{reportLoadError}</p>
-          <p className="text-sm text-neutral-700 mb-4">We couldn’t retrieve this report. Try running a new analysis.</p>
+          <p className="text-sm text-neutral-700 mb-4">We couldn’t retrieve this glow session. Try running a fresh report.</p>
           <button
             onClick={() => navigate('/analysis')}
             className="px-4 py-2 bg-black text-white rounded-xl font-semibold shadow-soft-md hover:bg-neutral-900"
           >
-            New Analysis
+            Start New Glow Report
           </button>
         </div>
       );
@@ -649,13 +649,13 @@ export function ResultsPage() {
 
     return (
       <div className="max-w-2xl mx-auto bg-warning-50 border border-warning-200 rounded-2xl p-6">
-        <p className="text-warning-900 font-semibold mb-3 text-lg">No results to display</p>
-        <p className="text-sm text-neutral-700 mb-4">Start by uploading a photo.</p>
+        <p className="text-warning-900 font-semibold mb-3 text-lg">No glow session yet</p>
+        <p className="text-sm text-neutral-700 mb-4">Upload a photo to unlock your personalized styling roadmap.</p>
         <button
           onClick={() => navigate('/analysis')}
           className="px-4 py-2 bg-primary-600 text-white rounded-xl font-semibold shadow-soft-md hover:bg-primary-700"
         >
-          New Analysis
+          Start New Glow Report
         </button>
       </div>
     );
@@ -689,7 +689,7 @@ export function ResultsPage() {
               <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
-              <span className="text-sm text-green-700">Analysis saved to your profile</span>
+              <span className="text-sm text-green-700">Glow session saved to your profile</span>
             </div>
             <button
               onClick={() => navigate('/profile')}
@@ -707,7 +707,7 @@ export function ResultsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Image Display */}
             <div className="lg:col-span-1">
-              <h3 className="text-lg font-normal text-black mb-4">Analysis Photo</h3>
+              <h3 className="text-lg font-normal text-black mb-4">Glow Session Photo</h3>
               <ImageDisplay
                 imageUrl={previewImageUrl}
                 alt="Analysis photo"
@@ -898,7 +898,7 @@ export function ResultsPage() {
                   ) : null;
                 })()}
                 <TabButton active={activeTab === 'analysis'} onClick={() => handleTabRequest('analysis')}>
-                  Analysis
+                  Glow Report
                 </TabButton>
                 {/* Adaptive Playbook - Show for both legacy and signature analysis */}
                 <TabButton active={false} onClick={() => handleTabRequest('playbook')} locked>
@@ -937,7 +937,7 @@ export function ResultsPage() {
                 <div className="max-w-7xl mx-auto px-6 pb-12">
                   <div className="glass-card p-8">
                     <p className="text-center text-neutral-600">
-                      View your signature analysis in the{' '}
+                      View your signature insights in the{' '}
                       <button 
                         onClick={() => setActiveTab('signature')} 
                         className="text-black underline font-medium hover:text-neutral-700 transition-colors"
