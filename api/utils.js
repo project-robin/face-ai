@@ -13,7 +13,7 @@
 import { supabase, authenticateUser, authenticateUserMiddleware } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
-import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
+import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/enhancedDemographicPrompt.js';
 import { FaceShapeMergeRequestSchema } from '../shared/schemas/faceShapeSchema.js';
 import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
 

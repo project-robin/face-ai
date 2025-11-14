@@ -278,3 +278,6 @@ Classify skin phototype based on melanin density, undertones, and sun sensitivit
 - DO NOT detect face shape (handled separately)
 
 Begin analysis now.`;
+
+// Export alias for backward compatibility with existing imports
+export const DEMOGRAPHIC_DETECTION_PROMPT = ENHANCED_DEMOGRAPHIC_PROMPT;

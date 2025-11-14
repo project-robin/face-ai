@@ -2,7 +2,7 @@
 import { authenticateUser, supabase } from '../shared/auth/supabaseAuth.js';
 import { validateImageData } from '../shared/validation/imageValidator.js';
 import { COMBINED_ANALYSIS_PROMPT } from '../shared/prompts/combinedAnalysisPrompt.js';
-import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/demographicDetectionPrompt.js';
+import { DEMOGRAPHIC_DETECTION_PROMPT } from '../shared/prompts/enhancedDemographicPrompt.js';
 import { callGeminiCombinedAnalysis, callGeminiDemographicDetectionSDK } from '../shared/gemini/geminiClientSDK.js';
 import { injectProfileIntoPrompt } from '../shared/utils/profileFormatter.js';
 import { processImageForAnalysis } from '../shared/utils/imageProcessor.js';
