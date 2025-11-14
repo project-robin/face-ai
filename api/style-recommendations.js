@@ -136,14 +136,30 @@ export default async function handler(req, res) {
         imageData: imageData,
         mimeType: mimeType,
         model: 'gemini-2.5-flash',
+        fallbackModel: 'gemini-1.5-flash',
         enableFileSearch: true,
         temperature: 0.5, // Slightly higher temp for creative recommendations
         maxTokens: 4096   // Generous token limit for detailed advice
       });
     } catch (generationError) {
       console.error('[STYLE-RECS] AI generation failed:', generationError.message);
-      // This catch block handles errors from generateWithFileSearch, including JSON parsing errors.
-      throw new Error('Failed to get a valid structured response from the AI. The model may be overloaded.');
+      
+      // Provide specific error messages based on error type
+      if (generationError.status === 503 || generationError.message?.includes('overloaded')) {
+        throw new Error('AI service is temporarily busy. We tried multiple models but all are overloaded. Please try again in a minute.');
+      }
+      if (generationError.message?.includes('API key')) {
+        throw new Error('AI service configuration error. Please contact support.');
+      }
+      if (generationError.message?.includes('quota')) {
+        throw new Error('AI service quota exceeded. Please try again later.');
+      }
+      if (generationError.message?.includes('SAFETY')) {
+        throw new Error('Content blocked by safety filters. Please try a different image.');
+      }
+      
+      // Generic fallback
+      throw new Error('Failed to generate recommendations. Please try again.');
     }
 
     const duration = Date.now() - startTime;

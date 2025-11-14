@@ -130,7 +130,7 @@ function sleep(ms) {
  * @param {number} baseDelay - Base delay in ms for exponential backoff
  * @returns {Promise<any>} Result from function
  */
-async function retryWithBackoff(fn, maxRetries = 3, baseDelay = 1000) {
+async function retryWithBackoff(fn, maxRetries = 5, baseDelay = 2000) {
   let lastError;
   
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -153,7 +153,9 @@ async function retryWithBackoff(fn, maxRetries = 3, baseDelay = 1000) {
       }
       
       // Calculate exponential backoff: baseDelay * 2^attempt
-      const delay = baseDelay * Math.pow(2, attempt);
+      // For 503 errors, use longer delays (up to 16s)
+      const delayMultiplier = error.status === 503 ? 2 : 1;
+      const delay = baseDelay * Math.pow(2, attempt) * delayMultiplier;
       console.log(`[GEMINI-CLIENT] Retry ${attempt + 1}/${maxRetries} after ${delay}ms (${error.status || error.message})`);
       
       await sleep(delay);
@@ -175,6 +177,7 @@ async function retryWithBackoff(fn, maxRetries = 3, baseDelay = 1000) {
  * @param {string} [params.imageData] - Base64 encoded image data (optional)
  * @param {string} [params.mimeType] - Image MIME type (optional, required if imageData provided)
  * @param {string} [params.model='gemini-2.5-flash'] - Model name
+ * @param {string} [params.fallbackModel='gemini-1.5-flash'] - Fallback model if primary fails
  * @param {boolean} [params.enableFileSearch=true] - Enable file search tool
  * @param {number} [params.temperature=0.4] - Temperature for generation
  * @param {number} [params.maxTokens=8192] - Maximum tokens to generate
@@ -194,16 +197,17 @@ export async function generateWithFileSearch(params) {
     imageData,
     mimeType,
     model = 'gemini-2.5-flash',
+    fallbackModel = 'gemini-1.5-flash',
     enableFileSearch = true,
     temperature = 0.1, // Lowered for deterministic JSON output
     maxTokens = 8192
   } = params;
 
-  // Wrap the entire generation logic in retry with backoff
-  return retryWithBackoff(async () => {
+  // Helper function to try generation with a specific model
+  const tryGenerateWithModel = async (modelName) => {
     const client = new GoogleGenerativeAI(getGeminiApiKey());
     
-    const modelConfig = { model };
+    const modelConfig = { model: modelName };
     
     if (enableFileSearch && isFileSearchEnabled()) {
       try {
@@ -226,7 +230,7 @@ export async function generateWithFileSearch(params) {
       console.log('[GEMINI-CLIENT] Image included in request');
     }
     
-    console.log('[GEMINI-CLIENT] Generating content with model:', model);
+    console.log('[GEMINI-CLIENT] Generating content with model:', modelName);
     const startTime = Date.now();
 
     // File Search Performance Optimization Strategy:
@@ -332,21 +336,34 @@ export async function generateWithFileSearch(params) {
         responseTokens: response.usageMetadata?.candidatesTokenCount || 0,
         totalTokens: response.usageMetadata?.totalTokenCount || 0
       },
-      model,
+      model: modelName,
       duration
     };
-  }, 3, 2000).catch(error => {
-    // Transform error for better user messaging
-    console.error('[GEMINI-CLIENT] Generation error:', error);
-    if (error.message?.includes('API key')) throw new Error('Invalid Gemini API key');
-    if (error.message?.includes('quota')) throw new Error('Gemini API quota exceeded. Please try again later.');
-    if (error.message?.includes('SAFETY')) throw new Error('Content blocked by safety filters');
-    if (error.message?.includes('overloaded') || error.status === 503) {
-      throw new Error('Gemini API is temporarily overloaded. Please try again in a few moments.');
+  };
+
+  // Try primary model with retries
+  try {
+    console.log(`[GEMINI-CLIENT] Attempting with primary model: ${model}`);
+    return await retryWithBackoff(() => tryGenerateWithModel(model), 5, 2000);
+  } catch (primaryError) {
+    console.warn(`[GEMINI-CLIENT] Primary model ${model} failed after retries:`, primaryError.message);
+    
+    // If primary model fails with overload/503, try fallback model
+    if (primaryError.status === 503 || primaryError.message?.includes('overloaded')) {
+      console.log(`[GEMINI-CLIENT] Falling back to model: ${fallbackModel}`);
+      try {
+        return await retryWithBackoff(() => tryGenerateWithModel(fallbackModel), 3, 2000);
+      } catch (fallbackError) {
+        console.error(`[GEMINI-CLIENT] Fallback model ${fallbackModel} also failed:`, fallbackError.message);
+        throw primaryError; // Throw original error for consistency
+      }
     }
-    throw new Error(`Gemini API request failed: ${error.message}`);
-  });
+    
+    throw primaryError;
+  }
 }
+
+
 
 /**
  * Extract category from document title or content
