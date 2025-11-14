@@ -157,6 +157,19 @@ export default async function handler(req, res) {
     // Demographics are now part of the combined result
     const demographics = combinedResult.demographics || null;
 
+    // CRITICAL FIX: Preserve MediaPipe face shape over AI detection
+    // MediaPipe is more accurate for face shape than AI visual analysis
+    if (demographics && normalizedGeometry?.faceShape) {
+      console.log('[ANALYSIS] Preserving MediaPipe face shape over AI:', {
+        mediapipe: normalizedGeometry.faceShape,
+        mediapipeConfidence: normalizedGeometry.confidence,
+        aiAttempted: demographics.faceShape || 'none',
+      });
+      demographics.faceShape = normalizedGeometry.faceShape;
+      demographics.faceShapeConfidence = normalizedGeometry.confidence || null;
+      demographics.faceShapeMeasurements = normalizedGeometry.measurements || null;
+    }
+
     const enrichedAnalysis = {
       ...analysisWithGeometry,
       demographics,
