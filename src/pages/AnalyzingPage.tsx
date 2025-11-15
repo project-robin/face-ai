@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Gauge, Loader2, Ruler, Sparkle, Sparkles, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { analyzeImage, checkImageQuality } from '../services/geminiService';
+import { getFaceData } from '../services/faceShapeService';
 import { getAnalysisErrorMessage, logError } from '../utils/errorHandler';
 import { useAuth } from '../contexts/AuthContext';
 import { profileService } from '../services/supabaseClient';
@@ -69,7 +70,8 @@ export function AnalyzingPage() {
         });
 
         // Step 3: Run server-side analysis (includes MediaPipe processing)
-        const { reportId, imageUrl, analysis } = await analyzeImage(file, profile);
+        const faceData = await getFaceData(file);
+        const { reportId, imageUrl, analysis } = await analyzeImage(file, profile, faceData);
         console.log('[AnalyzingPage] Analysis successful:', {
           reportId,
           absScore: analysis?.abs,
