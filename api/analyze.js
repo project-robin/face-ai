@@ -140,23 +140,29 @@ export default async function handler(req, res) {
     });
 
     // Demographics are now part of the combined result
-    let demographics = combinedResult.demographics || null;
+    const existingDemographics = combinedResult.demographics || null;
 
-    // CRITICAL FIX: Preserve MediaPipe face shape over AI detection
-    // MediaPipe is more accurate for face shape than AI visual analysis
-    if (demographics && normalizedGeometry?.faceShape) {
-      console.log('[ANALYSIS] Preserving MediaPipe face shape over AI:', {
-        mediapipe: normalizedGeometry.faceShape,
-        mediapipeConfidence: normalizedGeometry.confidence,
-        aiAttempted: demographics.faceShape || 'none',
-      });
-      // Create new object to avoid mutation issues
+    // CRITICAL FIX: Extract MediaPipe face shape directly from request (not from normalizedGeometry)
+    // normalizedGeometry doesn't include the shape field, only landmarks/measurements
+    const mediapipeFaceShape = typeof faceDataFromRequest?.shape === 'string' ? faceDataFromRequest.shape : null;
+    const mediapipeConfidence = typeof faceDataFromRequest?.confidence === 'number' ? faceDataFromRequest.confidence : null;
+    const mediapipeMeasurements = faceDataFromRequest?.measurements ?? normalizedGeometry?.measurements ?? null;
+
+    let demographics = existingDemographics;
+    if (mediapipeFaceShape || mediapipeConfidence || mediapipeMeasurements) {
       demographics = {
-        ...demographics,
-        faceShape: normalizedGeometry.faceShape,
-        faceShapeConfidence: normalizedGeometry.confidence || null,
-        faceShapeMeasurements: normalizedGeometry.measurements || null,
+        ...(existingDemographics ?? {}),
+        faceShape: mediapipeFaceShape ?? existingDemographics?.faceShape ?? null,
+        faceShapeConfidence: mediapipeConfidence ?? existingDemographics?.faceShapeConfidence ?? null,
+        faceShapeMeasurements: mediapipeMeasurements ?? existingDemographics?.faceShapeMeasurements ?? null,
       };
+
+      console.log('[ANALYSIS] Face shape merge summary:', {
+        mediapipeFaceShape,
+        existingFaceShape: existingDemographics?.faceShape ?? null,
+        finalFaceShape: demographics?.faceShape ?? null,
+        hasMeasurements: !!demographics?.faceShapeMeasurements,
+      });
     }
 
     const analysisUsage = combinedResult?.__usage || null;
