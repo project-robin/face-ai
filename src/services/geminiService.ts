@@ -372,3 +372,31 @@ export async function getStyleRecommendation(
     throw new Error('An unexpected error occurred while getting style recommendations.');
   }
 }
+
+/**
+ * Generate a model image from a user's photo (Virtual Try-On feature)
+ */
+export async function generateModelImage(imageFile: File): Promise<string> {
+  throw new Error('Virtual Try-On model generation requires additional setup. Please contact support.');
+}
+
+/**
+ * Generate a virtual try-on image
+ */
+export async function generateVirtualTryOnImage(modelImageUrl: string, garmentImage: File): Promise<string> {
+  throw new Error('Virtual Try-On feature is not available. Please contact support.');
+}
+
+/**
+ * Generate a pose variation
+ */
+export async function generatePoseVariation(tryOnImageUrl: string, poseInstruction: string): Promise<string> {
+  throw new Error('Pose variation is not available. Please contact support.');
+}
+
+/**
+ * Generate a fit check
+ */
+export async function generateFitCheck(modelImageUrl: string, garmentImage: File): Promise<string> {
+  throw new Error('Fit check is not available. Please contact support.');
+}

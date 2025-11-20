@@ -51,7 +51,7 @@ export function LandingPage() {
   return (
     <div className="relative bg-white">
       {/* Full-Screen Hero */}
-      <motion.section 
+      <motion.section
         ref={heroRef}
         style={{ opacity, scale }}
         className="min-h-screen flex flex-col items-center justify-center relative px-6 py-16 overflow-hidden"
@@ -93,7 +93,7 @@ export function LandingPage() {
           </motion.h1>
 
           {/* Subtitle */}
-          <motion.p 
+          <motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.8 }}
