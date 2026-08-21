@@ -143,6 +143,7 @@ exiftool processed.jpg
 Upload processed image to:
 - https://exifdata.com/
 - https://www.metadata2go.com/
+- https://metadataremover.ai/metadata-viewer (browser-local; use a second parser for high-stakes verification)
 - Should show: "No EXIF data found" or minimal metadata only
 
 ### Method 4: Browser Developer Tools
